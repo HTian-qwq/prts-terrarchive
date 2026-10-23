@@ -189,3 +189,19 @@ test('搜索跨文档和最终续页生成期间的切版都使整页失效', as
     })
   }
 })
+
+test('活动档案独立合集不会让同名活动剧情被判成多合集', () => {
+  const script = story('story:activities/test/level_1', '剧本')
+  script.document.collection_id = 'event:test'
+  const archive = story('story:activities/test/archive/news/test_news_1', '档案')
+  Object.assign(archive.document, { collection_id: 'archive:test', document_kind: 'archive_text',
+    part_label: '活动新闻' })
+  const store = makeStore([script, archive])
+  assert.equal(store.requiresDocumentUid(script.document.document_id), false)
+  assert.equal(store.requiresDocumentUid(archive.document.document_id), false)
+
+  // 对照：真正的第二个剧情合集仍然要求 document_uid
+  const other = story('story:activities/test2/level_1', '另一合集')
+  other.document.collection_id = 'event:test2'
+  assert.equal(makeStore([script, other]).requiresDocumentUid(script.document.document_id), true)
+})

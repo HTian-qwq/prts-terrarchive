@@ -1123,11 +1123,15 @@ export class CorpusStore {
     const game = documentGame(document)
     const streamName = normalizedLookupText(game === 'endfield'
       ? document.collection_name : document.activity_name)
-    if (!streamName || document.document_type !== 'story') return false
+    // 活动档案（archive_text）单独成 archive:<活动> 合集，不参与按活动名通读，
+    // 因此既不需要、也不应让同名剧情因为它被判成“多个合集”。
+    if (!streamName || document.document_type !== 'story'
+        || document.document_kind === 'archive_text') return false
     const collections = new Set()
     for (const item of this.documents.values()) {
       const candidate = item.document
-      if (documentGame(candidate) !== game || candidate.document_type !== 'story') continue
+      if (documentGame(candidate) !== game || candidate.document_type !== 'story'
+          || candidate.document_kind === 'archive_text') continue
       const candidateName = normalizedLookupText(game === 'endfield'
         ? candidate.collection_name : candidate.activity_name)
       if (candidateName !== streamName) continue

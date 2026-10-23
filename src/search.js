@@ -124,7 +124,7 @@ export function resourceMatches(document, requested) {
           'knowledge'].includes(explicit)) return true
     // v2 common vocabulary over legacy Arknights v1 metadata.
     // original_story 只收纯剧本；活动档案（日记、任务简报、新闻、地标、探索日志）
-    // 归 activity_archive，默认仍会被 story 命中，等于"跟在剧情后面"。
+    // 归 activity_archive（数据侧独立成 archive:<活动> 合集），默认仍会被 story 命中。
     if (resource === 'original_story') {
       return type === 'story' && category !== 'memory' && kind !== 'synopsis'
         && kind !== 'archive_text'
