@@ -5,7 +5,8 @@
 ## 统一过滤字段
 
 - `games`：`arknights`、`endfield`。明确单游戏时必须收窄；双游戏比较可联合发现、分侧核验。
-- `resource_types`：两款游戏共用字段，但可选值不同。明日方舟使用 `story`、`operator_record`、`character_*`、`*_wiki` 等；终末地使用 `original_story`、`archive`、`knowledge`、`wiki`、`character_story`、`timeline`。不要跨模块套类型。
+- `resource_types`：两款游戏共用字段，但可选值不同。明日方舟使用 `story`、`operator_record`、`character_*`、`*_wiki`、`activity_archive` 等；终末地使用 `original_story`、`archive`、`knowledge`、`wiki`、`character_story`、`timeline`。不要跨模块套类型。
+- `activity_archive`：活动档案正文——芙蓉的工作日记这类日记、孤星的任务简报与文书、愚人号的地标与探索日志。它们属于当期活动的剧情扩展，`story` 默认已经包含；只有想只看档案时才单独指定。
 - `content_types`：内容形式，终末地原文尤其适合用它区分对话、过场、广播、远程通讯、黑屏文字、环境对话和 SNS。
 - `collection_names`：统一的上级集合字段，可表示明日方舟活动或终末地任务/资料集合。
 - `character_names` 是资料归属；`speakers` 是亲口说话（自动展开已登记别名）；`entity_names` 是正文或结构化关系中出现。

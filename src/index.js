@@ -174,7 +174,7 @@ const SEARCH_PARAMETERS = {
     cursor: { type: 'string', description: '旧会话 next_cursor，单独提交；新查询用 after' },
     query: { type: 'string', description: '短实体名、标题或原句片段；完整研究问题用 cloud_search' },
     resource_types: { type: 'array', items: { type: 'string', enum: RESOURCE_TYPES },
-      description: '资料类型；character_bundle 聚合角色资料' },
+      description: '资料类型；character_bundle 聚合角色资料；activity_archive 取活动档案正文（日记、任务简报、新闻、地标、探索日志），story 默认已包含它们' },
     games: { type: 'array', items: { type: 'string', enum: ['arknights', 'endfield'] },
       description: '游戏范围；省略时查询全部启用游戏' },
     content_types: { type: 'array', items: { type: 'string', enum: CONTENT_TYPES },
