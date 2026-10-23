@@ -160,7 +160,8 @@ const RESOURCE_TYPES = ['story', 'character_profile', 'character_module', 'chara
   'character_skin', 'operator_record', 'character_bundle', 'character_wiki', 'story_wiki',
   'character_activity_wiki', 'reviewed_wiki',
   'terra_journey', 'entity_profile', 'reference',
-  'original_story', 'archive', 'knowledge', 'wiki', 'character_story', 'timeline']
+  'original_story', 'activity_archive', 'archive', 'knowledge', 'wiki', 'character_story',
+  'timeline']
 
 const CONTENT_TYPES = ['dialogue', 'cutscene', 'radio', 'remote_comm', 'black_screen',
   'environment_talk', 'sns_topic', 'sns_chat', 'narration', 'archive', 'knowledge']

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, createHash } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
-import { executeSearch } from '../src/search.js'
+import { executeSearch, resourceMatches } from '../src/search.js'
 import { projectSearch } from '../src/search-projection.js'
 import { naturalDocumentTitle } from '../src/store.js'
 
@@ -720,4 +720,27 @@ test('signed legacy continuations bind full scopeFingerprint at unchanged data_v
     .subarray(0, 16).toString('base64url')
   assert.equal((await executeSearch(store, { cursor: `${body}.${signature}` }))
     .error.code, 'CURSOR_VERSION_MISMATCH')
+})
+
+test('activity_archive：档案正文独立成类，story 默认仍能命中', () => {
+  const doc = (kind, category = 'activity', type = 'story') => ({
+    document_type: type, document_kind: kind, document_category: category,
+  })
+  const archive = doc('archive_text')
+  const story = doc('story')
+  const memory = doc('story', 'memory')
+
+  // 默认 story 收剧情 + 档案；original_story 只收纯剧本
+  assert.equal(resourceMatches(archive, ['story']), true)
+  assert.equal(resourceMatches(story, ['story']), true)
+  assert.equal(resourceMatches(archive, ['original_story']), false)
+  assert.equal(resourceMatches(story, ['original_story']), true)
+
+  // 单独类型只命中档案正文，且不把密录算进来
+  assert.equal(resourceMatches(archive, ['activity_archive']), true)
+  assert.equal(resourceMatches(story, ['activity_archive']), false)
+  assert.equal(resourceMatches(memory, ['activity_archive']), false)
+
+  // 显式双选时按并集处理
+  assert.equal(resourceMatches(memory, ['activity_archive', 'character_story']), true)
 })

@@ -93,7 +93,7 @@
           "default": "literal"
         },
         "resource_types": {
-          "description": "资料类型过滤（数组内 OR）。original_story=两款游戏的官方剧情原文；archive=终末地官方档案库；character_profile/character_voice=官方角色档案与语音；character_bundle=角色官方资料合集；character_wiki/story_wiki/knowledge=审校整理资料；其余旧类型保持兼容。",
+          "description": "资料类型过滤（数组内 OR）。original_story=两款游戏的官方剧情原文（只含剧本）；activity_archive=活动档案正文（日记、任务简报、新闻、地标、探索日志，story 默认也会命中）；archive=终末地官方档案库；character_profile/character_voice=官方角色档案与语音；character_bundle=角色官方资料合集；character_wiki/story_wiki/knowledge=审校整理资料；其余旧类型保持兼容。",
           "type": "array",
           "minItems": 1,
           "maxItems": 20,
@@ -116,6 +116,7 @@
               "entity_profile",
               "reference",
               "original_story",
+              "activity_archive",
               "archive",
               "knowledge",
               "wiki",
