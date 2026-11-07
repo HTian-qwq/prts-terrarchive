@@ -1026,13 +1026,16 @@ test('client bundle：ModuleLoader 工厂产出插件并注册皮肤设置与 PR
   }
   plugin.apply(ctx)
   await new Promise((resolve) => { setImmediate(resolve) })
-  assert.equal(registrations.length, 3)
+  assert.equal(registrations.length, 4)
   const byKey = Object.fromEntries(registrations.map((item) => [item.key, item.value]))
   const byId = Object.fromEntries(registrations.map((item) => [item.value.options.id, item]))
-  assert.equal(byKey['settings.plugins.tab'].options.id, 'prts-corpus')
+  assert.equal(byKey['settings.section'].options.id, 'prts-corpus')
+  assert.equal(byKey['settings.section.icon'].options.id, 'prts-corpus',
+    '设置分区图标必须落在同名 id 上')
   assert.equal(byId['prts-evidence'].key, 'conversation.session.header.utilities')
   assert.equal(byId['prts-rhine'].key, 'conversation.input.left')
-  assert.equal(typeof byKey['settings.plugins.tab'].component, 'function')
+  assert.equal(typeof byKey['settings.section'].component, 'function')
+  assert.equal(typeof byKey['settings.section.icon'].component, 'function')
   assert.equal(typeof byId['prts-evidence'].value.component, 'function')
   assert.equal(typeof byId['prts-rhine'].value.component, 'function')
   assert.equal(themeLayers.length, 1)
@@ -1196,7 +1199,10 @@ test('client lifecycle：初始配置迟到时不能覆盖用户刚选择的皮�
         return typeof dispose === 'function' ? dispose : () => {}
       },
       register: (options, component) => {
-        if (options.id === 'prts-corpus') settingsComponent = component
+        // 同名 id 现在既有设置分区、也有图标；只取分区本体。
+        if (options.id === 'prts-corpus' && options.name === 'settings.section') {
+          settingsComponent = component
+        }
         return () => {}
       },
     },
