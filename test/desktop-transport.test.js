@@ -49,7 +49,14 @@ async function fixture(t, { webProvider = false } = {}) {
   const connectionFiber = await ctx.plugin({
     name: 'desktop-test-connection',
     inject: webProvider ? ['webServer'] : [],
-    apply(inner) { new HostConnectionService(inner, [], {}) },
+    apply(inner) {
+      // DSH 0.2.2 起 HostConnectionService 构造时要求 connection.authentication 已就位；
+      // 桌面载体的请求在调用前已完成认证，这里给一个只返回 owner 的替身。
+      inner.provide('connection.authentication', {
+        authenticate: () => ({ peer: OWNER_PEER }),
+      })
+      new HostConnectionService(inner, [], {})
+    },
   })
   const uiFiber = await ctx.plugin({
     name: 'desktop-test-prts', inject: ['connection'],
@@ -233,7 +240,8 @@ nativeTest('Web：webServer 后到或卸载不影响共享 Fetch 路由', async 
   } })
   await tick()
   for (const runtime of ctx.registry.values()) for (const fiber of runtime.fibers) await fiber.await()
-  assert.equal(routes.has('/prts-corpus'), false, '无 webServer 注入的 Connection 提供者跳过旧 RPC')
+  // webServer 就位后旧 RPC 才会注册；此前请求只走共享 Fetch 路由。
+  assert.ok(routes.has('/prts-corpus'), 'webServer 就位后注册 legacy RPC')
   assert.ok(routes.has('/prts-corpus/endfield-map'))
   assert.equal((await request('/api/prts-corpus/ui-skin.json')).status, 200)
   await web.dispose()

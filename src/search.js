@@ -1,7 +1,7 @@
 /** grep 风格 corpus_search：复用资料包索引，公开结果只使用自然标题与行号。 */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
-import { activityMatches, aliasesFor } from './timeline.js'
+import { activityMatches, aliasesFor, buildAliasGroups } from './timeline.js'
 import { assertCorpusVersion, corpusVersionSnapshot,
   DOCUMENT_ORDERING_VERSION, documentGame, documentUid, naturalDocumentTitle,
   DATA_VERSION_REF_PATTERN, dataVersionMatches, shortDataVersion } from './store.js'
@@ -27,6 +27,67 @@ function publicSearchError(error) {
       ? '本地语料搜索失败；详情请查看 DSH Host 日志' : (error?.message || String(error)),
     retryable: code === 'INTERNAL_ERROR' ? false : (error?.retryable ?? false),
   }
+}
+
+const NEAR_MISS_STRIP = /[\s，。！？、,.!?"'“”‘’「」『』()（）\[\]【】·—\-…~～:：;；]/gu
+
+/** 去掉标点与空白后再比较写法，避免「时间啊向前」与「时间啊，向前！」被当成两个实体。 */
+function normalizeNearMissTerm(value) {
+  return String(value ?? '').normalize('NFKC').toLowerCase().replace(NEAR_MISS_STRIP, '')
+}
+
+/**
+ * 在后台建立别名索引，供零命中提示使用。
+ * 扫描实体资料需要十余秒，因此不能让请求等待：索引未就绪时提示直接跳过，
+ * 就绪后同一进程内的后续检索立即生效。
+ */
+export function warmNearMissIndex(store) {
+  if (store._nearMissIndex || store._nearMissIndexPromise) return
+  store._nearMissIndexPromise = (async () => {
+    const groups = await buildAliasGroups(store)
+    const index = new Map()
+    for (const group of groups) {
+      for (const alias of group.aliases) {
+        const key = normalizeNearMissTerm(alias)
+        if (key.length < 2 || index.has(key)) continue
+        index.set(key, { canonical: group.canonical, alias })
+      }
+    }
+    store._nearMissIndex = index
+  })().catch(() => {}).finally(() => { store._nearMissIndexPromise = null })
+}
+
+/**
+ * 零命中时给出最接近的既有实体写法。
+ * 只用于提示，不参与匹配，也不改变命中判定。
+ */
+function nearMissSuggestions(store, request) {
+  const index = store._nearMissIndex
+  if (!index) return []
+  const filters = request?.filters || {}
+  const terms = [...(filters.entity_names || []), ...(filters.story_names || []),
+    ...(filters.activity_names || []), ...(filters.collection_names || [])]
+  if (!terms.length && request?.query) terms.push(request.query)
+  const suggestions = []
+  const seen = new Set()
+  for (const term of terms.slice(0, 4)) {
+    const key = normalizeNearMissTerm(term)
+    if (key.length < 2) continue
+    const exact = index.get(key)
+    if (exact && !seen.has(exact.canonical)) {
+      seen.add(exact.canonical)
+      suggestions.push({ term, canonical: exact.canonical, alias: exact.alias, kind: 'variant' })
+      continue
+    }
+    const near = [...index.entries()]
+      .filter(([candidate]) => candidate.includes(key) || key.includes(candidate))
+      .sort((a, b) => Math.abs(a[0].length - key.length) - Math.abs(b[0].length - key.length))[0]
+    if (near && !seen.has(near[1].canonical)) {
+      seen.add(near[1].canonical)
+      suggestions.push({ term, canonical: near[1].canonical, alias: near[1].alias, kind: 'near' })
+    }
+  }
+  return suggestions.slice(0, 3)
 }
 
 const PAGE_DOCUMENTS = 12
@@ -886,7 +947,12 @@ function publicResourceType(document) {
   const type = String(document.document_type || '')
   const kind = String(document.document_kind || '')
   const category = String(document.document_category || '')
-  if (type === 'story') return category === 'memory' ? 'operator_record' : 'story'
+  // 活动档案沿用 story 的资源类型（story 默认已包含它们），但结果里标出档案形态，
+  // 让 agent 知道命中来自日记/简报/新闻而不是剧情正文。
+  if (type === 'story') {
+    if (kind === 'archive_text') return 'activity_archive'
+    return category === 'memory' ? 'operator_record' : 'story'
+  }
   if (type === 'character') {
     if (category === '模组文案') return 'character_module'
     if (category === '干员语音') return 'character_voice'
@@ -1146,9 +1212,12 @@ async function executeLegacySearch(store, request, offset,
     assertSearchActive(signal, deadline)
     const nextCursor = hasMore ? await encodeOffsetCursor(store, request, offset + documents.length) : null
     assertSearchActive(signal, deadline, '分页游标生成')
+    const legacySuggestions = documents.length === 0
+      ? nearMissSuggestions(store, request) : []
     return {
       result_kind: resultKind, documents,
       by_game: gameDistribution(documents),
+      ...(legacySuggestions.length ? { suggestions: legacySuggestions } : {}),
       page: { returned_documents: documents.length,
         total_relation: 'unknown', has_more: hasMore, exhausted: false,
         next_cursor: nextCursor },
@@ -1588,10 +1657,13 @@ async function executeScanSearch(store, request, checkpoint,
     const nextCursor = exhausted ? null
       : await encodeScanCursor(store, request, nextCandidateIndex, matchedDocuments)
     assertSearchActive(signal, deadline, '分页游标生成')
+    const suggestions = documents.length === 0
+      ? nearMissSuggestions(store, request) : []
     return {
       result_kind: resultKind,
       documents,
       by_game: gameDistribution(documents),
+      ...(suggestions.length ? { suggestions } : {}),
       // 本次检索覆盖的本地资料规模：零命中时据此说明"检查了多少篇/行"。
       ...(typeof store.corpusTotals === 'function' ? { scope: store.corpusTotals() } : {}),
       page: {

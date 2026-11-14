@@ -35,7 +35,7 @@ import { readCurrentReleasePointer } from './installer.js'
 import { watchCurrentRelease } from './release-watch.js'
 import { END_FIELD_STORY_CONTENT_TYPES, executeRead, readContractFromCursor,
   normalizeReadRequest, projectReadPublic, renderRead } from './read.js'
-import { executeSearch, renderSearch } from './search.js'
+import { executeSearch, renderSearch, warmNearMissIndex } from './search.js'
 import { executeNavigation, NAVIGATION_DESCRIPTION, NAVIGATION_PARAMETERS, renderNavigation } from './navigation.js'
 import { executeI18n, I18N_DESCRIPTION, I18N_PARAMETERS, I18N_OUTPUT_SCHEMA, renderI18n } from './i18n.js'
 import { executeTimelineSearch, renderTimeline } from './timeline.js'
@@ -106,6 +106,8 @@ async function resolveSafeReleasesDirectory(path, dshHome) {
 async function requireLocalCorpus(store) {
   try {
     await store.ready()
+    // 别名索引要扫描全部实体资料，放在后台预热，零命中提示才不会拖慢检索。
+    warmNearMissIndex(store)
   } catch (error) {
     throw Object.assign(new Error(LOCAL_CORPUS_MISSING_MESSAGE), {
       code: 'CORPUS_NOT_INSTALLED', retryable: false, cause: error,

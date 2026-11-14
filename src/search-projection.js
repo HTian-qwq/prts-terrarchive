@@ -242,15 +242,23 @@ export function projectSearch(value, options = {}) {
       ? `旧版分页尚未结束。继续时仅提交 cursor: ${JSON.stringify(value.page.next_cursor)}。` : ''
   const distribution = gameDistributionLine(value?.by_game)
   const hints = zeroHitHints(options.args)
+  const suggestions = (value?.suggestions || []).map((item) => {
+    const label = item.kind === 'variant' ? '写法不同' : '写法接近'
+    return `- 「${item.term}」没有精确匹配；最接近的是「${item.canonical}」（${label}）。`
+      + `可把 query 换成该写法，或用 entity_names: ["${item.canonical}"]。`
+  })
   // 覆盖率：让"没有找到"带上检查范围，成为可引用的否定证据。
   const scopeText = Number.isInteger(value?.scope?.documents)
     ? `本地 ${value.scope.documents} 篇 / ${Number(value.scope.lines || 0)} 行`
     : ''
   const zero = documents.length ? '' : exhausted
     ? [`已检查完整检索范围${scopeText ? `（${scopeText}）` : ''}，没有找到。请检查展示名、缩短连续字面串或移除冲突过滤条件。`,
-      ...hints.map((hint) => `- ${hint}`)].join('\n')
+      ...suggestions, ...hints.map((hint) => `- ${hint}`)].join('\n')
     : value?.page?.next_after
-      ? '本页没有发现命中文档，但扫描位置已经推进；这不是全库零命中。'
+      ? [`本页没有发现命中文档，但扫描位置已经推进；这不是全库零命中。`,
+        ...suggestions].join('\n')
+      : suggestions.length
+        ? ['没有发现命中文档。', ...suggestions].join('\n')
       : '该旧版分页链已经结束，但不能证明资料范围已经穷尽；需要完整性时请重新搜索。'
   const complete = exhausted && documents.length
     ? Number.isInteger(value.page.total_documents)
