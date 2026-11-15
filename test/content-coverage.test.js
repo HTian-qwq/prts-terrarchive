@@ -132,3 +132,16 @@ corpusTest('工具层别名识别：AC 也认不出的写法保持零命中', as
   assert.equal(value.documents.length, 0)
   assert.equal(value.entity_resolution, undefined, '识别不到实体时不能伪造改写记录')
 })
+
+corpusTest('零命中提示：不会把输入自己当成建议', async () => {
+  const store = await readyStore()
+  warmNearMissIndex(store)
+  await store._nearMissIndexPromise
+  const args = { query: '玛利图斯', games: ['arknights'], resource_types: ['references'] }
+  const value = await executeSearch(store, args)
+  if (value.status !== 'ok') return
+  for (const item of value.suggestions || []) {
+    assert.notEqual(item.canonical, item.term, '规范名与输入相同时不应提示')
+    assert.notEqual(item.alias, item.term, '别名与输入相同时不应提示')
+  }
+})

@@ -74,10 +74,14 @@ function nearMissSuggestions(store, request) {
   if (!terms.length && request?.query) terms.push(request.query)
   const suggestions = []
   const seen = new Set()
+  // 输入已经就是规范名/别名时不该再提示“最接近的是它自己”。
+  const sameLiteral = (left, right) => String(left ?? '').trim() === String(right ?? '').trim()
   for (const term of terms.slice(0, 4)) {
     const key = normalizeNearMissTerm(term)
     if (key.length < 2) continue
     const exact = index.get(key)
+    if (exact && sameLiteral(term, exact.canonical)) continue
+    if (exact && sameLiteral(term, exact.alias)) continue
     if (exact && !seen.has(exact.canonical)) {
       seen.add(exact.canonical)
       suggestions.push({ term, canonical: exact.canonical, alias: exact.alias, kind: 'variant' })
@@ -86,7 +90,7 @@ function nearMissSuggestions(store, request) {
     const near = [...index.entries()]
       .filter(([candidate]) => candidate.includes(key) || key.includes(candidate))
       .sort((a, b) => Math.abs(a[0].length - key.length) - Math.abs(b[0].length - key.length))[0]
-    if (near && !seen.has(near[1].canonical)) {
+    if (near && !sameLiteral(term, near[1].canonical) && !seen.has(near[1].canonical)) {
       seen.add(near[1].canonical)
       suggestions.push({ term, canonical: near[1].canonical, alias: near[1].alias, kind: 'near' })
     }
