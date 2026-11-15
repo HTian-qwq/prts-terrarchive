@@ -21,6 +21,15 @@ test('corpus_search 契约允许零命中建议字段', () => {
   assert.deepEqual(suggestions.items.required, ['term', 'canonical', 'alias', 'kind'])
 })
 
+test('corpus_search 契约允许别名识别记录', () => {
+  const response = schema.$defs.corpusSearchOkResponse
+  const resolution = response.properties?.entity_resolution
+  assert.ok(resolution, '契约必须声明 entity_resolution，否则宿主校验会拒绝该字段')
+  assert.equal(resolution.additionalProperties, false)
+  const change = schema.$defs.entityResolutionChange
+  assert.deepEqual(change.required, ['input', 'canonical', 'matched_alias'])
+})
+
 function resolveLocalRef(root, ref) {
   if (!ref.startsWith('#/')) return undefined
   return ref.slice(2).split('/').reduce((value, rawPart) => {

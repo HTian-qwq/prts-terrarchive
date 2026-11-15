@@ -216,6 +216,18 @@ const SEARCH_OUTPUT_SCHEMA = {
     } },
     result_kind: { type: 'string', enum: ['text_matches', 'structured_matches',
       'complete_sections', 'documents'] },
+    // 别名识别记录：说明本次是按哪个规范名检索的。
+    entity_resolution: { type: 'object', additionalProperties: false,
+      properties: {
+        entity_names: { type: 'array', items: { type: 'object', additionalProperties: false,
+          required: ['input', 'canonical', 'matched_alias'],
+          properties: { input: { type: 'string' }, canonical: { type: 'string' },
+            matched_alias: { type: 'string' } } } },
+        query: { type: 'object', additionalProperties: false,
+          required: ['input', 'canonical', 'matched_alias'],
+          properties: { input: { type: 'string' }, canonical: { type: 'string' },
+            matched_alias: { type: 'string' } } },
+      } },
     // 零命中提示：最接近的既有实体写法，仅用于提示，不参与命中判定。
     suggestions: { type: 'array', items: { type: 'object', additionalProperties: false,
       required: ['term', 'canonical', 'alias', 'kind'],

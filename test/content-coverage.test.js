@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { CorpusStore } from '../src/store.js'
 import { executeSearch, warmNearMissIndex } from '../src/search.js'
+import { prepareEntityRecognition } from '../src/entity-recognizer.js'
 import { projectSearch } from '../src/search-projection.js'
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -92,4 +93,42 @@ corpusTest('活动检索：按展示名收窄能取到当期剧情，实体过�
     const hints = projectSearch(wrongField, { args: { entity_names: [activity] } })
     assert.match(hints, /没有精确匹配|没有发现命中文档/u, '用错字段时仍要给出可读的零命中说明')
   }
+})
+
+corpusTest('工具层别名识别：query 里带尾巴也能检索到实体', async () => {
+  const store = await readyStore()
+  await prepareEntityRecognition(store)
+  const value = await executeSearch(store, {
+    query: '玛利图斯X是谁', games: ['arknights'], limit: 5,
+  })
+  if (value.status !== 'ok') return
+  assert.ok(value.documents.length > 0, '识别到实体后应当重试并命中')
+  assert.equal(value.entity_resolution?.query?.canonical, '玛利图斯')
+  const rendered = projectSearch(value, { args: { query: '玛利图斯X是谁' } })
+  assert.match(rendered, /已用识别到的实体「玛利图斯」重新检索/u, '结果要说明是按哪个实体重试的')
+})
+
+corpusTest('工具层别名识别：过滤字段里的写法会被收敛', async () => {
+  const store = await readyStore()
+  await prepareEntityRecognition(store)
+  const value = await executeSearch(store, {
+    entity_names: ['玛利图斯X'], games: ['arknights'], limit: 3,
+  })
+  if (value.status !== 'ok') return
+  assert.equal(value.entity_resolution?.entity_names?.[0]?.canonical, '玛利图斯')
+  const canonical = await executeSearch(store, {
+    entity_names: ['玛利图斯'], games: ['arknights'], limit: 3,
+  })
+  if (canonical.status !== 'ok') return
+  assert.equal(value.documents.length, canonical.documents.length,
+    '收敛后的结果必须与直接写规范名一致')
+})
+
+corpusTest('工具层别名识别：AC 也认不出的写法保持零命中', async () => {
+  const store = await readyStore()
+  await prepareEntityRecognition(store)
+  const value = await executeSearch(store, { query: '玛利图是谁', games: ['arknights'], limit: 3 })
+  if (value.status !== 'ok') return
+  assert.equal(value.documents.length, 0)
+  assert.equal(value.entity_resolution, undefined, '识别不到实体时不能伪造改写记录')
 })

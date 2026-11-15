@@ -823,6 +823,22 @@
               }
             }
           }
+        },
+        "entity_resolution": {
+          "type": "object",
+          "description": "本次检索按别名识别出的规范名；说明结果是用哪个实体名检索的。",
+          "additionalProperties": false,
+          "properties": {
+            "entity_names": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/entityResolutionChange"
+              }
+            },
+            "query": {
+              "$ref": "#/$defs/entityResolutionChange"
+            }
+          }
         }
       }
     },
@@ -1890,6 +1906,26 @@
           "$ref": "#/$defs/errorResponse"
         }
       ]
+    },
+    "entityResolutionChange": {
+      "type": "object",
+      "required": [
+        "input",
+        "canonical",
+        "matched_alias"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "string"
+        },
+        "canonical": {
+          "type": "string"
+        },
+        "matched_alias": {
+          "type": "string"
+        }
+      }
     }
   }
 }

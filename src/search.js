@@ -2,6 +2,8 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { activityMatches, aliasesFor, buildAliasGroups } from './timeline.js'
+import { createEntityRecognizer, isEntityRecognitionReady,
+  prepareEntityRecognition } from './entity-recognizer.js'
 import { assertCorpusVersion, corpusVersionSnapshot,
   DOCUMENT_ORDERING_VERSION, documentGame, documentUid, naturalDocumentTitle,
   DATA_VERSION_REF_PATTERN, dataVersionMatches, shortDataVersion } from './store.js'
@@ -44,7 +46,9 @@ function normalizeNearMissTerm(value) {
 export function warmNearMissIndex(store) {
   if (store._nearMissIndex || store._nearMissIndexPromise) return
   store._nearMissIndexPromise = (async () => {
-    const groups = await buildAliasGroups(store)
+    // 复用实体识别预热的别名组，避免再扫一遍实体资料。
+    await prepareEntityRecognition(store)
+    const groups = store._aliasGroups || await buildAliasGroups(store)
     const index = new Map()
     for (const group of groups) {
       for (const alias of group.aliases) {
@@ -88,6 +92,54 @@ function nearMissSuggestions(store, request) {
     }
   }
   return suggestions.slice(0, 3)
+}
+
+/**
+ * 用 AC 自动机把过滤字段里的写法收敛到别名表的规范名。
+ * 「玛利图斯X」这类带尾巴的输入会被识别成「玛利图斯」，不再直接零命中。
+ * 识别器未预热时不改变请求，保持检索路径零等待。
+ */
+async function resolveEntityFilterNames(store, values, signal) {
+  if (!Array.isArray(values) || !values.length || !isEntityRecognitionReady(store)) {
+    return { names: values, changes: [] }
+  }
+  const recognizer = createEntityRecognizer(store)
+  const names = []
+  const changes = []
+  for (const value of values) {
+    const text = String(value ?? '').trim()
+    if (!text) continue
+    const detection = await recognizer.detect(text, { signal })
+    const matches = detection.matches || []
+    const exact = matches.find((item) => item.canonical === text || item.alias === text)
+    const best = exact || matches
+      .slice()
+      .sort((a, b) => String(b.alias || '').length - String(a.alias || '').length)[0]
+    if (best && best.canonical !== text) {
+      changes.push({ input: text, canonical: best.canonical, matched_alias: best.alias || '' })
+    }
+    names.push(best?.canonical || text)
+  }
+  return { names: [...new Set(names)], changes }
+}
+
+/**
+ * query 里含已知实体、但整串字面匹配不到时，用识别到的规范名再检索一次。
+ * 只用于「原文措辞不精确」的情形，命中后如实标注是按哪个实体重试的。
+ */
+async function queryEntityFallback(store, request, signal) {
+  if (!request?.query || !isEntityRecognitionReady(store)) return null
+  const recognizer = createEntityRecognizer(store)
+  const detection = await recognizer.detect(request.query, { signal })
+  const matches = detection.matches || []
+  if (!matches.length) return null
+  const best = matches.slice()
+    .sort((a, b) => String(b.alias || '').length - String(a.alias || '').length)[0]
+  if (!best?.canonical || best.canonical === request.query) return null
+  return {
+    request: { ...request, query: best.canonical },
+    change: { input: request.query, canonical: best.canonical, matched_alias: best.alias || '' },
+  }
 }
 
 const PAGE_DOCUMENTS = 12
@@ -1734,12 +1786,33 @@ export async function executeSearch(store, raw,
       }, { signal, requestId, deadline }), { signal, deadline }), decoded.request)
     }
     const request = withoutAfter(normalized)
+    // 过滤字段先过 AC：把带尾巴/别名的写法收敛到规范名，再进入扫描。
+    const resolvedNames = await resolveEntityFilterNames(
+      store, request.filters?.entity_names, signal)
+    if (resolvedNames.changes.length) request.filters.entity_names = resolvedNames.names
+    const runScan = async (scanRequest, scanCheckpoint) => exposeTitleContinuation(store,
+      await executeScanSearch(store, scanRequest, scanCheckpoint,
+        { signal, requestId, deadline }), { signal, deadline })
     const checkpoint = normalized.after
       ? await checkpointAfterTitle(store, normalized.after, request, { signal, deadline })
       : { nextCandidateIndex: 0, matchedDocumentsSoFar: 0, matchedCountKnown: true }
-    return attachCorpusWarnings(await exposeTitleContinuation(store,
-      await executeScanSearch(store, request, checkpoint,
-        { signal, requestId, deadline }), { signal, deadline }), request)
+    let value = await runScan(request, checkpoint)
+    const resolution = resolvedNames.changes.length
+      ? { entity_names: resolvedNames.changes } : null
+    // 原文措辞不精确时（「玛利图斯X是谁」）用识别到的实体名再检索一次。
+    if (!(value.documents || []).length) {
+      const fallback = await queryEntityFallback(store, request, signal)
+      if (fallback) {
+        const retried = await runScan(fallback.request, { nextCandidateIndex: 0,
+          matchedDocumentsSoFar: 0, matchedCountKnown: true })
+        if ((retried.documents || []).length) {
+          retried.entity_resolution = { ...(resolution || {}), query: fallback.change }
+          value = retried
+        }
+      }
+    }
+    if (resolution && !value.entity_resolution) value.entity_resolution = resolution
+    return attachCorpusWarnings(value, request)
   } catch (error) {
     try { if (snapshot) assertCorpusVersion(store, snapshot) } catch (changed) { error = changed }
     return { contract_version: SEARCH_CONTRACT_VERSION, status: 'error',

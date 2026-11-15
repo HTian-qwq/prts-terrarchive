@@ -242,6 +242,14 @@ export function projectSearch(value, options = {}) {
       ? `旧版分页尚未结束。继续时仅提交 cursor: ${JSON.stringify(value.page.next_cursor)}。` : ''
   const distribution = gameDistributionLine(value?.by_game)
   const hints = zeroHitHints(options.args)
+  const resolved = []
+  const resolution = value?.entity_resolution || {}
+  for (const change of resolution.entity_names || []) {
+    resolved.push(`- 已按别名把「${change.input}」识别为「${change.canonical}」，本页结果按规范名检索。`)
+  }
+  if (resolution.query) {
+    resolved.push(`- 原文「${resolution.query.input}」按字面没有命中，已用识别到的实体「${resolution.query.canonical}」重新检索。`)
+  }
   const suggestions = (value?.suggestions || []).map((item) => {
     const label = item.kind === 'variant' ? '写法不同' : '写法接近'
     return `- 「${item.term}」没有精确匹配；最接近的是「${item.canonical}」（${label}）。`
@@ -251,6 +259,7 @@ export function projectSearch(value, options = {}) {
   const scopeText = Number.isInteger(value?.scope?.documents)
     ? `本地 ${value.scope.documents} 篇 / ${Number(value.scope.lines || 0)} 行`
     : ''
+  const resolutionText = resolved.length ? resolved.join('\n') : ''
   const zero = documents.length ? '' : exhausted
     ? [`已检查完整检索范围${scopeText ? `（${scopeText}）` : ''}，没有找到。请检查展示名、缩短连续字面串或移除冲突过滤条件。`,
       ...suggestions, ...hints.map((hint) => `- ${hint}`)].join('\n')
@@ -277,6 +286,7 @@ export function projectSearch(value, options = {}) {
   const documentOptions = sharedWikiNotice ? { ...options, sharedWikiNotice } : options
   return [heading, distribution, sharedWikiNotice ? `${WIKI_NOTICE}（适用于下列所有 Wiki 条目）` : '',
     warnings, relations,
-    ...documents.map((document) => renderDocument(document, documentOptions)), zero, complete, next]
+    resolutionText, ...documents.map((document) => renderDocument(document, documentOptions)),
+    zero, complete, next]
     .filter(Boolean).join('\n\n')
 }
