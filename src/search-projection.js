@@ -239,7 +239,7 @@ export function projectSearch(value, options = {}) {
   const next = value?.page?.next_after
     ? `扫描尚未穷尽。继续时保留本次搜索词和过滤条件，并设置 after: ${JSON.stringify(value.page.next_after)}。`
     : value?.page?.next_cursor
-      ? `旧版分页尚未结束。继续时仅提交 cursor: ${JSON.stringify(value.page.next_cursor)}。` : ''
+      ? `此分页链已绑定实际搜索词和过滤条件。继续时仅提交 cursor: ${JSON.stringify(value.page.next_cursor)}。` : ''
   const distribution = gameDistributionLine(value?.by_game)
   const hints = zeroHitHints(options.args)
   const resolved = []
@@ -263,7 +263,7 @@ export function projectSearch(value, options = {}) {
   const zero = documents.length ? '' : exhausted
     ? [`已检查完整检索范围${scopeText ? `（${scopeText}）` : ''}，没有找到。请检查展示名、缩短连续字面串或移除冲突过滤条件。`,
       ...suggestions, ...hints.map((hint) => `- ${hint}`)].join('\n')
-    : value?.page?.next_after
+    : value?.page?.next_after || value?.page?.next_cursor
       ? [`本页没有发现命中文档，但扫描位置已经推进；这不是全库零命中。`,
         ...suggestions].join('\n')
       : suggestions.length

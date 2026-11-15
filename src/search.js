@@ -1,9 +1,10 @@
 /** grep 风格 corpus_search：复用资料包索引，公开结果只使用自然标题与行号。 */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
-import { activityMatches, aliasesFor, buildAliasGroups } from './timeline.js'
-import { createEntityRecognizer, isEntityRecognitionReady,
-  prepareEntityRecognition } from './entity-recognizer.js'
+import { activityMatches, aliasesFor } from './timeline.js'
+import { nearMissIndex, normalizeNearMissTerm } from './near-miss-index.js'
+export { warmNearMissIndex } from './near-miss-index.js'
+import { createEntityRecognizer, isEntityRecognitionReady } from './entity-recognizer.js'
 import { assertCorpusVersion, corpusVersionSnapshot,
   DOCUMENT_ORDERING_VERSION, documentGame, documentUid, naturalDocumentTitle,
   DATA_VERSION_REF_PATTERN, dataVersionMatches, shortDataVersion } from './store.js'
@@ -31,42 +32,12 @@ function publicSearchError(error) {
   }
 }
 
-const NEAR_MISS_STRIP = /[\s，。！？、,.!?"'“”‘’「」『』()（）\[\]【】·—\-…~～:：;；]/gu
-
-/** 去掉标点与空白后再比较写法，避免「时间啊向前」与「时间啊，向前！」被当成两个实体。 */
-function normalizeNearMissTerm(value) {
-  return String(value ?? '').normalize('NFKC').toLowerCase().replace(NEAR_MISS_STRIP, '')
-}
-
-/**
- * 在后台建立别名索引，供零命中提示使用。
- * 扫描实体资料需要十余秒，因此不能让请求等待：索引未就绪时提示直接跳过，
- * 就绪后同一进程内的后续检索立即生效。
- */
-export function warmNearMissIndex(store) {
-  if (store._nearMissIndex || store._nearMissIndexPromise) return
-  store._nearMissIndexPromise = (async () => {
-    // 复用实体识别预热的别名组，避免再扫一遍实体资料。
-    await prepareEntityRecognition(store)
-    const groups = store._aliasGroups || await buildAliasGroups(store)
-    const index = new Map()
-    for (const group of groups) {
-      for (const alias of group.aliases) {
-        const key = normalizeNearMissTerm(alias)
-        if (key.length < 2 || index.has(key)) continue
-        index.set(key, { canonical: group.canonical, alias })
-      }
-    }
-    store._nearMissIndex = index
-  })().catch(() => {}).finally(() => { store._nearMissIndexPromise = null })
-}
-
 /**
  * 零命中时给出最接近的既有实体写法。
  * 只用于提示，不参与匹配，也不改变命中判定。
  */
 function nearMissSuggestions(store, request) {
-  const index = store._nearMissIndex
+  const index = nearMissIndex(store)
   if (!index) return []
   const filters = request?.filters || {}
   const terms = [...(filters.entity_names || []), ...(filters.story_names || []),
@@ -99,7 +70,7 @@ function nearMissSuggestions(store, request) {
 }
 
 /**
- * 用 AC 自动机把过滤字段里的写法收敛到别名表的规范名。
+ * 用 AC 自动机把 entity_names 里的写法收敛到别名表的规范名。
  * 「玛利图斯X」这类带尾巴的输入会被识别成「玛利图斯」，不再直接零命中。
  * 识别器未预热时不改变请求，保持检索路径零等待。
  */
@@ -132,7 +103,8 @@ async function resolveEntityFilterNames(store, values, signal) {
  * 只用于「原文措辞不精确」的情形，命中后如实标注是按哪个实体重试的。
  */
 async function queryEntityFallback(store, request, signal) {
-  if (!request?.query || !isEntityRecognitionReady(store)) return null
+  if (!request?.query || request.match_mode !== 'literal'
+      || !isEntityRecognitionReady(store)) return null
   const recognizer = createEntityRecognizer(store)
   const detection = await recognizer.detect(request.query, { signal })
   const matches = detection.matches || []
@@ -495,6 +467,10 @@ async function exposeTitleContinuation(store, result, { signal, deadline } = {})
   assertSearchActive(signal, deadline, '分页锚点生成')
   const { next_cursor: internalCursor, ...page } = result.page
   let nextAfter = null
+  // 改写过的请求用签名游标封存有效参数，续页不再依赖识别器是否预热。
+  if (internalCursor && result.entity_resolution) {
+    return { ...result, page: { ...page, next_after: null, next_cursor: internalCursor } }
+  }
   if (internalCursor) {
     const decoded = await decodeCursor(store, internalCursor)
     assertSearchActive(signal, deadline, '分页锚点生成')
@@ -527,13 +503,15 @@ function compactCursorRequest(request) {
   for (const [field, key] of Object.entries(CURSOR_FILTER_KEYS)) {
     if (request.filters[field]?.length) filters[key] = request.filters[field]
   }
-  return [request.query || '', Object.keys(filters).length ? filters : 0,
+  const compact = [request.query || '', Object.keys(filters).length ? filters : 0,
     request.match_mode === 'regex' ? 'r' : 0,
     request.context_terms?.length ? request.context_terms : 0]
+  if (request.entity_resolution) compact.push(request.entity_resolution)
+  return compact
 }
 
 function expandCursorRequest(compact) {
-  if (!Array.isArray(compact) || compact.length !== 4) return null
+  if (!Array.isArray(compact) || ![4, 5].includes(compact.length)) return null
   const [query, encodedFilters, mode, contextTerms] = compact
   if (typeof query !== 'string' || (encodedFilters !== 0
       && (!encodedFilters || typeof encodedFilters !== 'object' || Array.isArray(encodedFilters)))
@@ -548,7 +526,8 @@ function expandCursorRequest(compact) {
     }
   }
   return { query, filters, match_mode: mode === 'r' ? 'regex' : 'literal',
-    context_terms: contextTerms === 0 ? [] : contextTerms }
+    context_terms: contextTerms === 0 ? [] : contextTerms,
+    ...(compact[4] ? { entity_resolution: compact[4] } : {}) }
 }
 
 function validCursorSignature(body, received, secret, bytes = 32) {
@@ -1718,6 +1697,7 @@ async function executeScanSearch(store, request, checkpoint,
     return {
       result_kind: resultKind,
       documents,
+      ...(request.entity_resolution ? { entity_resolution: request.entity_resolution } : {}),
       by_game: gameDistribution(documents),
       ...(suggestions.length ? { suggestions } : {}),
       // 本次检索覆盖的本地资料规模：零命中时据此说明"检查了多少篇/行"。
@@ -1791,9 +1771,13 @@ export async function executeSearch(store, raw,
     }
     const request = withoutAfter(normalized)
     // 过滤字段先过 AC：把带尾巴/别名的写法收敛到规范名，再进入扫描。
-    const resolvedNames = await resolveEntityFilterNames(
-      store, request.filters?.entity_names, signal)
-    if (resolvedNames.changes.length) request.filters.entity_names = resolvedNames.names
+    // 标题续页来自未改写的请求，不能因后台刚完成预热而改变原过滤条件。
+    const resolvedNames = normalized.after ? { changes: [] }
+      : await resolveEntityFilterNames(store, request.filters?.entity_names, signal)
+    if (resolvedNames.changes.length) {
+      request.filters.entity_names = resolvedNames.names
+      request.entity_resolution = { entity_names: resolvedNames.changes }
+    }
     const runScan = async (scanRequest, scanCheckpoint) => exposeTitleContinuation(store,
       await executeScanSearch(store, scanRequest, scanCheckpoint,
         { signal, requestId, deadline }), { signal, deadline })
@@ -1801,21 +1785,19 @@ export async function executeSearch(store, raw,
       ? await checkpointAfterTitle(store, normalized.after, request, { signal, deadline })
       : { nextCandidateIndex: 0, matchedDocumentsSoFar: 0, matchedCountKnown: true }
     let value = await runScan(request, checkpoint)
-    const resolution = resolvedNames.changes.length
-      ? { entity_names: resolvedNames.changes } : null
-    // 原文措辞不精确时（「玛利图斯X是谁」）用识别到的实体名再检索一次。
-    if (!(value.documents || []).length) {
+    // 只在首次请求已完整证明零命中时重试。空进度页与续页都不能改换查询。
+    if (!normalized.after && !value.error && value.page?.exhausted
+        && value.page.total_documents === 0) {
       const fallback = await queryEntityFallback(store, request, signal)
       if (fallback) {
+        fallback.request.entity_resolution = {
+          ...(request.entity_resolution || {}), query: fallback.change,
+        }
         const retried = await runScan(fallback.request, { nextCandidateIndex: 0,
           matchedDocumentsSoFar: 0, matchedCountKnown: true })
-        if ((retried.documents || []).length) {
-          retried.entity_resolution = { ...(resolution || {}), query: fallback.change }
-          value = retried
-        }
+        if ((retried.documents || []).length) value = retried
       }
     }
-    if (resolution && !value.entity_resolution) value.entity_resolution = resolution
     return attachCorpusWarnings(value, request)
   } catch (error) {
     try { if (snapshot) assertCorpusVersion(store, snapshot) } catch (changed) { error = changed }

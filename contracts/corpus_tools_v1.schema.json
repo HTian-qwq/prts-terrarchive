@@ -75,7 +75,7 @@
       }
     },
     "corpusSearchRequest": {
-      "description": "corpus_search 请求（v4 扁平参数面）：query 与各过滤数组均位于顶层；query 缺省时至少需要一个过滤条件；after 与原条件一起提交，旧 cursor 兼容路径必须单独提交。过滤值为 NFKC 归一化后的展示名。",
+      "description": "corpus_search 请求（v4 扁平参数面）：query 与各过滤数组均位于顶层；query 缺省时至少需要一个过滤条件；after 与原条件一起提交；改写查询或旧会话返回的 next_cursor 必须单独作为 cursor 提交。过滤值为 NFKC 归一化后的展示名。",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -710,7 +710,7 @@
         },
         "next_cursor": {
           "type": "string",
-          "description": "仅旧会话排序分页链返回；单独作为 cursor 续查。"
+          "description": "改写后的查询或旧会话分页链返回；单独作为 cursor 续查，实际搜索条件已绑定。"
         }
       }
     },

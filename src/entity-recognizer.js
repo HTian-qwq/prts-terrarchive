@@ -2,10 +2,11 @@
  * 用户问题的实体别名预识别。匹配器与浏览器端 EntityAliasAutomaton
  * 同构，数据源复用 entities 投影与 char_alias.txt。
  *
- * 这一层只把规范实体提示给 Agent，不改写工具参数、不自动加过滤器，
- * 也不维护候选排序或检索进度。
+ * 这一层提供实体识别结果；提示上下文与搜索工具各自决定如何使用，
+ * 候选排序、参数改写与检索进度由调用方管理。
  */
 import { buildAliasGroups } from './timeline.js'
+import { corpusCacheKey } from './store.js'
 import { loadEntityRelationCatalog } from './entity-routing.js'
 
 const preparedRecognizers = new WeakMap()
@@ -114,17 +115,17 @@ export class EntityAliasAutomaton {
   }
 }
 
-/** 模式准入阶段预热并按 store + dataVersion 共享只读 AC 自动机。 */
+/** 模式准入阶段预热并按 store + 资料版本/安装范围/代次共享只读 AC 自动机。 */
 export async function prepareEntityRecognition(store, { signal } = {}) {
   if (signal?.aborted) throw cancelledError()
   await waitForPreparation(store.ready(), signal)
-  const dataVersion = store.dataVersion
+  const cacheKey = corpusCacheKey(store)
   let state = preparedRecognizers.get(store)
-  if (!state || state.dataVersion !== dataVersion) {
-    state = { dataVersion, automaton: null, promise: null }
+  if (!state || state.cacheKey !== cacheKey) {
+    state = { cacheKey, automaton: null, promise: null }
     state.promise = Promise.resolve(store._aliasGroups || buildAliasGroups(store))
       .then((groups) => {
-        if (store.dataVersion !== dataVersion) {
+        if (corpusCacheKey(store) !== cacheKey) {
           if (preparedRecognizers.get(store) === state) preparedRecognizers.delete(store)
           return prepareEntityRecognition(store)
         }
@@ -149,7 +150,7 @@ export async function prepareEntityRecognition(store, { signal } = {}) {
 
 export function isEntityRecognitionReady(store) {
   const state = preparedRecognizers.get(store)
-  return Boolean(store.loaded && state?.dataVersion === store.dataVersion && state.automaton)
+  return Boolean(store.loaded && state?.cacheKey === corpusCacheKey(store) && state.automaton)
 }
 
 /** 资料版本变化后自动复用或重建 AC 自动机。 */
@@ -204,7 +205,7 @@ function withAliasConflicts(store, result, text) {
 function detectPreparedEntities(store, text) {
   const state = preparedRecognizers.get(store)
   const catalog = store?._endfieldRelationCatalog
-  if (!store?.loaded || !state?.automaton || state.dataVersion !== store.dataVersion
+  if (!store?.loaded || !state?.automaton || state.cacheKey !== corpusCacheKey(store)
       || catalog?.dataVersion !== store.dataVersion) return null
   return withAliasConflicts(store, detectEntities(state.automaton, catalog.value, text), text)
 }

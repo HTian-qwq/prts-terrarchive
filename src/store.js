@@ -40,6 +40,12 @@ const END_FIELD_CONTENT_TYPE_ORDER = Object.freeze([
 ])
 export const DOCUMENT_ORDERING_VERSION = 2
 
+/** 派生索引也绑定同版本资料的安装范围与 reset 代次。 */
+export function corpusCacheKey(store) {
+  return JSON.stringify([store._generation ?? null, store.dataVersion ?? null,
+    store.scopeFingerprint ?? null, store.installationId ?? null])
+}
+
 /** 同时绑定 reset 代次与资料版本，避免跨 await 的读取链混用新旧记录。 */
 export function corpusVersionSnapshot(store) {
   return { generation: store._generation, dataVersion: store.dataVersion }

@@ -6,9 +6,9 @@
 
 ## `corpus_search`
 
-它是本地结构化字面检索，不接收完整研究问题。可用参数为 `query`、`games`、`resource_types`、`content_types`、`collection_names`、`character_names`、`story_names`、`activity_names`、`wiki_sections`、`entity_names`、`speakers`、`match_mode`、`context_terms`、`after`。
+它是本地结构化字面检索，不接收完整研究问题。可用参数为 `query`、`games`、`resource_types`、`content_types`、`collection_names`、`character_names`、`story_names`、`activity_names`、`wiki_sections`、`entity_names`、`speakers`、`match_mode`、`context_terms`、`after`、`cursor`。
 
-同一数组内 OR，不同过滤字段间 AND。`query` 默认连续字面匹配；只有确需模式时才用受限 `regex`。省略 `query` 可按归属列目录；省略 `query` 且指定一个 Wiki 字段可返回完整字段。已有证据足以回答时停止；只有需要完整清单、确认零命中或当前页证据不足时才继续分页。续页保留原条件并把 `page.next_after` 原样放进 `after`；要证明搜索范围已穷尽则继续到 `page.exhausted=true`。`next_after` 带短版本号 `data_version`（前 12 位；至少 8 位前缀即可）；资料版本切换后旧锚点会被拒绝，须从首屏重新搜索。
+同一数组内 OR，不同过滤字段间 AND。`query` 默认连续字面匹配；只有确需模式时才用受限 `regex`。省略 `query` 可按归属列目录；省略 `query` 且指定一个 Wiki 字段可返回完整字段。已有证据足以回答时停止；只有需要完整清单、确认零命中或当前页证据不足时才继续分页。续页若有 `page.next_after`，保留原条件并把它原样放进 `after`；若有 `page.next_cursor`（自动改写查询或旧分页链），仅提交 `{cursor: page.next_cursor}`；要证明搜索范围已穷尽则继续到 `page.exhausted=true`。`next_after` 带短版本号 `data_version`（前 12 位；至少 8 位前缀即可）；资料版本切换后旧锚点会被拒绝，须从首屏重新搜索。
 
 `speakers` 匹配亲口台词，会自动展开已登记别名（如 `银灰` 也匹配原文说话人 `恩希欧迪斯`）。`query` 只匹配台词正文，不含说话人名；从命中复制的 `说话人: 台词` 形式也能直接搜。命中行显示原文标点，命中片段以 `⟦⟧` 标出，引用时去掉 `⟦⟧`。目录型结果每篇附可直接执行的 `corpus_read` 调用。
 
