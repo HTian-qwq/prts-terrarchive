@@ -791,6 +791,38 @@
           "items": {
             "type": "object"
           }
+        },
+        "suggestions": {
+          "type": "array",
+          "description": "零命中时给出的最接近的既有实体写法；只用于提示，不代表本次检索命中。",
+          "items": {
+            "type": "object",
+            "required": [
+              "term",
+              "canonical",
+              "alias",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "term": {
+                "type": "string"
+              },
+              "canonical": {
+                "type": "string"
+              },
+              "alias": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "variant",
+                  "near"
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -1204,8 +1236,16 @@
             "properties": {
               "locator": {
                 "anyOf": [
-                  { "required": ["document_id"] },
-                  { "required": ["document_uid"] }
+                  {
+                    "required": [
+                      "document_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "document_uid"
+                    ]
+                  }
                 ]
               },
               "selection": {
@@ -1515,11 +1555,17 @@
             },
             "order_kind": {
               "type": "string",
-              "enum": ["source_sequence", "derived_content_grouping"]
+              "enum": [
+                "source_sequence",
+                "derived_content_grouping"
+              ]
             },
             "order_confidence": {
               "type": "string",
-              "enum": ["source_backed", "derived"]
+              "enum": [
+                "source_backed",
+                "derived"
+              ]
             },
             "order_note": {
               "type": "string"
@@ -1532,13 +1578,31 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["document_id", "document_uid", "title", "line_start", "line_end"],
+                "required": [
+                  "document_id",
+                  "document_uid",
+                  "title",
+                  "line_start",
+                  "line_end"
+                ],
                 "properties": {
-                  "document_id": { "$ref": "#/$defs/identifier" },
-                  "document_uid": { "$ref": "#/$defs/documentUid" },
-                  "title": { "type": "string" },
-                  "line_start": { "type": "integer", "minimum": 1 },
-                  "line_end": { "type": "integer", "minimum": 1 }
+                  "document_id": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "document_uid": {
+                    "$ref": "#/$defs/documentUid"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "line_start": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "line_end": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
                 }
               }
             },

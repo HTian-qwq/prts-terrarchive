@@ -216,6 +216,13 @@ const SEARCH_OUTPUT_SCHEMA = {
     } },
     result_kind: { type: 'string', enum: ['text_matches', 'structured_matches',
       'complete_sections', 'documents'] },
+    // 零命中提示：最接近的既有实体写法，仅用于提示，不参与命中判定。
+    suggestions: { type: 'array', items: { type: 'object', additionalProperties: false,
+      required: ['term', 'canonical', 'alias', 'kind'],
+      properties: {
+        term: { type: 'string' }, canonical: { type: 'string' },
+        alias: { type: 'string' }, kind: { type: 'string', enum: ['variant', 'near'] },
+      } } },
     documents: { type: 'array', items: { type: 'object', additionalProperties: false,
       required: ['game', 'title', 'resource_type', 'content_type', 'matches', 'matches_truncated'],
       properties: {

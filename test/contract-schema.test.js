@@ -12,6 +12,15 @@ test('官方多语言工具的发布契约与实际注册参数一致', () => {
   assert.deepEqual(i18n.$defs.response, I18N_OUTPUT_SCHEMA)
 })
 
+test('corpus_search 契约允许零命中建议字段', () => {
+  const response = schema.$defs.corpusSearchOkResponse
+  const suggestions = response.properties?.suggestions
+  assert.ok(suggestions, '契约必须声明 suggestions，否则宿主校验会把提示字段判为非法')
+  assert.equal(suggestions.type, 'array')
+  assert.equal(suggestions.items.additionalProperties, false)
+  assert.deepEqual(suggestions.items.required, ['term', 'canonical', 'alias', 'kind'])
+})
+
 function resolveLocalRef(root, ref) {
   if (!ref.startsWith('#/')) return undefined
   return ref.slice(2).split('/').reduce((value, rawPart) => {
