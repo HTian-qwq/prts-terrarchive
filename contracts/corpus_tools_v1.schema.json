@@ -835,6 +835,12 @@
                 "$ref": "#/$defs/entityResolutionChange"
               }
             },
+            "character_names": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/entityResolutionChange"
+              }
+            },
             "query": {
               "$ref": "#/$defs/entityResolutionChange"
             }

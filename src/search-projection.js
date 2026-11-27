@@ -247,6 +247,9 @@ export function projectSearch(value, options = {}) {
   for (const change of resolution.entity_names || []) {
     resolved.push(`- 已按别名把「${change.input}」识别为「${change.canonical}」，本页结果按规范名检索。`)
   }
+  for (const change of resolution.character_names || []) {
+    resolved.push(`- 角色「${change.input}」按别名表补充规范名「${change.canonical}」，本页同时按两者检索。`)
+  }
   if (resolution.query) {
     resolved.push(`- 原文「${resolution.query.input}」按字面没有命中，已用识别到的实体「${resolution.query.canonical}」重新检索。`)
   }

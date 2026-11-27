@@ -99,6 +99,34 @@ async function resolveEntityFilterNames(store, values, signal) {
 }
 
 /**
+ * character_names 的别名补全：保留输入原名，只在别名精确命中时追加规范名。
+ * 别名组登记了游戏且与请求的 games 不相交时不追加，避免跨游戏同名昵称串到别的角色。
+ */
+async function resolveCharacterFilterNames(store, values, games, signal) {
+  if (!Array.isArray(values) || !values.length || !isEntityRecognitionReady(store)) {
+    return { names: values, changes: [] }
+  }
+  const wanted = new Set((games || []).map((game) => String(game).toLocaleLowerCase()))
+  const recognizer = createEntityRecognizer(store)
+  const names = []
+  const changes = []
+  for (const value of values) {
+    const text = String(value ?? '').trim()
+    if (!text) continue
+    names.push(text)
+    const detection = await recognizer.detect(text, { signal })
+    for (const match of detection.matches || []) {
+      if (match.alias !== text || match.canonical === text) continue
+      const matchGames = Array.isArray(match.games) ? match.games : []
+      if (wanted.size && matchGames.length && !matchGames.some((game) => wanted.has(game))) continue
+      if (!names.includes(match.canonical)) names.push(match.canonical)
+      changes.push({ input: text, canonical: match.canonical, matched_alias: match.alias })
+    }
+  }
+  return { names: [...new Set(names)], changes }
+}
+
+/**
  * query 里含已知实体、但整串字面匹配不到时，用识别到的规范名再检索一次。
  * 只用于「原文措辞不精确」的情形，命中后如实标注是按哪个实体重试的。
  */
@@ -1777,6 +1805,16 @@ export async function executeSearch(store, raw,
     if (resolvedNames.changes.length) {
       request.filters.entity_names = resolvedNames.names
       request.entity_resolution = { entity_names: resolvedNames.changes }
+    }
+    // character_names 与归属角色展示名精确比较；并入同一人物的旧称（如「夜明河」→「明河」）
+    // 经别名表补上规范名，否则旧称会零命中。只追加不替换：同一写法可能在另一款游戏里是
+    // 别人的别名（终末地「小刻」≠ 方舟「刻俄柏」的昵称），原名必须保留。
+    const resolvedCharacters = normalized.after ? { changes: [] }
+      : await resolveCharacterFilterNames(store, request.filters?.character_names,
+        request.filters?.games, signal)
+    if (resolvedCharacters.changes.length) {
+      request.filters.character_names = resolvedCharacters.names
+      request.entity_resolution = { ...(request.entity_resolution || {}), character_names: resolvedCharacters.changes }
     }
     const runScan = async (scanRequest, scanCheckpoint) => exposeTitleContinuation(store,
       await executeScanSearch(store, scanRequest, scanCheckpoint,

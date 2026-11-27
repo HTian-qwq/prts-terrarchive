@@ -251,3 +251,36 @@ test('预热失败有诊断且可重试，同一代次只警告一次', async (t
   store.ready = async () => {}
   assert.ok((await warmNearMissIndex(store)).has('阿米娅'))
 })
+
+test('character_names 的旧称经别名表收敛到归属角色展示名', async () => {
+  const wiki = (index, name) => ({ document: { document_id: `wiki-${index}`, document_type: 'knowledge',
+    document_kind: 'wiki', document_category: '角色', resource_type: 'character_wiki', game: 'endfield',
+    character_name: name, display_title: `终末地 · ${name} · 简要介绍` },
+  speakers: [], lines: [{ line_number: 1, line_type: 'knowledge', speaker_raw: '', text: `${name}的简介。` }] })
+  const store = storeFor([wiki(1, '明河'), wiki(2, '小刻')],
+    [{ canonical: '明河', aliases: ['明河', '夜明河'], games: ['endfield'] }])
+  await prepareEntityRecognition(store)
+  const value = await executeSearch(store, { character_names: ['夜明河'] })
+  assertSuccess(value)
+  assert.deepEqual(value.documents.map((doc) => doc.title), ['终末地 · 明河 · 简要介绍'])
+  assert.equal(value.entity_resolution.character_names[0].input, '夜明河')
+  assert.equal(value.entity_resolution.character_names[0].canonical, '明河')
+  assert.match(projectSearch(value, { args: { character_names: ['夜明河'] } }), /补充规范名「明河」/u)
+})
+
+test('character_names 不被其他游戏的同名昵称改写', async () => {
+  const doc = (index, name, game) => ({ document: { document_id: `wiki-${index}`, document_type: 'knowledge',
+    document_kind: 'wiki', document_category: '角色', resource_type: 'character_wiki', game,
+    character_name: name, display_title: `${name} · 简要介绍` },
+  speakers: [], lines: [{ line_number: 1, line_type: 'knowledge', speaker_raw: '', text: `${name}。` }] })
+  const store = storeFor([doc(1, '小刻', 'endfield'), doc(2, '刻俄柏', 'arknights')],
+    [{ canonical: '刻俄柏', aliases: ['刻俄柏', '小刻'], games: ['arknights'] }])
+  await prepareEntityRecognition(store)
+  const endfield = await executeSearch(store, { games: ['endfield'], character_names: ['小刻'] })
+  assertSuccess(endfield)
+  assert.deepEqual(endfield.documents.map((d) => d.title), ['终末地 · 小刻 · 简要介绍'])
+  assert.equal(endfield.entity_resolution, undefined)
+  const both = await executeSearch(store, { character_names: ['小刻'] })
+  assertSuccess(both)
+  assert.ok(both.documents.some((d) => d.title === '终末地 · 小刻 · 简要介绍'), '原名必须保留')
+})
