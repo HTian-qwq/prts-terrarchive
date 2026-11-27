@@ -10,9 +10,10 @@ import json
 from pathlib import Path
 import re
 
-GAME_VERSION = '1.6.3_11010254-4'
+GAME_VERSION = '1.7.2_12026241-3'
 COMMUNITY = 'https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259'
 INK = 'https://endfield.wiki.gg/wiki/Sanctuary_of_Ink?oldid=65256'
+V17_NEWS = 'https://news.17173.com/content/11262026/111039612.shtml'
 # Verbatim ordered mission titles from the community page's explicit <ol> lists.
 PROCESSES = [
  (1,0,'N/A',['e0'],'Process: Cold Start|Process: Awakening'),
@@ -29,7 +30,7 @@ PROCESSES = [
  (2,7,'Ruins in the Miasma',['e11'],'Bravely Breach the Hostile Winds|Thus Begins the Homeward March|A Past Shared by the Swordmancers|Same Old Faces in a Place Transformed|Warily Returns the Wandering Vigile|Finally Breaks the Hanging Clouds|"Homecoming"|Stubbornly Lingers the Setting Sun|Freedom of Expansion'),
  (2,8,'Paint with Fresh Ink',['e12'],None),
 ]
-VERSIONS = [('1.0','零号委托'),('1.1','新潮起，故渊离'),('1.2','春晓时'),('1.3','寻遗散记'),('1.4','向渊行'),('1.5','雪凇幽梦'),('1.6','丹青渡')]
+VERSIONS = [('1.0','零号委托'),('1.1','新潮起，故渊离'),('1.2','春晓时'),('1.3','寻遗散记'),('1.4','向渊行'),('1.5','雪凇幽梦'),('1.6','丹青渡'),('1.7','穿越甚大蘑境与你相逢')]
 
 
 def load(path: Path):
@@ -151,6 +152,10 @@ def build(game_root: Path, update_root: Path) -> dict:
         elif version == '1.6':
             status = 'community_supported'
             evidence.append({'kind':'community','url':INK,'claim':'version 1.6, Chinese 丹青渡, Main Mission up to Chapter II Process VIII'})
+        elif version == '1.7':
+            status = 'no_new_main_story_in_assets'
+            evidence.append({'kind':'press','url':V17_NEWS,'claim':'version 1.7 「穿越甚大蘑境与你相逢」 opened 2026-11-25: new operator 小刻, new area 旧水坝, new event; no new main-story process announced'})
+            evidence.append({'kind':'asset_delta','claim':f'{GAME_VERSION} MissionRuntimeAsset/task index contain no main-story series beyond e12; 1.6.3→1.7.2 story delta adds no e-series story'})
         versions.append({'version':version,'title':title,
                          'chapter_ids':[f'chapter2-process{n}' for n in introduced_processes.get(version,[])],
                          'chapter_ids_semantics':'new main-story navigation units, not cumulative availability',
@@ -180,7 +185,7 @@ def build(game_root: Path, update_root: Path) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--game-root',type=Path,default=Path('/home/cloudstack/sda/endfieldgamedata'))
-    parser.add_argument('--update-root',type=Path,default=Path('/home/cloudstack/ai-data/prts.chat/var/data_updates/endfield-1.6.3-11010254-4'))
+    parser.add_argument('--update-root',type=Path,default=Path('/home/cloudstack/ai-data/prts.chat/var/data_updates/endfield-1.7.2-12026241-3'))
     parser.add_argument('--output',type=Path,default=Path(__file__).resolve().parents[1]/'resources/endfield-mainline.json')
     args = parser.parse_args()
     result = build(args.game_root,args.update_root)
