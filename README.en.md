@@ -27,7 +27,7 @@ Requires DSH **0.2.0** or later. The web edition also needs Node.js **22.19** or
 2. Enter the package name with its version (the name only, not an install command):
 
    ```text
-   prts-terrarchive@0.2.4
+   prts-terrarchive@0.2.5
    ```
 
 3. Pick the npm registry or the mainland China mirror, click **Install**, then **Enable**.
@@ -44,7 +44,7 @@ Downloaded corpus data and sessions are kept.
 ### Web
 
 ```bash
-dsh plugin --profile web add prts-terrarchive@0.2.4
+dsh plugin --profile web add prts-terrarchive@0.2.5
 ```
 
 Restart `dsh web`. Remove with `dsh plugin --profile web remove prts-terrarchive`.

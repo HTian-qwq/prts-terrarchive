@@ -27,7 +27,7 @@ PRTS.chat 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness
 2. 在「包名或地址」里填（只填包名，不要填安装命令）：
 
    ```text
-   prts-terrarchive@0.2.4
+   prts-terrarchive@0.2.5
    ```
 
 3. 安装源按网络选「npm 官方源」或「中国大陆镜像源」，点 **安装**，再点 **立即启用**。
@@ -43,7 +43,7 @@ PRTS.chat 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness
 ### Web 版
 
 ```bash
-dsh plugin --profile web add prts-terrarchive@0.2.4
+dsh plugin --profile web add prts-terrarchive@0.2.5
 ```
 
 然后重启 `dsh web`。卸载用 `dsh plugin --profile web remove prts-terrarchive`。
