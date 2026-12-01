@@ -46,7 +46,11 @@
     "bin/build-mainline-catalog.py",
     "docs/endfield-mainline-navigation.md",
     "bin/build-runtime.mjs",
-    "bin/check-runtime.mjs"
+    "bin/check-runtime.mjs",
+    "docs/tools.md",
+    "docs/development.md",
+    "docs/rhine-lab.md",
+    "docs/rhine-interaction-flow.md"
   ],
   "keywords": [
     "dsh",
