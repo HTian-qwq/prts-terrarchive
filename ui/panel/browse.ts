@@ -193,7 +193,7 @@ export function mountBrowsePage(host: HTMLElement, options: BrowsePageOptions): 
       if (disposed || active !== controller || active.signal.aborted) return;
       const notice = node('div', 'prts-notice prts-notice-error');
       notice.append(iconElement(ICONS.alert), node('span', '', plainError(error)));
-      const retry = node('button', 'prts-link-button', id ? '返回上一级' : '重试');
+      const retry = node('button', 'prts-link-button', id && info?.path.length ? '返回上一级' : '重试');
       retry.type = 'button';
       retry.addEventListener('click', () => void open(id ? info?.path.at(-2)?.id ?? '' : ''));
       notice.append(retry);
@@ -226,6 +226,7 @@ export function mountBrowsePage(host: HTMLElement, options: BrowsePageOptions): 
     filterTimer = setTimeout(() => void open(current, true), 200);
   });
 
+  renderCrumbs();
   const navigate = (params: unknown) => {
     const target = (params as BrowsePageOptions['params'])?.node;
     void open(typeof target === 'string' ? target : current);

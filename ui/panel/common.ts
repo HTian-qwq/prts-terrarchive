@@ -30,8 +30,10 @@ export function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = 
 }
 
 export function plainError(error: unknown) {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  return message.replace(/^Error:\s*/u, '') || '未知错误';
+  const message = (error instanceof Error ? error.message : typeof error === 'string' ? error : '').replace(/^Error:\s*/u, '');
+  // The page bundle updates on refresh, but the plugin's server code only on a DSH restart.
+  if (/未知 PRTS RPC 端点/u.test(message)) return '插件的服务端还是旧版本，缺少这个功能。请重启 DSH 后刷新页面。';
+  return message || '未知错误';
 }
 
 /** RPC values arrive bare from the host adapter; older carriers wrapped them. */
