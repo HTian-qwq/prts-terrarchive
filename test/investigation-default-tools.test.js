@@ -157,3 +157,19 @@ test('cite_sources records the answer sources per turn and stages them into the 
   listing = await service.read('s')
   assert.deepEqual(listing.citations.map(row => row.turn), ['1', '2'])
 })
+
+test('summaries listed by corpus_navigate are recorded as found sources and can be declared without lines', async t => {
+  const { investigationSources } = await import('../src/investigation-tools.js')
+  const value = { data_version: 'v1', entries: [{ title: '碎裂大地', chapter_number: 1, process_number: 1, summaries: [
+    { title: '碎裂大地 · 剧情总结', document: { document_id: 'endfield:knowledge:summary_e1', document_uid: 'doc_summary_e1', title: '终末地 · 碎裂大地 · 剧情总结' } },
+    { title: '同名梗概', read: { title: '同名梗概', mode: 'document' } },
+  ] }] }
+  const sources = investigationSources('corpus_navigate', value)
+  assert.deepEqual(sources.map(s => [s.documentUid, s.state, s.title]), [['doc_summary_e1', 'found', '终末地 · 碎裂大地 · 剧情总结']], 'ambiguous summaries carry no document and are skipped')
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  await service.recordSources('s', sources, 'navigate-1')
+  assert.deepEqual(await service.cite('s', { sources: [{ source_id: 'doc_summary_e1', note: '确认任务所属进程' }] }, { callId: 'c', turnId: 1 }), { turn: '1', cited: 1 })
+  await assert.rejects(service.cite('s', { sources: [{ source_id: 'doc_summary_e1', line_start: 1, line_end: 2 }] }, { callId: 'c2', turnId: 1 }),
+    { code: 'INVESTIGATION_SOURCE_UNREAD' }, 'a listed summary is not read text')
+})

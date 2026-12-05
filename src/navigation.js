@@ -165,7 +165,10 @@ function entry(row, catalog, documents, store) {
     if (matches.length > 1) { state.status = 'ambiguous'; state.message = '同名梗概对应多篇资料，请先检索以选择具体 document_uid。' }
     return { title, search: { query: title, games: ['endfield'] },
       read: matches.length === 1 ? { document_uid: documentUid(matches[0].document_id), mode: 'document' }
-        : { title, mode: 'document' }, availability: state }
+        : { title, mode: 'document' }, availability: state,
+      // Structured only (not rendered): lets the session record the listed summary as a found source.
+      ...(matches.length === 1 ? { document: { document_id: matches[0].document_id, document_uid: documentUid(matches[0].document_id),
+        title: naturalDocumentTitle(matches[0]) || title } } : {}) }
   })
   const summary = summaries[0] ?? null
   const collections = row.collection_names.map((name) => {

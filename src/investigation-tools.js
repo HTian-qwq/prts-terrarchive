@@ -76,6 +76,14 @@ export function investigationSources(name, value, result) {
     })
   }
   if (['corpus_search', 'cloud_search', 'cloud_inspect', 'timeline_search'].includes(name)) return value.presentation?.sources || []
+  // The mainline directory lists each process's summary; listed, not read — like a search hit.
+  if (name === 'corpus_navigate' && Array.isArray(value.entries) && value.data_version) {
+    return value.entries.flatMap(row => (row.summaries || []).flatMap(summary => summary.document?.document_uid ? [{
+      id: `document:${value.data_version}:${summary.document.document_uid}`, title: summary.document.title || summary.title, kind: 'synopsis',
+      origin: 'local', state: 'found', documentId: summary.document.document_id, documentUid: summary.document.document_uid,
+      dataVersion: value.data_version, excerpt: `主线目录列出的梗概：${row.title}（第${row.chapter_number}章${row.process_number === null ? '' : `·第${row.process_number}进程`}）`,
+    }] : [])).slice(0, 128)
+  }
   return []
 }
 
