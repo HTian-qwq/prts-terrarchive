@@ -14,7 +14,7 @@ function loadClient() {
   return plugin
 }
 
-test('sidebar browse, search and reader pages register for every skin and open through the host sidebar', () => {
+test('sidebar browse, search and reader pages register for every skin and open through the host sidebar only', () => {
   const { __panelStateForTest: panel } = loadClient()
   const disposers = [], tabs = [], slots = [], opened = []
   const ctx = {
@@ -27,9 +27,7 @@ test('sidebar browse, search and reader pages register for every skin and open t
   panel.registerPanelTabs(ctx)
   assert.deepEqual(tabs.map(tab => tab.kind), [panel.PANEL_KINDS.browse, panel.PANEL_KINDS.search, panel.PANEL_KINDS.reader])
   assert(tabs.every(tab => tab.keepMounted && typeof tab.title === 'function'))
-  assert.equal(tabs[0].guide?.length, 1, 'browse appears on the sidebar guide page')
-  assert.equal(tabs[1].guide?.length, 1, 'search appears on the sidebar guide page')
-  assert.equal(tabs[2].guide, undefined, 'the reader is only opened with a target')
+  assert(tabs.every(tab => tab.guide === undefined), 'the shared sidebar guide never lists PRTS pages')
   const bodies = slots.filter(slot => slot.name === 'sidebar.right.pane.tab')
   assert.deepEqual(bodies.map(slot => slot.key), tabs.map(tab => tab.id))
   assert(bodies.every(slot => typeof slot.component === 'function'))
@@ -43,4 +41,13 @@ test('sidebar browse, search and reader pages register for every skin and open t
   assert.equal(tabs.length, 0)
   assert.equal(slots.length, 0)
   assert.equal(panel.openPanelPage('search'), false, 'unloading the sidebar scope forgets the service')
+})
+
+test('the header entry is limited to PRTS mode and modes composed from it', () => {
+  const { __panelStateForTest: panel } = loadClient()
+  const mode = agentPreset => ({ projectionValues: { agentPreset } })
+  assert.equal(panel.isPrtsMode(mode('prts')), true)
+  assert.equal(panel.isPrtsMode(mode('prts-research')), true)
+  for (const other of ['standard', 'ptc', 'prtsx', '', undefined]) assert.equal(panel.isPrtsMode(mode(other)), false, String(other))
+  assert.equal(panel.isPrtsMode(undefined), false)
 })
