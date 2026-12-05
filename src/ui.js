@@ -53,6 +53,12 @@ const RHINE_ASSETS = Object.freeze({
   'fonts/MiSans-license.pdf': 'application/pdf',
   'fonts/NOTICE.txt': 'text/plain; charset=utf-8',
 })
+/** Skin-independent sidebar pages (search, reader, …), built from ui/panel. */
+const PANEL_ROOT = resolve(fileURLToPath(new URL('../lib/panel/', import.meta.url)))
+const PANEL_ASSETS = Object.freeze({
+  'panel.js': 'text/javascript; charset=utf-8',
+  'panel.css': 'text/css; charset=utf-8',
+})
 const ARCHIVE_CATALOG_TYPES = Object.freeze(['story', 'character_bundle', 'character_wiki',
   'story_wiki', 'character_activity_wiki', 'terra_journey', 'entity_profile'])
 const ENDFIELD_MAP_ROOT = resolve(fileURLToPath(new URL('../lib/endfield-map/', import.meta.url)))
@@ -269,8 +275,12 @@ async function readBoundedStaticFile(path, maximum, { signal } = {}) {
 
 /** Fixed assets reject symlinks in every component below the packaged root. */
 async function assertRhineAssetPath(target, signal) {
-  let path = RHINE_ROOT
-  for (const component of ['', ...target.slice(RHINE_ROOT.length + 1).split(sep)]) {
+  return assertPackagedAssetPath(RHINE_ROOT, target, signal)
+}
+
+async function assertPackagedAssetPath(root, target, signal) {
+  let path = root
+  for (const component of ['', ...target.slice(root.length + 1).split(sep)]) {
     assertIdentityRequestActive(signal)
     if (component) path = join(path, component)
     const info = await lstat(path)
@@ -530,7 +540,7 @@ async function readFetchJson(request) {
 
 /** Keep a static-response slot until its body is drained, cancelled, or expires. */
 async function fetchStaticAsset(request, target, { signal: lifetimeSignal, textAsset, mime, cacheControl,
-  rhineAsset = false }) {
+  rhineAsset = false, assetRoot = null }) {
   let releaseRequest
   try { releaseRequest = acquireMapRequest() }
   catch { return new Response(null, { status: 503, headers: { 'retry-after': '1' } }) }
@@ -565,6 +575,7 @@ async function fetchStaticAsset(request, target, { signal: lifetimeSignal, textA
   try {
     assertIdentityRequestActive(controller.signal)
     if (rhineAsset) await assertRhineAssetPath(target, controller.signal)
+    if (assetRoot) await assertPackagedAssetPath(assetRoot, target, controller.signal)
     let releaseIdentityRequest
     try {
       if (textAsset) {
@@ -1392,6 +1403,13 @@ export function applyUi(ctx, shared) {
       path: `/api/prts-corpus/rhine/${relative}`, methods: ['GET', 'HEAD'], requestBody: 'buffered',
       fetch: (request) => fetchStaticAsset(request, join(RHINE_ROOT, relative), {
         signal: lifetime.signal, textAsset: false, rhineAsset: true, mime, cacheControl: 'no-cache' }),
+    })
+  }
+  for (const [relative, mime] of Object.entries(PANEL_ASSETS)) {
+    connection.fetch.register({
+      path: `/api/prts-corpus/panel/${relative}`, methods: ['GET', 'HEAD'], requestBody: 'buffered',
+      fetch: (request) => fetchStaticAsset(request, join(PANEL_ROOT, relative), {
+        signal: lifetime.signal, textAsset: false, assetRoot: PANEL_ROOT, mime, cacheControl: 'no-cache' }),
     })
   }
   ctx.inject(['connection', 'webServer'], (webCtx) => {

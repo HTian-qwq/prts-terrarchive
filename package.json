@@ -50,7 +50,10 @@
     "docs/tools.md",
     "docs/development.md",
     "docs/rhine-lab.md",
-    "docs/rhine-interaction-flow.md"
+    "docs/rhine-interaction-flow.md",
+    "ui/panel",
+    "vite.panel.config.ts",
+    "tsconfig.panel.json"
   ],
   "keywords": [
     "dsh",
@@ -89,7 +92,8 @@
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-theme",
         "@deepseek-ai/dsh-client-ui-model-selection",
-        "@deepseek-ai/dsh-client-ui-workspace"
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }
   },
@@ -113,7 +117,8 @@
     "test:desktop:watch": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../prts-terrarchive-portable/test-desktop.ps1 -PluginPath . -Watch",
     "build:runtime": "node bin/build-runtime.mjs",
     "check:runtime": "node bin/check-runtime.mjs",
-    "prepack": "node bin/check-runtime.mjs"
+    "prepack": "node bin/check-runtime.mjs",
+    "build:panel": "tsc -p tsconfig.panel.json && vite build --config vite.panel.config.ts"
   },
   "devDependencies": {
     "@kitlangton/rolling-number": "0.4.1",
