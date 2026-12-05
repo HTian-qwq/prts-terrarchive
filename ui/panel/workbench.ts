@@ -49,7 +49,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   const root = node('div', 'prts-panel prts-panel-workbench');
   const header = node('header', 'prts-workbench-header');
   const status = node('div', 'prts-workbench-status');
-  const question = node('p', 'prts-workbench-question');
+  const question = node('div', 'prts-workbench-question');
   const tabs = node('div', 'prts-segmented prts-workbench-tabs');
   tabs.setAttribute('role', 'tablist');
   const tabButtons = new Map<View, HTMLButtonElement>();
@@ -69,6 +69,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   let active: View = 'turn', snapshot: InvestigationSnapshot | undefined = options.snapshot, disposed = false;
   let rendered = '', rackFilter = '', expandedFound = false;
   let boards: BoardSummary[] = [], boardsLoaded = false, boardsError = '', openBoard: string | null = null;
+  let goals: { turn: string; goal: string }[] = [];
   let boardDetail: { overview: any; clues: Clue[]; relations: Relation[]; sources: Map<string, ClueSource>; report?: any } | null = null;
   let boardController: AbortController | undefined, watchController: AbortController | undefined, commitSeq = 0;
 
@@ -146,16 +147,22 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
       (more as HTMLButtonElement).type = 'button';
       more.addEventListener('click', () => { expandedFound = !expandedFound; render(true); });
     }
-    const process = (s.operations?.length ? s.operations : s.toolCalls || []);
-    const otherCalls = s.operations?.length ? (s.toolCalls || []).filter(call => !s.operations!.some(op => op.id === call.id)) : [];
+    // Research tools form the timeline; everything else (shell, files, jobs…) is summarised in one line.
+    const operations = s.operations || [];
+    const calls = (s.toolCalls || []).filter(call => !operations.some(op => op.id === call.id));
+    const research = [...operations, ...calls.filter(call => TOOL_LABELS[call.tool])]
+      .sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity));
+    const others = new Map<string, number>();
+    for (const call of calls) if (!TOOL_LABELS[call.tool]) others.set(call.tool, (others.get(call.tool) ?? 0) + 1);
     const timeline = node('section', 'prts-wb-section');
     const timelineHead = node('div', 'prts-wb-section-head');
-    timelineHead.append(node('h3', '', '调查过程'), node('span', 'prts-count', String(process.length + otherCalls.length)));
+    timelineHead.append(node('h3', '', '调查过程'), node('span', 'prts-count', String(research.length)));
     timeline.append(timelineHead);
     const ops = node('div', 'prts-op-list');
-    ops.append(...[...process, ...otherCalls].map(operationRow));
-    if (!process.length && !otherCalls.length) ops.append(node('p', 'prts-wb-empty', '本轮没有调用工具'));
+    ops.append(...research.map(operationRow));
+    if (!research.length) ops.append(node('p', 'prts-wb-empty', '本轮没有检索或阅读资料'));
     timeline.append(ops);
+    if (others.size) timeline.append(node('p', 'prts-wb-others', `其他工具：${[...others].map(([tool, count]) => count > 1 ? `${tool} ×${count}` : tool).join('、')}`));
     return [
       section('回答引用', s.reportSources?.length || 0, '回答中按「《标题》第 N 行」引用', (s.reportSources || []).map(source => sourceRow(source, 'cited'))),
       section('已读', read.length, '读过原文但未在回答中引用', read.map(source => sourceRow(source, 'read'))),
@@ -301,8 +308,13 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     if (s?.running) status.append(node('span', 'prts-spinner'));
     status.append(node('span', `prts-wb-phase is-${phase || 'idle'}`, OUTCOMES[phase || ''] || PHASES[phase || 'idle'] || '等待提问'));
     if (s?.running && s.query) status.append(node('span', 'prts-wb-current', s.query));
-    question.textContent = s?.question || '';
-    question.hidden = !s?.question;
+    // The goal is written by a model per turn; the raw message is never shown here.
+    const turn = s?.investigationId?.startsWith('turn:') ? s.investigationId.slice(5) : '';
+    const goal = goals.find(row => row.turn === turn)?.goal;
+    question.replaceChildren();
+    if (goal) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal', goal));
+    else if (s?.running && s.question) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal is-pending', '正在归纳…'));
+    question.hidden = !question.childElementCount;
     const counts: Record<View, number> = { turn: (s?.turnSources?.length || 0) + (s?.reportSources?.filter(r => !(s.turnSources || []).some(t => sourceKey(t) === sourceKey(r))).length || 0), rack: s?.sources?.length || 0, boards: boards.length };
     for (const [view, button] of tabButtons) {
       button.setAttribute('aria-selected', String(view === active));
@@ -324,7 +336,6 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   function select(view: View) {
     active = view;
     body.scrollTop = 0;
-    if (view === 'boards' && !boardsLoaded) void loadBoards();
     render(true);
   }
 
@@ -334,7 +345,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     try {
       const value = unwrap(await options.api('investigation.get', { session_id: options.sessionId }, controller.signal));
       if (disposed || controller !== boardController) return;
-      boards = value?.boards || []; boardsLoaded = true; boardsError = '';
+      boards = value?.boards || []; goals = value?.goals || []; boardsLoaded = true; boardsError = '';
       if (openBoard) await loadBoard(openBoard, true);
     } catch (error) {
       if (disposed || controller.signal.aborted) return;
@@ -373,7 +384,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
           const value = unwrap(await options.api('investigation.watch', { session_id: options.sessionId, after }, controller.signal));
           if (disposed || controller.signal.aborted) return;
           const next = Number(value?.commitSeq) || 0;
-          if (after && next > after && active === 'boards') await loadBoards();
+          if (after && next > after) await loadBoards();
           after = next;
         } catch {
           if (disposed || controller.signal.aborted) return;
@@ -385,6 +396,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   }
 
   render(true);
+  void loadBoards();
   return {
     setSnapshot(next) {
       const ended = snapshot?.running && !next.running;

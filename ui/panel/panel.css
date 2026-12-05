@@ -268,8 +268,11 @@ button.prts-crumb:hover { background: var(--p-hover); color: var(--p-label); }
 .prts-wb-phase.is-complete { color: var(--dsw-alias-state-success-primary, var(--p-label)); }
 .prts-wb-phase.is-error, .prts-wb-phase.is-interrupted { color: var(--p-error); }
 .prts-wb-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--p-label-3); }
-.prts-workbench-question { margin: 0; padding: 8px 10px; border-radius: var(--p-radius-md); background: var(--p-layer); border: 0.5px solid var(--p-line); color: var(--p-label-2); font-size: 12px;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.prts-workbench-question { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--p-radius-md); background: var(--p-layer); border: 0.5px solid var(--p-line); }
+.prts-wb-goal-label { color: var(--p-label-3); font-size: 11px; letter-spacing: .06em; }
+.prts-wb-goal { color: var(--p-label); font-size: 13px; font-weight: 500; line-height: 1.5; }
+.prts-wb-goal.is-pending { color: var(--p-label-3); font-weight: 400; }
+.prts-wb-others { margin: 6px 10px 0 38px; color: var(--p-label-3); font-size: 11px; }
 .prts-workbench-tabs { align-self: flex-start; }
 .prts-workbench-tabs .prts-count, .prts-wb-section-head .prts-count { margin-left: 4px; color: var(--p-label-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .prts-workbench-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 6px 20px; }

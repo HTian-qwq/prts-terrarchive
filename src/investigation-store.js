@@ -59,6 +59,8 @@ export const portfolioSchema = z.object({ schemaVersion: z.literal(1), sessionId
   attention: z.array(z.object({ key: z.string().max(2048), area: z.enum(['rack', 'board', 'inbox']),
     board_id: id.optional(), item_id: id.optional(), title: short, action: z.string().max(32),
     revision: z.number().int().nonnegative(), updated_at: z.string() })).max(16384).default([]),
+  /** One model-written investigation goal per turn, for the workbench header; never shown to the Agent. */
+  goals: z.array(z.object({ turn: short, goal: z.string().max(200), at: z.string() })).max(256).default([]),
 })
 
 const clone = value => structuredClone(value)
@@ -377,7 +379,8 @@ export function createInvestigationStore(storageDomain) {
       if (!board_id && section !== 'sources') {
         const rows = [...p.boards].reverse().filter(b => !query || `${b.title} ${b.objective}`.toLowerCase().includes(String(query).toLowerCase()))
         const offset = Math.max(0, Number(cursor) || 0), count = Math.min(128, Math.max(1, Number(limit) || 20))
-        return { commitSeq: p.commitSeq, rackRevision: p.rackRevision, workingBoardId: working?.boardId || null, boards: rows.slice(offset, offset + count).map(b => boardSummary(b, p)), nextCursor: rows.length > offset + count ? offset + count : null }
+        return { commitSeq: p.commitSeq, rackRevision: p.rackRevision, workingBoardId: working?.boardId || null, boards: rows.slice(offset, offset + count).map(b => boardSummary(b, p)), nextCursor: rows.length > offset + count ? offset + count : null,
+          goals: p.goals.slice(-16) }
       }
       if (section === 'sources') return { commitSeq: p.commitSeq, sources: p.sources.slice(-Math.min(128, Number(limit) || 40)).map(sourceMetadata) }
       const board = boardOf(p, board_id)
@@ -640,6 +643,16 @@ export function createInvestigationStore(storageDomain) {
       return pending
     },
     async flushReceipts(sessionId) { await pendingReceipts.get(sessionId) },
+    /** The latest recorded goal, from the loaded snapshot; undefined before the session loads. */
+    latestGoal(sessionId) { return snapshots.get(sessionId)?.goals?.at(-1)?.goal },
+    async setGoal(sessionId, turnId, goal) {
+      const turn = bounded(String(turnId ?? ''), 64), text = bounded(String(goal || '').trim(), 200)
+      requireValue(turn && text, '调查目标需要轮次与内容')
+      return mutate(sessionId, `goal:${turn}:${hash(text)}`, { turn, text }, p => {
+        p.goals = [...p.goals.filter(row => row.turn !== turn), { turn, goal: text, at: now() }].slice(-256)
+        return { turn, goal: text }
+      })
+    },
     async endTurn(sessionId, turnId, outcome) {
       // An open may still be committing when cancellation closes the turn.
       // Queue behind it instead of deciding from the older in-memory snapshot.

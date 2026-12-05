@@ -49,6 +49,7 @@ import { createSharedState } from './state.js'
 import { applyUi } from './ui.js'
 import { acquireInvestigationStore } from './investigation-store.js'
 import { mountInvestigationTools } from './investigation-tools.js'
+import { mountInvestigationGoals } from './investigation-goal.js'
 import { mountWebGuidance } from './web-guidance.js'
 import { attachLocalSourceMappings } from './source-map.js'
 import { projectCloudInspect, projectCloudSearch } from './cloud-projection.js'
@@ -1443,7 +1444,11 @@ export async function apply(ctx, config = {}) {
     const handle = acquireInvestigationStore(investigationCtx.storageDomain)
     shared.investigations = handle.service
     investigationCtx.effect(() => () => { if (shared.investigations === handle.service) shared.investigations = null; return handle.release() }, 'prts: investigations')
-    if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => mountInvestigationTools(toolCtx, handle.service, shared))
+    if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => {
+      // Goal writing needs the host LLM runtime; without it the workbench simply shows no goal.
+      toolCtx.inject(['llm'], llmCtx => mountInvestigationGoals(llmCtx, handle.service))
+      return mountInvestigationTools(toolCtx, handle.service)
+    })
   })
   if (enableTools) await ctx.inject(['tools', 'systemPrompt'], async toolCtx => {
     mountWebGuidance(toolCtx)
