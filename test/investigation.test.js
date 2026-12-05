@@ -111,7 +111,7 @@ test('tool hooks bind the native turn, capture sources, and close running invest
   hooks['session/event'](agent.session,{type:'turn/end',data:{turn:7,reason:{kind:'completed'}}})
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal((await service.read('session',{board_id:result.board_id})).run.status,'completed')
-  assert.match(contexts[0].text({scope:agent}),/追问不自动新建板/)
+  assert.match(contexts[0].text({scope:agent}),/仅当当前问题延续某块板的目标/)
   await service.close()
 })
 
@@ -145,7 +145,8 @@ test('investigation context keeps persisted titles and notices inside the data d
     assert.equal(data.boards.find(b => b.id === opened.board_id).title, attack)
     assert.equal(data.boards.find(b => b.id === opened.board_id).objective, objective)
     assert.equal(data.current_run.reason, attack)
-    assert.equal(data.recent_sources[0].title, `网页 ${attack}`)
+    assert.equal(data.recent_sources, undefined, 'source directories stay behind investigation_get')
+    assert.equal(data.user_changes.changes.find(c => c.area === 'rack').title, `网页 ${attack}`)
     assert.deepEqual(data.user_changes, service.reviewSummary('session'))
     assert.equal(data.user_changes.pending_count, 2, 'user board and rack notices are preserved')
   }

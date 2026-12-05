@@ -377,7 +377,8 @@ test('PRTS Skill catalog 保持双游戏可发现，正文标明当前启用范�
     const skill = await import('../src/skill.js')
     const registered = []
     t.after(await skill.apply({ skills: { register(value) { registered.push(value); return () => {} } } }))
-    assert.equal(registered.length, 1)
+    assert.equal(registered.length, 2, 'the board guide is registered regardless of skin')
+    assert.equal(registered[1].name, 'prts-investigation')
     assert.match(registered[0].description, /明日方舟：终末地/)
     assert.match(registered[0].description, /跨游戏关系/)
     assert.match(registered[0].content, /会话创建时启用：\*\*明日方舟：终末地\*\*/)

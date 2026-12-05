@@ -80,6 +80,39 @@ function requireRun(portfolio, boardId, runId, turnId) {
   requireValue(run?.boardId === boardId && run.status === 'running' && run.turnId === String(turnId ?? ''), '本次运行未绑定到这块调查板，或已经结束；请重新选择调查', 'INVESTIGATION_RUN_MISMATCH')
   return run
 }
+function newBoard(portfolio, title, objective) {
+  requireValue(portfolio.boards.length < 128, '当前会话最多 128 块调查板，已有板仍可继续使用', 'INVESTIGATION_CAPACITY')
+  const board = boardSchema.parse({ id: `B-${randomUUID()}`, title, objective,
+    createdAt: now(), updatedAt: now(), knowledgeRevision: 0, layoutRevision: 0, clues: [], relations: [], reports: [], openQuestions: [], nextClue: 1 })
+  portfolio.boards.push(board)
+  return board
+}
+/** One running run per turn: binding another board interrupts the turn's previous run. */
+function bindRun(portfolio, board, turnId, reason) {
+  const turn = String(turnId || '')
+  for (const previous of portfolio.runs) if (previous.turnId === turn && previous.boardId !== board.id && previous.status === 'running') { previous.status = 'interrupted'; previous.endedAt = now() }
+  const same = portfolio.runs.find(run => run.turnId === turn && run.boardId === board.id && run.status === 'running')
+  if (same) return same
+  const run = { id: `run-${randomUUID()}`, boardId: board.id, turnId: bounded(turn), reason: bounded(reason, 500), startedAt: now(), status: 'running' }
+  portfolio.runs.push(run)
+  return run
+}
+/**
+ * Writes may omit open: a missing run_id binds the given board for this turn, and new_board
+ * creates one inside the same atomic mutation, so a rejected batch never leaves an empty board.
+ */
+function writableBoard(portfolio, args, turnId) {
+  if (!args.board_id && args.new_board) {
+    requireValue(typeof args.new_board.title === 'string' && args.new_board.title.trim() && typeof args.new_board.objective === 'string' && args.new_board.objective.trim(),
+      'new_board 需要 title 与 objective')
+    const board = newBoard(portfolio, args.new_board.title.trim(), args.new_board.objective.trim())
+    return { board, run: bindRun(portfolio, board, turnId, args.new_board.reason || '首次写入时新建'), created: true }
+  }
+  requireValue(typeof args.board_id === 'string' && args.board_id, '需要 board_id；新建调查时改用 new_board', 'INVESTIGATION_NOT_FOUND')
+  const board = boardOf(portfolio, args.board_id)
+  const run = args.run_id ? requireRun(portfolio, board.id, args.run_id, turnId) : bindRun(portfolio, board, turnId, '写入时延续')
+  return { board, run, created: false }
+}
 function sourceIdentity(source) { return source.documentUid || source.documentId ? JSON.stringify([source.dataVersion || '', source.documentUid || source.documentId]) : source.url ? `url:${source.url.replace(/#.*$/, '')}` : `id:${JSON.stringify([source.dataVersion || '', source.sourceId || source.id])}` }
 function uniqueRanges(values) {
   return [...new Map(values.filter(r => Number.isSafeInteger(r?.start) && r.start > 0 && Number.isSafeInteger(r.end) && r.end >= r.start).map(r => [`${r.start}:${r.end}`, { start: r.start, end: r.end }])).values()].slice(-256)
@@ -407,17 +440,9 @@ export function createInvestigationStore(storageDomain) {
       const key = `open:${execution.callId}`
       return mutate(sessionId, key, args, p => {
         let board
-        if (args.mode === 'new') {
-          requireValue(p.boards.length < 128, '当前会话最多 128 块调查板，已有板仍可继续使用', 'INVESTIGATION_CAPACITY')
-          board = boardSchema.parse({ id: `B-${randomUUID()}`, title: args.title, objective: args.objective,
-            createdAt: now(), updatedAt: now(), knowledgeRevision: 0, layoutRevision: 0, clues: [], relations: [], reports: [], openQuestions: [], nextClue: 1 })
-          p.boards.push(board)
-        } else { requireValue(args.mode === 'resume', 'mode 只能为 new 或 resume'); board = boardOf(p, args.board_id) }
-        for (const previous of p.runs) if (previous.turnId === String(execution.turnId || '') && previous.boardId !== board.id && previous.status === 'running') { previous.status = 'interrupted'; previous.endedAt = now() }
-        const same = p.runs.find(run => run.turnId === String(execution.turnId || '') && run.boardId === board.id && run.status === 'running')
-        const run = same || { id: `run-${randomUUID()}`, boardId: board.id, turnId: bounded(String(execution.turnId || '')),
-          reason: bounded(args.reason, 500), startedAt: now(), status: 'running' }
-        if (!same) p.runs.push(run)
+        if (args.mode === 'new') board = newBoard(p, args.title, args.objective)
+        else { requireValue(args.mode === 'resume', 'mode 只能为 new 或 resume'); board = boardOf(p, args.board_id) }
+        const run = bindRun(p, board, execution.turnId, args.reason)
         board.updatedAt = now()
         return { board_id: board.id, run_id: run.id, revision: board.knowledgeRevision, inbox_revision: board.inboxRevision, pending_evidence: pendingEvidence(board).length, title: board.title, objective: board.objective, open_questions: board.openQuestions }
       }, execution.signal)
@@ -425,8 +450,8 @@ export function createInvestigationStore(storageDomain) {
     async update(sessionId, args, execution) {
       await store.flushReceipts(sessionId)
       return mutate(sessionId, `update:${execution.callId}`, args, p => {
-        const board = boardOf(p, args.board_id); requireRun(p, board.id, args.run_id, execution.turnId)
-        requireValue(board.knowledgeRevision === args.expected_revision, '调查内容已更新，请用 investigation_get 重读后提交', 'INVESTIGATION_CONFLICT')
+        const { board, run, created } = writableBoard(p, args, execution.turnId)
+        if (!created) requireValue(board.knowledgeRevision === args.expected_revision, '调查内容已更新，请用 investigation_get 重读后提交', 'INVESTIGATION_CONFLICT')
         requireValue(Array.isArray(args.clues || []) && (args.clues || []).length <= 20, '每次更新最多 20 条线索')
         const mapping = {}, updated = []
         const issues = []
@@ -462,14 +487,16 @@ export function createInvestigationStore(storageDomain) {
         consumeEvidence(board, board.clues.filter(c => updated.includes(c.id)))
         if (args.open_questions !== undefined) board.openQuestions = args.open_questions
         board.knowledgeRevision++; board.updatedAt = now()
-        return { board_id: board.id, revision: board.knowledgeRevision, inbox_revision: board.inboxRevision, created_ids: mapping, updated_ids: updated,
+        return { board_id: board.id, run_id: run.id, ...(created ? { board_created: true, title: board.title } : {}),
+          revision: board.knowledgeRevision, inbox_revision: board.inboxRevision, created_ids: mapping, updated_ids: updated,
           warnings: board.clues.filter(c => updated.includes(c.id) && c.sources.some(ref => !p.sources.find(s => s.id === ref.source_id)?.agentRead)).map(c => `${c.id} 包含仅检索摘要的来源，尚未读取全文`) }
       }, execution.signal)
     },
     async stage(sessionId, args, execution) {
       await store.flushReceipts(sessionId)
       return mutate(sessionId, `stage:${execution.callId}`, args, p => {
-        const board = boardOf(p, args.board_id); requireRun(p, board.id, args.run_id, execution.turnId)
+        const board = boardOf(p, args.board_id)
+        if (args.run_id) requireRun(p, board.id, args.run_id, execution.turnId); else bindRun(p, board, execution.turnId, '暂存时延续')
         checkInboxRevision(board, args.expected_inbox_revision)
         changeInbox(p, board, args.changes, 'agent')
         return { board_id: board.id, inbox_revision: board.inboxRevision, pending_count: pendingEvidence(board).length }
@@ -506,7 +533,8 @@ export function createInvestigationStore(storageDomain) {
     async publish(sessionId, args, execution) {
       await store.flushReceipts(sessionId)
       return mutate(sessionId, `publish:${execution.callId}`, args, p => {
-        const board = boardOf(p, args.board_id); requireRun(p, board.id, args.run_id, execution.turnId)
+        const board = boardOf(p, args.board_id)
+        const run = args.run_id ? requireRun(p, board.id, args.run_id, execution.turnId) : bindRun(p, board, execution.turnId, '发布时延续')
         requireValue(board.knowledgeRevision === args.expected_revision, '有新线索尚未纳入报告，请重读调查后发布', 'INVESTIGATION_CONFLICT')
         requireValue(Array.isArray(args.clue_ids) && args.clue_ids.length <= 128, 'clue_ids 必须列出报告使用的线索')
         const cited = [...new Set(args.clue_ids)].map(value => { const clue = board.clues.find(c => c.id === value); requireValue(clue && !['retracted', 'superseded'].includes(clue.status), `报告引用的线索 ${value} 已不可用`); return clone(clue) })
@@ -515,11 +543,11 @@ export function createInvestigationStore(storageDomain) {
         boardSnapshot.sources = p.sources.filter(s => board.clues.some(c => c.sources.some(ref => ref.source_id === s.id))
           || board.evidenceInbox.some(item => item.source_id === s.id)).map(sourceMetadata)
         const report = reportSchema.parse({ id: `report-${randomUUID()}`, version: board.reports.length + 1, title: args.title,
-          summary: args.summary, markdown: args.markdown, publishedAt: now(), runId: args.run_id,
+          summary: args.summary, markdown: args.markdown, publishedAt: now(), runId: run.id,
           basisKnowledgeRevision: board.knowledgeRevision, clues: cited, sources, boardSnapshot })
         board.reports.push(report); board.updatedAt = now()
         return { board_id: board.id, report_id: report.id, version: report.version, title: report.title, revision: board.knowledgeRevision,
-          message: '调查报告已保存到线索板中央。向用户说明结果即可，不必再次生成一份不同的全文。' }
+          message: '调查报告已保存到调查板。完整回答仍直接写在对话中，可引用线索编号；报告只是板上的存档副本。' }
       }, execution.signal)
     },
     async createUserBoard(sessionId, args, signal) {

@@ -1,0 +1,110 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createSharedState } from '../src/state.js'
+import { createInvestigationStore } from '../src/investigation-store.js'
+import { mountInvestigationTools } from '../src/investigation-tools.js'
+
+function memoryFacility() {
+  const values = new Map()
+  return { async open(spec) {
+    let tail = Promise.resolve()
+    const table = { get: () => values.get(spec.name), put: async (_key, value) => { values.set(spec.name, structuredClone(value)) },
+      update(_key, operation) {
+        const promise = tail.then(async () => {
+          const value = operation(values.get(spec.name)); spec.tables.portfolios.valueSchema.parse(value)
+          values.set(spec.name, structuredClone(value)); return structuredClone(value)
+        })
+        tail = promise.catch(() => {}); return promise
+      } }
+    return { table: () => table, close: async () => {} }
+  } }
+}
+
+function mount(service) {
+  const tools = new Map(), contexts = new Map(), hooks = new Map()
+  const register = map => entry => {
+    assert(!map.has(entry.name), `duplicate registration: ${entry.name}`)
+    map.set(entry.name, entry)
+    return () => map.delete(entry.name)
+  }
+  const stop = mountInvestigationTools({
+    tools: { register: register(tools) }, systemPrompt: { context: register(contexts) },
+    on: (name, handler) => hooks.set(name, handler),
+  }, service)
+  return { tools, contexts, hooks, stop }
+}
+
+test('board tools are default tools: skin changes neither remove them nor block execution', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'prts-default-tools-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const shared = createSharedState({ configPath: join(home, 'config.json'), releasesDir: home })
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const { tools, contexts, hooks, stop } = mount(service)
+  const agent = { session: { id: 'session' } }
+  hooks.get('agent/inbox/claimed')({ agent, turn: 1 })
+  for (const uiSkin of ['harness', 'prts-agent', 'endfield-aic', 'rhine-lab']) {
+    await shared.saveConfig({ uiSkin })
+    assert.equal(tools.size, 5, `${uiSkin} keeps all board tools`)
+  }
+  assert(!contexts.has('prts-terrarchive:conversation-interface'), 'no prompt forbids boards in ordinary skins')
+  await shared.saveConfig({ uiSkin: 'harness' })
+  const opened = await tools.get('investigation_open').execute({ mode: 'new', title: '目标', objective: '核验', reason: '测试' }, { agent, callId: 'open' })
+  assert.match(opened.board_id, /^B-/)
+  stop()
+  assert.equal(tools.size, 0, 'disposing the owner removes every registration')
+  assert.equal(contexts.size, 0)
+})
+
+test('ordinary sessions carry no board prompt; it appears only once a board or user change exists', async t => {
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const { contexts, hooks, stop } = mount(service)
+  t.after(stop)
+  const agent = { session: { id: 'session' } }
+  const provider = contexts.get('prts-terrarchive:investigations')
+  await service.prepare('session')
+  hooks.get('tools/result')({ agent, name: 'web_search', callId: 'search' }, { value: { sources: [{ url: 'https://example.com', title: '资料' }] } })
+  await service.prepare('session')
+  assert.equal((await service.read('session', { section: 'sources' })).sources.length, 1, 'passive receipts are still recorded')
+  assert.equal(provider.text({ scope: agent }), '', 'receipts alone do not add workflow pressure')
+  await service.createUserBoard('session', { mutation_id: 'user', title: '用户板' })
+  const text = provider.text({ scope: agent })
+  assert.match(text, /仅当当前问题延续某块板的目标/)
+  assert.match(text, /user_changes/)
+  assert.doesNotMatch(text, /prts-investigation/, 'the prompt does not order the skill to be loaded')
+})
+
+test('update creates a board atomically with new_board, and writes may omit run_id', async t => {
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const exec = (callId, turnId = 3) => ({ callId, turnId })
+  const question = { client_key: 'q', kind: 'question', title: '疑问', summary: '待核对', interpretation: 'question', status: 'unresolved' }
+  await assert.rejects(service.update('session', { new_board: { title: '失败', objective: '不应留下空板' },
+    clues: [{ id: 'C999', title: '不存在' }] }, exec('bad')), { code: 'INVESTIGATION_CLUE_MISSING' })
+  assert.equal((await service.read('session')).boards.length, 0, 'a rejected batch leaves no empty board behind')
+  await assert.rejects(service.update('session', { clues: [question] }, exec('none')), { code: 'INVESTIGATION_NOT_FOUND' })
+
+  const created = await service.update('session', { new_board: { title: '大事件', objective: '整理时间线' }, clues: [question] }, exec('first'))
+  assert.equal(created.board_created, true)
+  assert.equal(created.revision, 1)
+  assert.equal(Object.keys(created.created_ids).length, 1)
+  const run = service.peek('session').runs.find(r => r.id === created.run_id)
+  assert.equal(run.turnId, '3'); assert.equal(run.status, 'running')
+
+  // A later turn continues the board with board_id + expected_revision only.
+  const next = await service.update('session', { board_id: created.board_id, expected_revision: 1,
+    clues: [{ ...question, client_key: 'q2', title: '第二个疑问' }] }, exec('second', 4))
+  assert.equal(next.revision, 2)
+  assert.notEqual(next.run_id, created.run_id)
+  await assert.rejects(service.update('session', { board_id: created.board_id, expected_revision: 1, clues: [] }, exec('stale', 4)),
+    { code: 'INVESTIGATION_CONFLICT' }, 'continuing an existing board still guards against stale revisions')
+  const published = await service.publish('session', { board_id: created.board_id, expected_revision: 2, title: '结论', summary: '摘要',
+    markdown: '正文', clue_ids: Object.values(next.created_ids) }, exec('publish', 4))
+  assert.equal(published.version, 1)
+  assert.match(published.message, /完整回答仍直接写在对话中/)
+  assert.equal(service.peek('session').runs.filter(r => r.turnId === '4' && r.status === 'running').length, 1, 'one turn binds one running run')
+})
