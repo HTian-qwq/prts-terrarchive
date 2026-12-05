@@ -61,6 +61,9 @@ export const portfolioSchema = z.object({ schemaVersion: z.literal(1), sessionId
     revision: z.number().int().nonnegative(), updated_at: z.string() })).max(16384).default([]),
   /** One model-written investigation goal per turn, for the workbench header; never shown to the Agent. */
   goals: z.array(z.object({ turn: short, goal: z.string().max(200), at: z.string() })).max(256).default([]),
+  /** Sources the Agent declared it used for each turn's answer (cite_sources); the answer's reference list. */
+  citations: z.array(z.object({ turn: short, at: z.string(),
+    sources: z.array(referenceSchema.extend({ note: z.string().max(200).optional() })).max(64) })).max(512).default([]),
 })
 
 const clone = value => structuredClone(value)
@@ -312,6 +315,10 @@ function consumeEvidence(board, clues) {
   }
   if (changed) board.inboxRevision++
 }
+function citationView(portfolio, rows) {
+  return rows.map(row => ({ ...clone(row), sources: row.sources.map(ref => ({ ...clone(ref),
+    source: sourceMetadata(portfolio.sources.find(s => s.id === ref.source_id) || { id: ref.source_id, title: ref.source_id }) })) }))
+}
 function boardSummary(board, portfolio) {
   const latest = board.reports.at(-1), run = [...portfolio.runs].reverse().find(run => run.boardId === board.id)
   return { id: board.id, title: board.title, objective: board.objective, updatedAt: board.updatedAt,
@@ -399,7 +406,7 @@ export function createInvestigationStore(storageDomain) {
         const rows = [...p.boards].reverse().filter(b => !query || `${b.title} ${b.objective}`.toLowerCase().includes(String(query).toLowerCase()))
         const offset = Math.max(0, Number(cursor) || 0), count = Math.min(128, Math.max(1, Number(limit) || 20))
         return { commitSeq: p.commitSeq, rackRevision: p.rackRevision, workingBoardId: working?.boardId || null, boards: rows.slice(offset, offset + count).map(b => boardSummary(b, p)), nextCursor: rows.length > offset + count ? offset + count : null,
-          goals: p.goals.slice(-16) }
+          goals: p.goals.slice(-16), citations: citationView(p, p.citations.slice(-16)) }
       }
       if (section === 'sources') return { commitSeq: p.commitSeq, sources: p.sources.slice(-Math.min(128, Number(limit) || 40)).map(sourceMetadata) }
       const board = boardOf(p, board_id)
@@ -662,6 +669,34 @@ export function createInvestigationStore(storageDomain) {
       return pending
     },
     async flushReceipts(sessionId) { await pendingReceipts.get(sessionId) },
+    /**
+     * The Agent declares the sources its answer used. References resolve like clue sources (R number,
+     * document_uid or title; cited lines must have been read). When this turn works on a board, the
+     * sources also enter that board's evidence box as material to organise.
+     */
+    async cite(sessionId, args, execution) {
+      await store.flushReceipts(sessionId)
+      return mutate(sessionId, `cite:${execution.callId}`, args, p => {
+        requireValue(Array.isArray(args.sources) && args.sources.length >= 1 && args.sources.length <= 32, 'sources 需要 1–32 份本轮回答实际用到的资料')
+        const refs = resolveReferences(p, args.sources.map(({ note, ...ref }) => ref))
+          .map((ref, index) => ({ ...ref, ...(typeof args.sources[index].note === 'string' && args.sources[index].note.trim() ? { note: bounded(args.sources[index].note.trim(), 200) } : {}) }))
+        const turn = bounded(String(execution.turnId ?? ''), 64)
+        const previous = p.citations.find(row => row.turn === turn)
+        const merged = [...new Map([...(previous?.sources || []), ...refs].map(ref => [JSON.stringify([ref.source_id, ref.line_start, ref.line_end]), ref])).values()].slice(0, 64)
+        p.citations = [...p.citations.filter(row => row.turn !== turn), { turn, at: now(), sources: merged }].slice(-512)
+        const run = [...p.runs].reverse().find(row => row.turnId === turn && row.status === 'running')
+        const board = run && p.boards.find(row => row.id === run.boardId)
+        let staged = 0
+        if (board) {
+          const before = board.inboxRevision
+          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !board.evidenceInbox.some(item => item.source_id === id && item.status !== 'removed'))
+          if (fresh.length) changeInbox(p, board, fresh.slice(0, 20).map(id => ({ action: 'add', source_id: id,
+            note: refs.find(ref => ref.source_id === id)?.note || '回答用到的资料' })), 'agent')
+          staged = board.inboxRevision === before ? 0 : fresh.length
+        }
+        return { turn, cited: merged.length, ...(board ? { board_id: board.id, staged } : {}) }
+      }, execution.signal)
+    },
     /** The latest recorded goal, from the loaded snapshot; undefined before the session loads. */
     latestGoal(sessionId) { return snapshots.get(sessionId)?.goals?.at(-1)?.goal },
     async setGoal(sessionId, turnId, goal) {

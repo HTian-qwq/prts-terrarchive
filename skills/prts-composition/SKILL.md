@@ -25,7 +25,7 @@ description: 在创造模式中组合 PRTS 检索、调查、证据板工具与�
     enabledGames: [arknights, endfield]
 ```
 
-`prts-terrarchive/tools` 只加载 Agent 工具，不注册设置页或 HTTP 路由。沿用主插件的语料路径、共享设置和调查存储。包含本地的 `corpus_search`、`corpus_read`、`corpus_i18n`、`timeline_search`，云端启用时的 `cloud_search`、`cloud_inspect`，以及调查工具 `investigation_get/open/stage/update/publish`。本地语料和终末地语言附件需要用户安装；云端工具由 PRTS 资料设置控制。
+`prts-terrarchive/tools` 只加载 Agent 工具，不注册设置页或 HTTP 路由。沿用主插件的语料路径、共享设置和调查存储。包含本地的 `corpus_search`、`corpus_read`、`corpus_i18n`、`timeline_search`，云端启用时的 `cloud_search`、`cloud_inspect`，以及调查工具 `investigation_get/open/stage/update/publish` 和回答依据登记 `cite_sources`。本地语料和终末地语言附件需要用户安装；云端工具由 PRTS 资料设置控制。
 
 调查工具 `investigation_*` 是默认工具，与界面皮肤无关；由模型在整理大型事件、多方关系或时间线时自行决定是否使用，回答始终直接写在对话中。
 

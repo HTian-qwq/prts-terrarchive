@@ -48,7 +48,7 @@ test('board tools are default tools: skin changes neither remove them nor block 
   hooks.get('agent/inbox/claimed')({ agent, turn: 1 })
   for (const uiSkin of ['harness', 'prts-agent', 'endfield-aic', 'rhine-lab']) {
     await shared.saveConfig({ uiSkin })
-    assert.equal(tools.size, 5, `${uiSkin} keeps all board tools`)
+    assert.equal(tools.size, 6, `${uiSkin} keeps all board tools and cite_sources`)
   }
   assert(!contexts.has('prts-terrarchive:conversation-interface'), 'no prompt forbids boards in ordinary skins')
   await shared.saveConfig({ uiSkin: 'harness' })
@@ -129,4 +129,31 @@ test('update creates a board atomically with new_board, and writes may omit run_
   assert.equal(published.version, 1)
   assert.match(published.message, /完整回答仍直接写在对话中/)
   assert.equal(service.peek('session').runs.filter(r => r.turnId === '4' && r.status === 'running').length, 1, 'one turn binds one running run')
+})
+
+test('cite_sources records the answer sources per turn and stages them into the board the turn works on', async t => {
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const read = (uid, title) => ({ id: `document:v1:${uid}`, documentUid: uid, documentId: `story:${uid}`, dataVersion: 'v1', title,
+    state: 'read', agentRead: true, lineStart: 1, lineEnd: 20, content: Array.from({ length: 20 }, (_, i) => `第${i + 1}行`).join('\n') })
+  await service.recordSources('s', [read('doc_a', '甲'), read('doc_b', '乙')], 'read-1')
+  // A plain answer: no board, only the turn's reference list.
+  const plain = await service.cite('s', { sources: [{ source_id: 'doc_a', line_start: 2, line_end: 4, note: '台词出处' }] }, { callId: 'c1', turnId: 1 })
+  assert.deepEqual(plain, { turn: '1', cited: 1 })
+  await service.cite('s', { sources: [{ source_id: '乙' }] }, { callId: 'c2', turnId: 1 })
+  await assert.rejects(service.cite('s', { sources: [{ source_id: 'doc_a', line_start: 30, line_end: 31 }] }, { callId: 'c3', turnId: 1 }),
+    { code: 'INVESTIGATION_SOURCE_UNREAD' }, 'declared lines must have been read')
+  let listing = await service.read('s')
+  assert.deepEqual(listing.citations.map(row => [row.turn, row.sources.map(ref => [ref.source.title, ref.line_start ?? null, ref.note ?? null])]),
+    [['1', [['甲', 2, '台词出处'], ['乙', null, null]]]], 'repeat calls in a turn merge into one list')
+  // A turn working on a board: the same sources enter its evidence box once.
+  const board = await service.update('s', { new_board: { title: '话题', objective: '目标' }, clues: [] }, { callId: 'u', turnId: 2 })
+  const staged = await service.cite('s', { sources: [{ source_id: 'doc_a', note: '关键证据' }, { source_id: 'doc_b' }] }, { callId: 'c4', turnId: 2 })
+  assert.equal(staged.board_id, board.board_id); assert.equal(staged.staged, 2)
+  const again = await service.cite('s', { sources: [{ source_id: 'doc_a' }] }, { callId: 'c5', turnId: 2 })
+  assert.equal(again.staged, 0, 'a source already in the box is not added twice')
+  const inbox = (await service.read('s', { board_id: board.board_id })).board.evidenceInbox
+  assert.deepEqual(inbox.map(item => [item.status, item.addedBy, item.note]), [['pending', 'agent', '关键证据'], ['pending', 'agent', '回答用到的资料']])
+  listing = await service.read('s')
+  assert.deepEqual(listing.citations.map(row => row.turn), ['1', '2'])
 })

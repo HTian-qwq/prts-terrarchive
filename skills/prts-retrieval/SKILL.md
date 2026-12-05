@@ -34,6 +34,7 @@ description: 使用 PRTS.chat 本地与云端资料检索、核验并回答《�
 - 先回答问题，再给必要依据；区分资料明示、整理性概括和推断。
 - 原文引用采用工具返回的 `《完整展示标题》第 N 行`；其他资料使用用户可见标题。
 - 不输出 `source_ref`、`document_id`、`entity_id`、cursor、`source_marker` 或内部路径。
+- 依赖资料作答时，给出最终回答前调用一次 `cite_sources`，登记回答实际用到的资料（用 document_uid 或完整标题，有具体行时带行号，附一句用途）。只列真正用上的，不列只检索到的；寒暄或未查资料的回答不需要登记。
 - 外网可用于补充信息、查找公告、交叉核验或用户要求的其他检索；标明来源性质，不得静默替代游戏资料证据。
 
 参数以当前工具定义为准；需要调用示例、分页或多语言对齐说明时读 [工具契约](references/tools-runtime.md)。复杂问题需要逐步选路时读 [检索过程](references/retrieval-process.md) 和下方对应游戏的配方；需要字段表时读 [Wiki 资料结构](references/wiki-schema.md)；歧义、零命中或版本故障读 [检索诊断](references/diagnostics.md)。

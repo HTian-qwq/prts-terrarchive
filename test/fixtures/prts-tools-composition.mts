@@ -116,17 +116,9 @@ try {
     assert(names(prts.agent).includes(name), name)
     assert(names(user.agent).includes(name), name)
   }
+  // Board tools and cite_sources are default PRTS tools in every skin.
   const boardTools = ['investigation_open', 'investigation_get', 'investigation_stage',
-    'investigation_update', 'investigation_publish']
-  assert(!names(prts.agent).some(name => boardTools.includes(name)))
-  assert(!names(user.agent).some(name => boardTools.includes(name)))
-  const config = createSharedState({ configPath: join(home, 'prts-corpus.json'), releasesDir: join(home, 'prts-corpus/releases') })
-  await config.saveConfig({ uiSkin: 'rhine-lab' })
-  const deadline = Date.now() + 2000
-  while (!names(prts.agent).includes('investigation_open') || !names(user.agent).includes('investigation_open')) {
-    assert(Date.now() < deadline, 'skin selection reaches both existing Agents')
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
+    'investigation_update', 'investigation_publish', 'cite_sources']
   for (const name of boardTools) {
     assert(names(prts.agent).includes(name), name)
     assert(names(user.agent).includes(name), name)

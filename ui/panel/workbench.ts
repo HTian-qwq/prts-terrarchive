@@ -25,13 +25,14 @@ interface BoardSummary { id: string; title: string; objective: string; clueCount
 interface ClueSource { id: string; title: string; kind?: string; origin?: string; documentId?: string; sourceRef?: string; url?: string; dataVersion?: string; lineStart?: number }
 interface Clue { id: string; kind: string; title: string; summary: string; detail: string; interpretation: string; status: string; importance: string; sources: { source_id: string; quote?: string; line_start?: number; line_end?: number }[]; authoredBy: string }
 interface Relation { id: string; from: string; to: string; type: string; label: string }
+interface Citation { turn: string; sources: { source_id: string; line_start?: number; line_end?: number; note?: string; source: ClueSource & { documentUid?: string; excerpt?: string } }[] }
 
 const PHASES: Record<string, string> = { searching: '正在检索', reading: '正在阅读原文', synthesizing: '正在整理回答', complete: '已完成', error: '未完成', idle: '等待提问' };
 const OUTCOMES: Record<string, string> = { interrupted: '已停止', error: '未完成' };
 const TOOL_LABELS: Record<string, string> = {
   corpus_search: '本地检索', corpus_read: '阅读原文', cloud_search: '云端检索', cloud_inspect: '云端详情', timeline_search: '时间线',
   corpus_navigate: '主线目录', corpus_i18n: '多语言对照', web_search: '网页搜索', web_fetch: '读取网页',
-  investigation_get: '回看调查板', investigation_open: '打开调查板', investigation_stage: '暂存证据', investigation_update: '整理线索', investigation_publish: '发布报告',
+  cite_sources: '登记回答依据', investigation_get: '回看调查板', investigation_open: '打开调查板', investigation_stage: '暂存证据', investigation_update: '整理线索', investigation_publish: '发布报告',
 };
 const CLUE_KINDS: Record<string, string> = { excerpt: '原文', finding: '发现', time: '时间', relation: '关系', question: '疑问', contrast: '对照' };
 const INTERPRETATION: Record<string, string> = { observation: '事实', inference: '推断', question: '待解' };
@@ -70,6 +71,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   let rendered = '', rackFilter = '', expandedFound = false;
   let boards: BoardSummary[] = [], boardsLoaded = false, boardsError = '', openBoard: string | null = null;
   let goals: { turn: string; goal: string }[] = [];
+  let citations: Citation[] = [];
   let boardDetail: { overview: any; clues: Clue[]; relations: Relation[]; sources: Map<string, ClueSource>; report?: any } | null = null;
   let boardController: AbortController | undefined, watchController: AbortController | undefined, commitSeq = 0;
 
@@ -126,6 +128,15 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     return row;
   };
 
+  const currentTurn = () => snapshot?.investigationId?.startsWith('turn:') ? snapshot.investigationId.slice(5) : '';
+  /** The Agent's declared answer sources for this turn, as rows with the cited lines as reading range. */
+  const declared = (): ArchiveSource[] => (citations.find(row => row.turn === currentTurn())?.sources || []).map(ref => ({
+    id: ref.source.id, title: ref.source.title, kind: ref.source.kind || 'source', origin: (ref.source.origin as ArchiveSource['origin']) || 'local', state: 'cited',
+    documentId: ref.source.documentId, documentUid: ref.source.documentUid, sourceRef: ref.source.sourceRef, url: ref.source.url, dataVersion: ref.source.dataVersion,
+    excerpt: ref.note || '', ...(ref.line_start ? { readRanges: [{ start: ref.line_start, end: ref.line_end || ref.line_start }], readingRange: { start: ref.line_start, end: ref.line_end || ref.line_start } } : {}),
+  }));
+  const identity = (source: ArchiveSource) => source.documentUid || source.documentId || source.url || source.title;
+
   function renderTurn() {
     const s = snapshot;
     if (!s || (!s.question && !s.sources?.length && !s.toolCalls?.length)) {
@@ -135,8 +146,9 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
       if (options.openBrowse) { const link = node('button', 'prts-link-button prts-empty-browse', '先去浏览资料 →'); link.type = 'button'; link.addEventListener('click', () => options.openBrowse?.()); empty.append(link); }
       return [empty];
     }
-    const reported = new Set((s.reportSources || []).map(sourceKey));
-    const turn = (s.turnSources || []).filter(source => !reported.has(sourceKey(source)));
+    const used = declared();
+    const reported = new Set(used.map(identity));
+    const turn = (s.turnSources || []).filter(source => !reported.has(identity(source)));
     const read = turn.filter(source => source.state === 'read' || source.agentRead || source.readRanges?.length);
     const readKeys = new Set(read.map(sourceKey));
     const found = turn.filter(source => !readKeys.has(sourceKey(source)));
@@ -164,7 +176,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     timeline.append(ops);
     if (others.size) timeline.append(node('p', 'prts-wb-others', `其他工具：${[...others].map(([tool, count]) => count > 1 ? `${tool} ×${count}` : tool).join('、')}`));
     return [
-      section('回答引用', s.reportSources?.length || 0, '回答中按「《标题》第 N 行」引用', (s.reportSources || []).map(source => sourceRow(source, 'cited'))),
+      section('回答依据', used.length, used.length ? 'Agent 登记的本轮回答所用资料' : s.running ? '回答完成前登记' : '本轮回答未登记资料', used.map(source => sourceRow(source, 'cited'))),
       section('已读', read.length, '读过原文但未在回答中引用', read.map(source => sourceRow(source, 'read'))),
       section('检索到', found.length, '只出现在检索结果中', foundRows, more),
       timeline,
@@ -296,7 +308,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     return blocks;
   }
 
-  const signature = () => JSON.stringify([active, rackFilter, expandedFound, openBoard, boardsLoaded, boardsError, boards, boardDetail ? commitSeq : 0,
+  const signature = () => JSON.stringify([active, rackFilter, expandedFound, openBoard, boardsLoaded, boardsError, boards, citations, boardDetail ? commitSeq : 0,
     active === 'boards' ? 0 : [snapshot?.phase, snapshot?.outcome, snapshot?.question, snapshot?.sources?.length, snapshot?.turnSources?.length, snapshot?.reportSources?.length,
       (snapshot?.operations || []).map(op => [op.id, op.state, op.sourceIds.length]), (snapshot?.toolCalls || []).map(call => [call.id, call.state]),
       active === 'rack' ? (snapshot?.sources || []).map(source => [source.id, source.state]) : 0]]);
@@ -315,7 +327,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     if (goal) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal', goal));
     else if (s?.running && s.question) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal is-pending', '正在归纳…'));
     question.hidden = !question.childElementCount;
-    const counts: Record<View, number> = { turn: (s?.turnSources?.length || 0) + (s?.reportSources?.filter(r => !(s.turnSources || []).some(t => sourceKey(t) === sourceKey(r))).length || 0), rack: s?.sources?.length || 0, boards: boards.length };
+    const counts: Record<View, number> = { turn: (s?.turnSources?.length || 0) + declared().filter(r => !(s?.turnSources || []).some(t => identity(t) === identity(r))).length, rack: s?.sources?.length || 0, boards: boards.length };
     for (const [view, button] of tabButtons) {
       button.setAttribute('aria-selected', String(view === active));
       button.setAttribute('aria-pressed', String(view === active));
@@ -345,7 +357,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     try {
       const value = unwrap(await options.api('investigation.get', { session_id: options.sessionId }, controller.signal));
       if (disposed || controller !== boardController) return;
-      boards = value?.boards || []; goals = value?.goals || []; boardsLoaded = true; boardsError = '';
+      boards = value?.boards || []; goals = value?.goals || []; citations = value?.citations || []; boardsLoaded = true; boardsError = '';
       if (openBoard) await loadBoard(openBoard, true);
     } catch (error) {
       if (disposed || controller.signal.aborted) return;
