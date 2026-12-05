@@ -1,0 +1,430 @@
+/**
+ * Browsable catalog of the installed corpus: every document placed once in a game → section →
+ * group tree, built from catalog metadata only (no text shards are read). Reading order inside a
+ * section ("story order") drives the reader's previous / next document.
+ *
+ * Order sources, surfaced per node as `order`:
+ * - official: the corpus' own sequence_index from game tables (storySort, character manifest…)
+ * - release: Arknights story_review_table start times (resources/arknights-story-review.json)
+ * - community: Endfield mainline catalog (resources/endfield-mainline.json)
+ * - inferred: id / natural-title order where no source exists
+ * - alphabetical: name lists (operators, entities…)
+ */
+import { readFileSync } from 'node:fs'
+import { END_FIELD_CONTENT_TYPE_ORDER, documentGame, naturalCompare, naturalDocumentTitle, operatorRecordSegment } from './store.js'
+
+const loadJson = (name) => JSON.parse(readFileSync(new URL(`../resources/${name}`, import.meta.url), 'utf8'))
+let defaultResources = null
+const resources = () => (defaultResources ??= {
+  storyReview: loadJson('arknights-story-review.json'),
+  mainline: loadJson('endfield-mainline.json'),
+})
+
+const collator = new Intl.Collator('zh-Hans-CN-u-co-pinyin', { numeric: true, sensitivity: 'base' })
+const byName = (a, b) => collator.compare(a.title, b.title)
+const bySequence = (a, b) => (a.seq ?? 0) - (b.seq ?? 0) || naturalCompare(a.sortKey ?? a.title, b.sortKey ?? b.title)
+const clean = (value) => String(value ?? '').trim()
+const segmentId = (value) => encodeURIComponent(clean(value) || '_').replace(/%/g, '~')
+const isInfoPath = (value) => clean(value).startsWith('[uc]info/')
+
+export const BROWSE_GAMES = Object.freeze({ arknights: { id: 'ak', title: '明日方舟' }, endfield: { id: 'ef', title: '明日方舟：终末地' } })
+
+class Tree {
+  constructor(dataVersion) {
+    this.dataVersion = dataVersion
+    this.nodes = new Map()
+    this.leaves = new Map()
+    /** Documents shown inside another leaf (introductions) → that leaf's document id. */
+    this.aliases = new Map()
+    this.root = this.group(null, '', '资料浏览')
+  }
+  /** Creates (or returns) a child group; ids are parent path + one stable segment. */
+  group(parent, segment, title, extra = {}) {
+    const id = parent ? (parent.id ? `${parent.id}/${segmentId(segment)}` : segmentId(segment)) : ''
+    let node = this.nodes.get(id)
+    if (!node) {
+      node = { id, title, parent, items: [], count: 0, ...extra }
+      this.nodes.set(id, node)
+      if (parent) parent.items.push(node)
+    }
+    return node
+  }
+  leaf(parent, document, title, extra = {}) {
+    const leaf = { documentId: document.document_id, title, parent, kind: leafKind(document),
+      source: clean(document.source_story_id).split('/').at(-1) || clean(document.document_id).split(/[:/]/u).at(-1),
+      lines: Number(document.line_count) || 0, seq: Number(document.sequence_index) || 0, ...extra }
+    parent.items.push(leaf)
+    this.leaves.set(leaf.documentId, leaf)
+    return leaf
+  }
+}
+
+function leafKind(document) {
+  if (document.document_type === 'story') return 'original_story'
+  if (document.document_type === 'character') return 'character_bundle'
+  if (document.document_type === 'entity') return 'entity_profile'
+  if (document.document_type === 'reference') return 'timeline'
+  return 'reviewed_wiki'
+}
+
+/** A node's sort key: groups use their own `seq`, or the smallest sequence among their leaves. */
+function finalize(node) {
+  let count = 0, first = Infinity
+  for (const item of node.items) {
+    if (item.items) { finalize(item); count += item.count; first = Math.min(first, item.seq ?? item.firstSeq ?? Infinity) }
+    else { count += 1; first = Math.min(first, item.seq ?? Infinity) }
+  }
+  node.count = count
+  node.firstSeq = first
+  // Siblings must be distinguishable: a repeated title gains its source file's short name.
+  const seen = new Map()
+  for (const item of node.items) if (!item.items) seen.set(item.title, (seen.get(item.title) ?? 0) + 1)
+  for (const item of node.items) if (!item.items && seen.get(item.title) > 1 && item.source) item.title = `${item.title} · ${item.source}`
+  const sorter = node.sort === 'name' ? byName
+    : node.sort === 'release' ? (a, b) => (a.release ?? Infinity) - (b.release ?? Infinity) || naturalCompare(a.sortKey ?? a.title, b.sortKey ?? b.title)
+      : node.sort === 'given' ? null
+        : (a, b) => (a.seq ?? a.firstSeq ?? Infinity) - (b.seq ?? b.firstSeq ?? Infinity) || naturalCompare(a.sortKey ?? a.title, b.sortKey ?? b.title)
+  if (sorter) node.items.sort(sorter)
+}
+
+function partTitle(document) {
+  return clean(document.part_label) || clean(document.part_type) || '正文'
+}
+
+/** Strips the natural title's leading context that the tree path already shows. */
+function trimmedTitle(document, ...prefixes) {
+  let title = clean(document.display_title)
+  if (!title || isInfoPath(title) || title === clean(document.path) || title === clean(document.source_story_id)) title = naturalDocumentTitle(document)
+  for (const prefix of prefixes.filter(Boolean)) {
+    for (const separator of [' · ', ' / ']) if (title.startsWith(`${prefix}${separator}`)) title = title.slice(prefix.length + separator.length)
+  }
+  return title || document.document_id
+}
+
+const releaseLabel = (seconds) => {
+  if (!seconds) return ''
+  const date = new Date(seconds * 1000)
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+function buildArknights(tree, root, documents, { storyReview }) {
+  const review = storyReview.entries || {}
+  const main = tree.group(root, 'main', '主线', { order: 'official', sequence: true })
+  const side = tree.group(root, 'side', 'SideStory', { order: 'release', sequence: true, sort: 'release' })
+  const mini = tree.group(root, 'mini', '故事集', { order: 'release', sequence: true, sort: 'release' })
+  const otherActs = tree.group(root, 'other', '其他活动', { order: 'release', sequence: true, sort: 'release' })
+  const memory = tree.group(root, 'memory', '干员密录', { order: 'alphabetical', sequence: true, sort: 'name' })
+  const operators = tree.group(root, 'operators', '干员资料', { order: 'alphabetical', sort: 'name' })
+  const rogue = tree.group(root, 'rogue', '集成战略', { order: 'inferred', sequence: true })
+  const system = tree.group(root, 'system', '系统文本', { order: 'inferred', sequence: true })
+  const guide = tree.group(root, 'guide', '教程', { order: 'inferred', sequence: true })
+  const wikiStories = tree.group(root, 'wiki-stories', '活动 Wiki', { order: 'release', sort: 'release' })
+  const wikiChars = tree.group(root, 'wiki-characters', '角色 Wiki', { order: 'alphabetical', sort: 'name' })
+  const entities = tree.group(root, 'entities', '实体资料', { order: 'alphabetical', sort: 'name' })
+  const journey = tree.group(root, 'journey', '大地巡旅', { order: 'official' })
+  const references = tree.group(root, 'references', '参考资料', { order: 'official' })
+
+  const releaseByName = new Map()
+  for (const entry of Object.values(review)) if (entry.name && entry.start && !releaseByName.has(entry.name)) releaseByName.set(entry.name, entry.start)
+
+  const stories = [], synopses = [], archives = []
+  for (const document of documents) {
+    if (document.document_kind === 'synopsis') synopses.push(document)
+    else if (document.document_kind === 'archive_text') archives.push(document)
+    else stories.push(document)
+  }
+  const storyBySource = new Map(stories.filter(d => d.document_type === 'story').map(d => [clean(d.source_story_id), d]))
+  const synopsisOf = new Map()
+  const orphanSynopses = []
+  for (const synopsis of synopses) {
+    const story = storyBySource.get(clean(synopsis.source_story_id).replace(/^\[uc\]info\//u, ''))
+    if (story) { synopsisOf.set(story.document_id, synopsis); tree.aliases.set(synopsis.document_id, story.document_id) }
+    else orphanSynopses.push(synopsis)
+  }
+
+  /** Activity groups: story collections sharing a name merge; the review table supplies type and time. */
+  const activityNodes = new Map()
+  const activityById = new Map()
+  const activityNode = (document) => {
+    const collection = clean(document.collection_id)
+    // Main chapters are keyed by number: chapter recaps use a different collection id (main:9).
+    const chapter = document.document_category === 'main' ? Number(collection.match(/^(?:event:)?main[_:](\d+)/u)?.[1]) : NaN
+    const key = Number.isFinite(chapter) ? `main_${chapter}` : collection.replace(/^event:/u, '')
+    const name = Number.isFinite(chapter) ? (review[key]?.name || `第 ${chapter} 章`) : clean(document.activity_name) || key
+    let node = activityNodes.get(name)
+    if (!node) {
+      const entry = review[key]
+      const type = entry?.type || 'other'
+      const parent = document.document_category === 'main' ? main : type === 'side' ? side : type === 'mini' ? mini : otherActs
+      node = tree.group(parent, key, name, {
+        order: entry ? 'official' : 'inferred', sequence: true,
+        subtitle: Number.isFinite(chapter) ? `第 ${chapter} 章` : releaseLabel(entry?.start),
+        release: entry?.start ?? releaseByName.get(name), seq: Number.isFinite(chapter) ? chapter : undefined, sortKey: key,
+      })
+      activityNodes.set(name, node)
+    } else if (!node.release && review[key]?.start) node.release = review[key].start
+    if (document.activity_id) activityById.set(clean(document.activity_id), node)
+    return node
+  }
+
+  for (const document of stories) {
+    const category = document.document_category
+    const synopsis = synopsisOf.get(document.document_id)
+    const extra = synopsis ? { synopsisId: synopsis.document_id, synopsisLines: Number(synopsis.line_count) || 1 } : {}
+    if (document.document_kind === 'tutorial') {
+      const group = tree.group(guide, document.collection_id, clean(document.collection_id).replace(/^guide:(obt\/)?/u, '') || '教程')
+      tree.leaf(group, document, trimmedTitle(document, '游戏教程文本'), extra)
+    } else if (category === 'main' || category === 'activity') {
+      const activity = activityNode(document)
+      if (/chapter_recap/u.test(clean(document.source_story_id))) {
+        const recap = tree.group(activity, 'recap', '章节回顾', { order: 'official', seq: 0 })
+        tree.leaf(recap, document, partTitle(document), extra)
+        continue
+      }
+      const code = clean(document.story_code), name = clean(document.story_name)
+      const stageKey = code || name || clean(document.story_id) || document.document_id
+      const stage = tree.group(activity, stageKey, [code, name].filter(Boolean).join(' ') || trimmedTitle(document, activity.title), { order: 'official' })
+      tree.leaf(stage, document, partTitle(document), extra)
+    } else if (category === 'memory') {
+      const operator = tree.group(memory, document.char_id || document.character_name, clean(document.character_name) || clean(document.char_id), { order: 'official' })
+      const set = tree.group(operator, document.collection_id, clean(document.story_name) || clean(document.activity_name) || '密录', { order: 'official' })
+      const segment = operatorRecordSegment(document)
+      tree.leaf(set, document, [segment ? `第 ${segment} 段` : '', partTitle(document)].filter(Boolean).join(' · '), extra)
+    } else if (document.document_kind === 'character_material') {
+      const operator = tree.group(operators, document.char_id || document.character_name, clean(document.character_name) || clean(document.char_id), { order: 'official' })
+      tree.leaf(operator, document, clean(document.document_category) || partTitle(document), extra)
+    } else if (category === 'rogue' || category === 'system') {
+      const parent = category === 'rogue' ? rogue : system
+      const label = clean(document.collection_id).replace(/^(rogue|system):(obt\/)?/u, '') || '其他'
+      const group = tree.group(parent, document.collection_id, label)
+      tree.leaf(group, document, trimmedTitle(document, '集成战略文本', `游戏系统文本 · ${label}`), extra)
+    } else if (document.document_type === 'knowledge' && document.document_category === 'stories') {
+      tree.leaf(wikiStories, document, clean(document.display_title) || naturalDocumentTitle(document),
+        { release: releaseByName.get(clean(document.activity_name) || clean(document.display_title)) })
+    } else if (document.document_type === 'knowledge' && document.document_kind === 'wiki') {
+      const character = tree.group(wikiChars, document.character_name || document.char_id, clean(document.character_name) || clean(document.char_id) || '其他')
+      tree.leaf(character, document, trimmedTitle(document, clean(document.character_name)))
+    } else if (document.document_type === 'entity') {
+      const group = tree.group(entities, document.document_category, clean(document.document_category) || '其他', { sort: 'name' })
+      tree.leaf(group, document, clean(document.display_title) || naturalDocumentTitle(document))
+    } else if (document.document_kind === 'terra_journey') {
+      const category = clean(document.document_category)
+      const group = tree.group(journey, category, category.replace(/^\d+_/u, '').replace(/_/gu, ' '), { sortKey: category })
+      tree.leaf(group, document, clean(document.display_title) || naturalDocumentTitle(document))
+    } else if (document.document_type === 'reference') {
+      tree.leaf(references, document, naturalDocumentTitle(document))
+    } else {
+      const group = tree.group(root, 'misc', '其他资料', { order: 'inferred' })
+      tree.leaf(group, document, naturalDocumentTitle(document))
+    }
+  }
+  for (const document of archives) {
+    const activity = activityById.get(clean(document.activity_id)) || tree.group(otherActs, document.collection_id, clean(document.activity_name) || '活动档案')
+    const group = tree.group(activity, 'archive', '活动档案', { order: 'official', seq: Number.MAX_SAFE_INTEGER, aside: true })
+    tree.leaf(group, document, clean(document.story_name) || trimmedTitle(document, clean(document.activity_name)), { subtitle: clean(document.part_label) })
+  }
+  if (orphanSynopses.length) {
+    const group = tree.group(root, 'synopses', '关卡简介', { order: 'inferred' })
+    for (const document of orphanSynopses) {
+      const collection = tree.group(group, document.collection_id, clean(document.activity_name) || clean(document.collection_id))
+      tree.leaf(collection, document, `${clean(document.source_story_id).split('/').pop()} · ${partTitle(document)}`)
+    }
+  }
+}
+
+const ENDFIELD_MISSION_GROUPS = [
+  [/^c\d/u, 'character', '干员个人任务'],
+  [/^a\d/u, 'activity', '活动任务'],
+  [/^sm\d/u, 'side', '支线任务'],
+  [/^gm\d/u, 'grand', '大型支线'],
+  [/^map/u, 'region', '区域与环境'],
+  [/^f\d/u, 'facility', '建设与委托'],
+  [/^m\d/u, 'commission', '日常委托'],
+  [/^e\d/u, 'main-extra', '其他主线任务'],
+  [/^topic_sns/u, 'sns', '通讯与动态'],
+  [/^deliver_thank/u, 'thanks', '委托答谢'],
+  [/^continue_/u, 'continue', '后续对话'],
+  [/^blackbox/u, 'blackbox', '工业装置'],
+]
+
+/** "过场 2d1", "环境对话 10": the type plus the scene id, which tells variants of one scene apart. */
+function fragmentTitle(document) {
+  const parts = clean(document.display_title).split(' · ')
+  const label = clean(document.kind_label) || (parts.length > 1 ? parts.at(-1).replace(/\s*\d+$/u, '') : '') || clean(document.content_type)
+  return [label, fragmentId(document)].filter(Boolean).join(' ') || document.document_id
+}
+/** The scene id; a source name like misc_dlg_e1m1_4d2 is more specific than its scene number 4. */
+function fragmentId(document) {
+  const scene = clean(document.extensions?.endfield?.scene)
+  const tail = clean(document.source_story_id).split('_').at(-1)
+  if (scene && scene !== '0') return tail.startsWith(scene) && tail.length > scene.length && /^\d/u.test(tail) ? tail : scene
+  return /\d/u.test(tail) ? tail : ''
+}
+
+function buildEndfield(tree, root, documents, { mainline }) {
+  const main = tree.group(root, 'main', '主线', { order: 'community', sequence: true, sort: 'given' })
+  const missionRoot = tree.group(root, 'missions', '任务', { order: 'inferred', sort: 'given' })
+  const archive = tree.group(root, 'archive', '官方档案', { order: 'official' })
+  const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name' })
+  const knowledge = tree.group(root, 'knowledge', '审校知识库', { order: 'alphabetical' })
+
+  const missions = new Map()
+  for (const document of documents) {
+    if (document.collection_type === 'mission') {
+      const list = missions.get(document.collection_id) ?? []
+      list.push(document)
+      missions.set(document.collection_id, list)
+    } else if (document.collection_type === 'archive_group') {
+      const group = tree.group(archive, document.document_category, clean(document.document_category) || '其他档案')
+      tree.leaf(group, document, clean(document.display_title) || naturalDocumentTitle(document))
+    } else if (document.collection_type === 'character_bundle') {
+      const name = clean(document.character_name) || clean(document.char_id)
+      const character = tree.group(characters, document.collection_id, name, { subtitle: clean(document.collection_id).split(':').pop() })
+      tree.leaf(character, document, clean(document.document_category) || partTitle(document))
+    } else {
+      const category = tree.group(knowledge, document.document_category, clean(document.document_category) || '其他', { sort: 'name' })
+      const [subject, ...aspect] = clean(document.display_title).split(' · ')
+      const owner = aspect.length ? tree.group(category, subject, subject) : category
+      tree.leaf(owner, document, aspect.join(' · ') || subject || naturalDocumentTitle(document))
+    }
+  }
+
+  const fragmentOrder = (document) => {
+    const index = END_FIELD_CONTENT_TYPE_ORDER.indexOf(clean(document.content_type))
+    return index < 0 ? END_FIELD_CONTENT_TYPE_ORDER.length : index
+  }
+  const addMission = (parent, id, title, extra = {}) => {
+    const docs = missions.get(id)
+    if (!docs) return null
+    missions.delete(id)
+    const node = tree.group(parent, id, title || clean(docs[0].collection_name) || id, { order: 'inferred', sort: 'given', sortKey: id, ...extra })
+    docs.sort((a, b) => fragmentOrder(a) - fragmentOrder(b)
+      || naturalCompare(fragmentId(a), fragmentId(b))
+      || naturalCompare(a.source_story_id || a.display_title, b.source_story_id || b.display_title)
+      || naturalCompare(a.document_id, b.document_id))
+    for (const document of docs) tree.leaf(node, document, fragmentTitle(document))
+    return node
+  }
+
+  for (const chapter of [...mainline.chapters].sort((a, b) => a.order - b.order)) {
+    const chapterNode = tree.group(main, chapter.id, [chapter.chapter_title, chapter.title].filter(Boolean).join(' · '),
+      { order: 'community', sequence: true, sort: 'given', subtitle: chapter.version ? `版本 ${chapter.version}` : '' })
+    const ordered = [...(chapter.missions || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    // Missions follow the community order; fragments inside a mission stay 'inferred'.
+    for (const mission of ordered) addMission(chapterNode, mission.id, mission.name)
+    for (const mission of chapter.unresolved_missions || []) addMission(chapterNode, mission.id ?? mission, mission.name)
+  }
+  const metadata = new Map((mainline.mission_metadata || []).map(m => [m.id, m]))
+  for (const id of [...missions.keys()].sort(naturalCompare)) {
+    const [, segment, title] = ENDFIELD_MISSION_GROUPS.find(([pattern]) => pattern.test(id)) ?? [null, 'other', '其他任务文本']
+    const parent = tree.group(missionRoot, segment, title, { order: 'inferred', sequence: true, sort: 'given' })
+    addMission(parent, id, metadata.get(id)?.name)
+  }
+  missionRoot.items.sort((a, b) => {
+    const rank = (node) => { const index = ENDFIELD_MISSION_GROUPS.findIndex(([, segment]) => node.id.endsWith(`/${segment}`)); return index < 0 ? 99 : index }
+    return rank(a) - rank(b)
+  })
+}
+
+/** Builds the full tree for the store's current release. */
+export function buildBrowseTree(store, resourceOverride = null) {
+  const res = resourceOverride || resources()
+  const tree = new Tree(store.dataVersion)
+  const byGame = { arknights: [], endfield: [] }
+  for (const entry of store.documents.values()) byGame[documentGame(entry.document)]?.push(entry.document)
+  for (const [game, info] of Object.entries(BROWSE_GAMES)) {
+    if (!byGame[game].length) continue
+    const root = tree.group(tree.root, info.id, info.title, { game, sort: 'given' })
+    if (game === 'arknights') buildArknights(tree, root, byGame[game], res)
+    else buildEndfield(tree, root, byGame[game], res)
+  }
+  // Drop empty sections so every listed group leads to at least one document.
+  const prune = (node) => { node.items = node.items.filter(item => !item.items || (prune(item), item.items.length)) }
+  prune(tree.root)
+  finalize(tree.root)
+  tree.sequences = new Map()
+  const collect = (node, sequence) => {
+    const own = node.sequence && !sequence ? [] : sequence
+    for (const item of node.items) {
+      if (item.items) collect(item, item.aside ? null : own)
+      else if (own) { item.sequence = own; item.position = own.length; own.push(item) }
+    }
+  }
+  collect(tree.root, null)
+  return tree
+}
+
+const trees = new WeakMap()
+/** The cached tree for this store and release; rebuilt when the release changes. */
+export function browseTree(store, resourceOverride = null) {
+  const cached = trees.get(store)
+  if (cached && cached.dataVersion === store.dataVersion) return cached
+  const tree = buildBrowseTree(store, resourceOverride)
+  trees.set(store, tree)
+  return tree
+}
+
+const pathOf = (node) => {
+  const path = []
+  for (let current = node; current && current.id; current = current.parent) path.unshift({ id: current.id, title: current.title })
+  return path
+}
+const gameOf = (node) => { let current = node; while (current?.parent?.id) current = current.parent; return current?.game }
+const normalize = (value) => String(value ?? '').normalize('NFKC').toLowerCase()
+
+const groupView = (node) => ({ type: 'group', id: node.id, title: node.title, ...(node.subtitle ? { subtitle: node.subtitle } : {}), count: node.count, ...(node.order ? { order: node.order } : {}) })
+const leafView = (leaf) => ({ type: 'document', id: `doc:${leaf.documentId}`, document_id: leaf.documentId, title: leaf.title,
+  ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
+
+export class BrowseError extends Error {
+  constructor(code, message) { super(message); this.code = code }
+}
+
+/**
+ * Lists one node's children. `node` is a group id ('' for the game list); `filter` matches the
+ * children's titles; `offset`/`limit` page the (filtered) list.
+ */
+export function browseNode(store, { node = '', filter = '', offset = 0, limit = 100 } = {}, { allowedGames = ['arknights', 'endfield'], resources: override } = {}) {
+  const tree = browseTree(store, override)
+  const target = tree.nodes.get(String(node))
+  if (!target) throw new BrowseError('NODE_NOT_FOUND', '目录节点不存在，资料可能已更新，请返回上一级')
+  const game = gameOf(target)
+  if (game && !allowedGames.includes(game)) throw new BrowseError('GAME_DISABLED', '该游戏资料当前未启用')
+  let items = target.id === '' ? target.items.filter(item => allowedGames.includes(item.game)) : target.items
+  const query = normalize(filter).trim()
+  if (query) items = items.filter(item => normalize(`${item.title} ${item.subtitle ?? ''}`).includes(query))
+  const start = Math.max(0, Math.trunc(Number(offset) || 0))
+  const size = Math.min(500, Math.max(1, Math.trunc(Number(limit) || 100)))
+  const page = items.slice(start, start + size)
+  return {
+    data_version: tree.dataVersion,
+    node: { id: target.id, title: target.title, ...(target.subtitle ? { subtitle: target.subtitle } : {}), ...(target.order ? { order: target.order } : {}), count: target.count, path: pathOf(target) },
+    items: page.map(item => item.items ? groupView(item) : leafView(item)),
+    total: items.length,
+    next_offset: start + page.length < items.length ? start + page.length : null,
+  }
+}
+
+/** Where a document sits in the tree, and its previous / next document in story order. */
+export function locateDocument(store, documentId, { allowedGames = ['arknights', 'endfield'], resources: override } = {}) {
+  const tree = browseTree(store, override)
+  const id = String(documentId)
+  const leaf = tree.leaves.get(id) || tree.leaves.get(tree.aliases.get(id))
+  if (!leaf) throw new BrowseError('DOCUMENT_NOT_FOUND', '目录中没有这篇资料')
+  const game = gameOf(leaf.parent)
+  if (game && !allowedGames.includes(game)) throw new BrowseError('GAME_DISABLED', '该游戏资料当前未启用')
+  const siblings = leaf.sequence || leaf.parent.items.filter(item => !item.items)
+  const index = leaf.sequence ? leaf.position : siblings.indexOf(leaf)
+  const neighbor = (item) => item ? { document_id: item.documentId, title: item.title, context: item.parent.title } : null
+  let section = leaf.parent
+  while (leaf.sequence && section && !(section.sequence && !section.parent?.sequence)) section = section.parent
+  return {
+    data_version: tree.dataVersion,
+    document: leafView(leaf),
+    path: pathOf(leaf.parent),
+    order: leaf.parent.order || section?.order || 'inferred',
+    sequence: { id: (leaf.sequence ? section : leaf.parent)?.id ?? '', title: (leaf.sequence ? section : leaf.parent)?.title ?? '', index, total: siblings.length },
+    previous: neighbor(siblings[index - 1]),
+    next: neighbor(siblings[index + 1]),
+  }
+}

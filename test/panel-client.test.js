@@ -14,7 +14,7 @@ function loadClient() {
   return plugin
 }
 
-test('sidebar search and reader pages register for every skin and open through the host sidebar', () => {
+test('sidebar browse, search and reader pages register for every skin and open through the host sidebar', () => {
   const { __panelStateForTest: panel } = loadClient()
   const disposers = [], tabs = [], slots = [], opened = []
   const ctx = {
@@ -25,10 +25,11 @@ test('sidebar search and reader pages register for every skin and open through t
   }
   assert.equal(panel.openPanelPage('search'), false, 'no sidebar yet: nothing to open')
   panel.registerPanelTabs(ctx)
-  assert.deepEqual(tabs.map(tab => tab.kind), [panel.PANEL_KINDS.search, panel.PANEL_KINDS.reader])
+  assert.deepEqual(tabs.map(tab => tab.kind), [panel.PANEL_KINDS.browse, panel.PANEL_KINDS.search, panel.PANEL_KINDS.reader])
   assert(tabs.every(tab => tab.keepMounted && typeof tab.title === 'function'))
-  assert.equal(tabs[0].guide?.length, 1, 'search appears on the sidebar guide page')
-  assert.equal(tabs[1].guide, undefined, 'the reader is only opened with a target')
+  assert.equal(tabs[0].guide?.length, 1, 'browse appears on the sidebar guide page')
+  assert.equal(tabs[1].guide?.length, 1, 'search appears on the sidebar guide page')
+  assert.equal(tabs[2].guide, undefined, 'the reader is only opened with a target')
   const bodies = slots.filter(slot => slot.name === 'sidebar.right.pane.tab')
   assert.deepEqual(bodies.map(slot => slot.key), tabs.map(tab => tab.id))
   assert(bodies.every(slot => typeof slot.component === 'function'))

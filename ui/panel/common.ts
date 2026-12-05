@@ -12,6 +12,8 @@ export interface ReaderTarget {
   line?: number;
   lineEnd?: number;
   dataVersion?: string;
+  /** Opened from the directory: the reader shows the document's place and story-order neighbours. */
+  browse?: boolean;
 }
 
 export interface PageHandle {

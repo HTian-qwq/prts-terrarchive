@@ -4,4 +4,5 @@ import './panel.css';
 export const PANEL_ABI = 1;
 export { mountSearchPage } from './search';
 export { mountReaderPage } from './reader';
+export { mountBrowsePage } from './browse';
 export type { PageHandle, PanelApi, ReaderTarget } from './common';

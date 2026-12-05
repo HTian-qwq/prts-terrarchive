@@ -1,0 +1,2088 @@
+{
+ "schema_version": 1,
+ "source": "ArknightsGameData zh_CN/gamedata/excel/story_review_table.json",
+ "source_commit": "9a71210244df6a1db918b9637a43418c4727a5fd",
+ "note": "start is the activity start time (Unix seconds), falling back to startShowTime; keys are story collection ids without the \"event:\" prefix.",
+ "entries": {
+  "1stact": {
+   "name": "骑兵与猎人",
+   "type": "side",
+   "start": 1559181600
+  },
+  "act3d0": {
+   "name": "火蓝之心",
+   "type": "side",
+   "start": 1566892800
+  },
+  "act5d0": {
+   "name": "喧闹法则",
+   "type": "side",
+   "start": 1574150400
+  },
+  "act9d0": {
+   "name": "生于黑夜",
+   "type": "side",
+   "start": 1587441600
+  },
+  "act11d0": {
+   "name": "沃伦姆德的薄暮",
+   "type": "side",
+   "start": 1594267200
+  },
+  "act12d0": {
+   "name": "密林悍将归来",
+   "type": "side",
+   "start": 1598328000
+  },
+  "act13d5": {
+   "name": "玛莉娅·临光",
+   "type": "side",
+   "start": 1602748800
+  },
+  "act15d0": {
+   "name": "孤岛风云",
+   "type": "side",
+   "start": 1608177600
+  },
+  "act16d5": {
+   "name": "画中人",
+   "type": "side",
+   "start": 1612512000
+  },
+  "act17d0": {
+   "name": "源石尘行动",
+   "type": "side",
+   "start": 1612324800
+  },
+  "act18d0": {
+   "name": "遗尘漫步",
+   "type": "side",
+   "start": 1618459200
+  },
+  "act18d3": {
+   "name": "覆潮之下",
+   "type": "side",
+   "start": 1619852400
+  },
+  "act12side": {
+   "name": "多索雷斯假日",
+   "type": "side",
+   "start": 1627963200
+  },
+  "act13side": {
+   "name": "长夜临光",
+   "type": "side",
+   "start": 1635739200
+  },
+  "act14side": {
+   "name": "风雪过境",
+   "type": "side",
+   "start": 1640059200
+  },
+  "act15side": {
+   "name": "将进酒",
+   "type": "side",
+   "start": 1643083200
+  },
+  "act16side": {
+   "name": "吾导先路",
+   "type": "side",
+   "start": 1647316800
+  },
+  "act17side": {
+   "name": "愚人号",
+   "type": "side",
+   "start": 1651388400
+  },
+  "act18side": {
+   "name": "尘影余音",
+   "type": "side",
+   "start": 1654747200
+  },
+  "act19side": {
+   "name": "绿野幻梦",
+   "type": "side",
+   "start": 1656993600
+  },
+  "act20side": {
+   "name": "理想城：长夏狂欢季",
+   "type": "side",
+   "start": 1660190400
+  },
+  "act21side": {
+   "name": "叙拉古人",
+   "type": "side",
+   "start": 1667275200
+  },
+  "act22side": {
+   "name": "照我以火",
+   "type": "side",
+   "start": 1671076800
+  },
+  "act23side": {
+   "name": "登临意",
+   "type": "side",
+   "start": 1673928000
+  },
+  "act24side": {
+   "name": "落叶逐火",
+   "type": "side",
+   "start": 1678161600
+  },
+  "act25side": {
+   "name": "孤星",
+   "type": "side",
+   "start": 1682913600
+  },
+  "act26side": {
+   "name": "空想花庭",
+   "type": "side",
+   "start": 1686196800
+  },
+  "act27side": {
+   "name": "火山旅梦",
+   "type": "side",
+   "start": 1690862400
+  },
+  "act28side": {
+   "name": "不义之财",
+   "type": "side",
+   "start": 1693886400
+  },
+  "act29side": {
+   "name": "崔林特尔梅之金",
+   "type": "side",
+   "start": 1698811200
+  },
+  "act30side": {
+   "name": "银心湖列车",
+   "type": "side",
+   "start": 1701748800
+  },
+  "act31side": {
+   "name": "怀黍离",
+   "type": "side",
+   "start": 1706760000
+  },
+  "act32side": {
+   "name": "水晶箭行动",
+   "type": "side",
+   "start": 1709784000
+  },
+  "act33side": {
+   "name": "巴别塔",
+   "type": "side",
+   "start": 1712808000
+  },
+  "act34side": {
+   "name": "生路",
+   "type": "side",
+   "start": 1717560000
+  },
+  "act35side": {
+   "name": "太阳甩在身后",
+   "type": "side",
+   "start": 1722484800
+  },
+  "act36side": {
+   "name": "泰拉饭",
+   "type": "side",
+   "start": 1725249600
+  },
+  "act37side": {
+   "name": "追迹日落以西",
+   "type": "side",
+   "start": 1728446400
+  },
+  "act38side": {
+   "name": "揭幕者们",
+   "type": "side",
+   "start": 1730433600
+  },
+  "act39side": {
+   "name": "出苍白海",
+   "type": "side",
+   "start": 1733371200
+  },
+  "act40side": {
+   "name": "相见欢",
+   "type": "side",
+   "start": 1737518400
+  },
+  "act41side": {
+   "name": "挽歌燃烧殆尽",
+   "type": "side",
+   "start": 1741320000
+  },
+  "act42side": {
+   "name": "众生行记",
+   "type": "side",
+   "start": 1746072000
+  },
+  "act43side": {
+   "name": "红丝绒",
+   "type": "side",
+   "start": 1749096000
+  },
+  "act44side": {
+   "name": "墟",
+   "type": "side",
+   "start": 1754107200
+  },
+  "act45side": {
+   "name": "无忧梦呓",
+   "type": "side",
+   "start": 1756958400
+  },
+  "act46side": {
+   "name": "雪山降临1101",
+   "type": "side",
+   "start": 1761951600
+  },
+  "act47side": {
+   "name": "未许之地",
+   "type": "side",
+   "start": 1764889200
+  },
+  "act48side": {
+   "name": "雅赛努斯复仇记",
+   "type": "side",
+   "start": 1767913200
+  },
+  "act49side": {
+   "name": "辞岁行",
+   "type": "side",
+   "start": 1770678000
+  },
+  "act50side": {
+   "name": "泡影苍霆",
+   "type": "side",
+   "start": 1780268400
+  },
+  "act51side": {
+   "name": "人们，我们",
+   "type": "side",
+   "start": 1775516400
+  },
+  "act53side": {
+   "name": "直到大地变成一颗酸橙",
+   "type": "side",
+   "start": 1785538800
+  },
+  "act54side": {
+   "name": "月行水上",
+   "type": "side",
+   "start": 1788476400
+  },
+  "act52side": {
+   "name": "昨日海",
+   "type": "side",
+   "start": 1791500400
+  },
+  "act55side": {
+   "name": "时间啊，向前！",
+   "type": "side",
+   "start": 1793487600
+  },
+  "act56side": {
+   "name": "星星不愿入睡",
+   "type": "side",
+   "start": 1796166000
+  },
+  "act4d0": {
+   "name": "战地秘闻",
+   "type": "mini",
+   "start": 1571126400
+  },
+  "act6d5": {
+   "name": "洪炉示岁",
+   "type": "mini",
+   "start": 1578513600
+  },
+  "act7d5": {
+   "name": "午间逸话",
+   "type": "mini",
+   "start": 1582617600
+  },
+  "act10d5": {
+   "name": "乌萨斯的孩子们",
+   "type": "mini",
+   "start": 1592467200
+  },
+  "act13d0": {
+   "name": "踏寻往昔之风",
+   "type": "mini",
+   "start": 1600920000
+  },
+  "act15d5": {
+   "name": "此地之外",
+   "type": "mini",
+   "start": 1609833600
+  },
+  "act7mini": {
+   "name": "灯火序曲",
+   "type": "mini",
+   "start": 1622520000
+  },
+  "act8mini": {
+   "name": "如我所见",
+   "type": "mini",
+   "start": 1626163200
+  },
+  "act9mini": {
+   "name": "红松林",
+   "type": "mini",
+   "start": 1634284800
+  },
+  "act10mini": {
+   "name": "阴云火花",
+   "type": "mini",
+   "start": 1644912000
+  },
+  "act11mini": {
+   "name": "未尽篇章",
+   "type": "mini",
+   "start": 1658217600
+  },
+  "act12mini": {
+   "name": "日暮寻路",
+   "type": "mini",
+   "start": 1662609600
+  },
+  "act13mini": {
+   "name": "好久不见",
+   "type": "mini",
+   "start": 1663228800
+  },
+  "act14mini": {
+   "name": "春分",
+   "type": "mini",
+   "start": 1676361600
+  },
+  "act15mini": {
+   "name": "眠于树影之中",
+   "type": "mini",
+   "start": 1688616000
+  },
+  "act16mini": {
+   "name": "去咧嘴谷",
+   "type": "mini",
+   "start": 1704787200
+  },
+  "act17mini": {
+   "name": "熔炉“还魂”记",
+   "type": "mini",
+   "start": 1720497600
+  },
+  "act18mini": {
+   "name": "我们明日见",
+   "type": "mini",
+   "start": 1739520000
+  },
+  "act19mini": {
+   "name": "镜中集",
+   "type": "mini",
+   "start": 1751947200
+  },
+  "act20mini": {
+   "name": "十字路口",
+   "type": "mini",
+   "start": 1773097200
+  },
+  "act21mini": {
+   "name": "丛林症结",
+   "type": "mini",
+   "start": 1783638000
+  },
+  "main_0": {
+   "name": "黑暗时代·上",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_1": {
+   "name": "黑暗时代·下",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_2": {
+   "name": "异卵同生",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_3": {
+   "name": "二次呼吸",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_4": {
+   "name": "急性衰竭",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_5": {
+   "name": "靶向药物",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_6": {
+   "name": "局部坏死",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_7": {
+   "name": "苦难摇篮",
+   "type": "main",
+   "start": 1591041600
+  },
+  "main_8": {
+   "name": "怒号光明",
+   "type": "main",
+   "start": 1604203200
+  },
+  "main_9": {
+   "name": "风暴瞭望",
+   "type": "main",
+   "start": 1631851200
+  },
+  "main_10": {
+   "name": "破碎日冕",
+   "type": "main",
+   "start": 1649908800
+  },
+  "main_11": {
+   "name": "淬火尘霾",
+   "type": "main",
+   "start": 1665475200
+  },
+  "main_12": {
+   "name": "惊霆无声",
+   "type": "main",
+   "start": 1680753600
+  },
+  "main_13": {
+   "name": "恶兆湍流",
+   "type": "main",
+   "start": 1696737600
+  },
+  "main_14": {
+   "name": "慈悲灯塔",
+   "type": "main",
+   "start": 1714536000
+  },
+  "main_15": {
+   "name": "离解复合",
+   "type": "main",
+   "start": 1743998400
+  },
+  "main_16": {
+   "name": "反常光谱",
+   "type": "main",
+   "start": 1759964400
+  },
+  "main_17": {
+   "name": "相变临界",
+   "type": "main",
+   "start": 1777590000
+  },
+  "story_12fce_set_1": {
+   "name": "一些选择",
+   "type": "other"
+  },
+  "story_kroos_set_1": {
+   "name": "苹果",
+   "type": "other"
+  },
+  "story_rope_set_1": {
+   "name": "鲜花香水",
+   "type": "other"
+  },
+  "story_yuki_set_1": {
+   "name": "忍者之道",
+   "type": "other"
+  },
+  "story_broca_set_1": {
+   "name": "信任的第一步",
+   "type": "other"
+  },
+  "story_prove_set_1": {
+   "name": "同事们",
+   "type": "other"
+  },
+  "story_milu_set_1": {
+   "name": "在路上",
+   "type": "other"
+  },
+  "story_cerber_set_1": {
+   "name": "特大号烤饼",
+   "type": "other"
+  },
+  "story_amgoat_set_1": {
+   "name": "学者之心",
+   "type": "other"
+  },
+  "story_amgoat_set_2": {
+   "name": "火山",
+   "type": "other"
+  },
+  "story_phatom_set_1": {
+   "name": "合作",
+   "type": "other"
+  },
+  "story_medic2_set_1": {
+   "name": "一个涂鸦",
+   "type": "other"
+  },
+  "story_melan_set_1": {
+   "name": "小队长",
+   "type": "other"
+  },
+  "story_lava_set_1": {
+   "name": "姐妹",
+   "type": "other"
+  },
+  "story_lava_set_2": {
+   "name": "看护",
+   "type": "other"
+  },
+  "story_vigna_set_1": {
+   "name": "该做的事",
+   "type": "other"
+  },
+  "story_fmout_set_1": {
+   "name": "占卜",
+   "type": "other"
+  },
+  "story_otter_set_1": {
+   "name": "满满的日程表",
+   "type": "other"
+  },
+  "story_bldsk_set_1": {
+   "name": "怪物",
+   "type": "other"
+  },
+  "story_aglina_set_1": {
+   "name": "没写收件人的包裹",
+   "type": "other"
+  },
+  "story_ethan_set_1": {
+   "name": "他乡故旧",
+   "type": "other"
+  },
+  "story_flower_set_1": {
+   "name": "改建计划",
+   "type": "other"
+  },
+  "story_liskam_set_1": {
+   "name": "苹果派对准备中！",
+   "type": "other"
+  },
+  "story_liskam_set_2": {
+   "name": "尚待",
+   "type": "other"
+  },
+  "story_shwaz_set_1": {
+   "name": "离乡之日",
+   "type": "other"
+  },
+  "story_noirc_set_1": {
+   "name": "甲板另一侧",
+   "type": "other"
+  },
+  "story_tiger_set_1": {
+   "name": "干员间切磋指南",
+   "type": "other"
+  },
+  "story_sidero_set_1": {
+   "name": "勤勉之人",
+   "type": "other"
+  },
+  "story_angel_set_1": {
+   "name": "来信",
+   "type": "other"
+  },
+  "story_nights_set_1": {
+   "name": "“猫猫”",
+   "type": "other"
+  },
+  "story_ghost_set_1": {
+   "name": "圣诞快乐！",
+   "type": "other"
+  },
+  "story_texas_set_1": {
+   "name": "使命必达",
+   "type": "other"
+  },
+  "story_helage_set_1": {
+   "name": "命途",
+   "type": "other"
+  },
+  "story_therex_set_1": {
+   "name": "炙热冲击！",
+   "type": "other"
+  },
+  "story_skgoat_set_1": {
+   "name": "额外的工作",
+   "type": "other"
+  },
+  "story_savage_set_1": {
+   "name": "沉痛转机",
+   "type": "other"
+  },
+  "story_savage_set_2": {
+   "name": "自有一“派”",
+   "type": "other"
+  },
+  "story_cgbird_set_1": {
+   "name": "蓝色羽毛与歌",
+   "type": "other"
+  },
+  "story_f12yin_set_1": {
+   "name": "意外的烦恼",
+   "type": "other"
+  },
+  "story_popka_set_1": {
+   "name": "玩乐之间",
+   "type": "other"
+  },
+  "story_shotst_set_1": {
+   "name": "滚烫旧忆",
+   "type": "other"
+  },
+  "story_breeze_set_1": {
+   "name": "风暖寒林",
+   "type": "other"
+  },
+  "story_mostma_set_1": {
+   "name": "高楼之上",
+   "type": "other"
+  },
+  "story_durin_set_1": {
+   "name": "午休时间",
+   "type": "other"
+  },
+  "story_durnar_set_1": {
+   "name": "额外训练",
+   "type": "other"
+  },
+  "story_durnar_set_2": {
+   "name": "杯中旧事",
+   "type": "other"
+  },
+  "story_gravel_set_1": {
+   "name": "梦中过往",
+   "type": "other"
+  },
+  "story_huang_set_1": {
+   "name": "你愿意吗",
+   "type": "other"
+  },
+  "story_chen2_set_1": {
+   "name": "归属",
+   "type": "other"
+  },
+  "story_chen2_set_2": {
+   "name": "道路",
+   "type": "other"
+  },
+  "story_fang_set_1": {
+   "name": "二次冲锋",
+   "type": "other"
+  },
+  "story_ghost_set_2": {
+   "name": "我，即是“我”",
+   "type": "other"
+  },
+  "story_susuro_set_1": {
+   "name": "专业医师",
+   "type": "other"
+  },
+  "story_glady_set_1": {
+   "name": "失水症",
+   "type": "other"
+  },
+  "story_tomimi_set_1": {
+   "name": "崭新生活",
+   "type": "other"
+  },
+  "story_sqrrel_set_1": {
+   "name": "小心火烛",
+   "type": "other"
+  },
+  "story_ardign_set_1": {
+   "name": "绝对能行！",
+   "type": "other"
+  },
+  "story_bpipe_set_1": {
+   "name": "难行长路",
+   "type": "other"
+  },
+  "story_sora_set_1": {
+   "name": "距离",
+   "type": "other"
+  },
+  "story_catap_set_1": {
+   "name": "挣脱",
+   "type": "other"
+  },
+  "story_catap_set_2": {
+   "name": "改变",
+   "type": "other"
+  },
+  "story_midn_set_1": {
+   "name": "一封家书",
+   "type": "other"
+  },
+  "story_nearl2_set_1": {
+   "name": "起点",
+   "type": "other"
+  },
+  "story_platnm_set_1": {
+   "name": "泡沫",
+   "type": "other"
+  },
+  "story_plosis_set_1": {
+   "name": "深暗之梦",
+   "type": "other"
+  },
+  "story_sunbr_set_1": {
+   "name": "缺失的陪伴",
+   "type": "other"
+  },
+  "story_sunbr_set_2": {
+   "name": "成长",
+   "type": "other"
+  },
+  "story_blemsh_set_1": {
+   "name": "心甘情愿",
+   "type": "other"
+  },
+  "story_mantic_set_1": {
+   "name": "缄默",
+   "type": "other"
+  },
+  "story_shotst_set_2": {
+   "name": "两难",
+   "type": "other"
+  },
+  "story_wyvern_set_1": {
+   "name": "源石虫与啤酒花",
+   "type": "other"
+  },
+  "story_cast3_set_1": {
+   "name": "不朽",
+   "type": "other"
+  },
+  "story_svrash_set_1": {
+   "name": "难猜的人",
+   "type": "other"
+  },
+  "story_svrash_set_2": {
+   "name": "坚固的冰",
+   "type": "other"
+  },
+  "story_slbell_set_1": {
+   "name": "雪山外",
+   "type": "other"
+  },
+  "story_slchan_set_1": {
+   "name": "崖上之心",
+   "type": "other"
+  },
+  "story_yak_set_1": {
+   "name": "一天",
+   "type": "other"
+  },
+  "story_mizuki_set_1": {
+   "name": "第五类接触",
+   "type": "other"
+  },
+  "story_glassb_set_1": {
+   "name": "走吧，走吧",
+   "type": "other"
+  },
+  "story_prove_set_2": {
+   "name": "崎路前行",
+   "type": "other"
+  },
+  "story_falco_set_1": {
+   "name": "远大理想",
+   "type": "other"
+  },
+  "story_ncdeer_set_1": {
+   "name": "大慈恻隐",
+   "type": "other"
+  },
+  "story_ling_set_1": {
+   "name": "醒时梦长",
+   "type": "other"
+  },
+  "story_nian_set_1": {
+   "name": "千年一叹",
+   "type": "other"
+  },
+  "story_panda_set_1": {
+   "name": "一落千丈",
+   "type": "other"
+  },
+  "story_swire_set_1": {
+   "name": "就任前夕",
+   "type": "other"
+  },
+  "story_chen_set_1": {
+   "name": "一鼓作气",
+   "type": "other"
+  },
+  "story_nothin_set_1": {
+   "name": "落水人",
+   "type": "other"
+  },
+  "story_strong_set_1": {
+   "name": "将错就错",
+   "type": "other"
+  },
+  "story_sqrrel_set_2": {
+   "name": "易燃品",
+   "type": "other"
+  },
+  "story_phenxi_set_1": {
+   "name": "乐园",
+   "type": "other"
+  },
+  "story_franka_set_1": {
+   "name": "往日的象征",
+   "type": "other"
+  },
+  "story_myrrh_set_1": {
+   "name": "护身符",
+   "type": "other"
+  },
+  "story_scave_set_1": {
+   "name": "硬币的意志",
+   "type": "other"
+  },
+  "story_angel_set_2": {
+   "name": "改变中的不变",
+   "type": "other"
+  },
+  "story_waaifu_set_1": {
+   "name": "武为何物",
+   "type": "other"
+  },
+  "story_folivo_set_1": {
+   "name": "记录者",
+   "type": "other"
+  },
+  "story_horn_set_1": {
+   "name": "独奏曲",
+   "type": "other"
+  },
+  "story_ceylon_set_1": {
+   "name": "真心的礼物",
+   "type": "other"
+  },
+  "story_bldsk_set_2": {
+   "name": "难得认真",
+   "type": "other"
+  },
+  "story_jesica_set_1": {
+   "name": "缓步前行",
+   "type": "other"
+  },
+  "story_cutter_set_1": {
+   "name": "速食食品",
+   "type": "other"
+  },
+  "story_ghost2_set_1": {
+   "name": "自我",
+   "type": "other"
+  },
+  "story_irene_set_1": {
+   "name": "灯火微明",
+   "type": "other"
+  },
+  "story_whispr_set_1": {
+   "name": "雨落之前",
+   "type": "other"
+  },
+  "story_asbest_set_1": {
+   "name": "奇景",
+   "type": "other"
+  },
+  "story_flower_set_2": {
+   "name": "树犹如此",
+   "type": "other"
+  },
+  "story_orchid_set_1": {
+   "name": "未完成",
+   "type": "other"
+  },
+  "story_ebnhlz_set_1": {
+   "name": "孤灯",
+   "type": "other"
+  },
+  "story_hbisc2_set_1": {
+   "name": "无名之花",
+   "type": "other"
+  },
+  "story_skgoat_set_2": {
+   "name": "远方遗物",
+   "type": "other"
+  },
+  "story_hmau_set_1": {
+   "name": "南墙",
+   "type": "other"
+  },
+  "story_greyy_set_1": {
+   "name": "过滤星星",
+   "type": "other"
+  },
+  "story_skadi_set_1": {
+   "name": "不见尽头的旅途",
+   "type": "other"
+  },
+  "story_aosta_set_1": {
+   "name": "编织来日",
+   "type": "other"
+  },
+  "story_toddi_set_1": {
+   "name": "装甲与重弩",
+   "type": "other"
+  },
+  "story_greyy2_set_1": {
+   "name": "撰写光明",
+   "type": "other"
+  },
+  "story_ifrit_set_1": {
+   "name": "小队长",
+   "type": "other"
+  },
+  "story_silent_set_1": {
+   "name": "职场新人",
+   "type": "other"
+  },
+  "story_bluep_set_1": {
+   "name": "触不可及",
+   "type": "other"
+  },
+  "story_otter_set_2": {
+   "name": "造物之心",
+   "type": "other"
+  },
+  "story_headbr_set_1": {
+   "name": "强中自有强中手",
+   "type": "other"
+  },
+  "story_estell_set_1": {
+   "name": "她的一小步",
+   "type": "other"
+  },
+  "story_podego_set_1": {
+   "name": "花期",
+   "type": "other"
+  },
+  "story_gvial2_set_1": {
+   "name": "以酒精之名！",
+   "type": "other"
+  },
+  "story_thorns_set_1": {
+   "name": "纪念日",
+   "type": "other"
+  },
+  "story_flint_set_1": {
+   "name": "合格的战士",
+   "type": "other"
+  },
+  "story_aprl_set_1": {
+   "name": "猎人的视线",
+   "type": "other"
+  },
+  "story_indigo_set_1": {
+   "name": "硬核饮品",
+   "type": "other"
+  },
+  "story_pinecn_set_1": {
+   "name": "展信好",
+   "type": "other"
+  },
+  "story_mgllan_set_1": {
+   "name": "生生不息",
+   "type": "other"
+  },
+  "story_hpsts_set_1": {
+   "name": "锻造",
+   "type": "other"
+  },
+  "story_skfire_set_1": {
+   "name": "老同学",
+   "type": "other"
+  },
+  "story_brownb_set_1": {
+   "name": "终场铃声",
+   "type": "other"
+  },
+  "story_weedy_set_1": {
+   "name": "同舟",
+   "type": "other"
+  },
+  "story_aurora_set_1": {
+   "name": "她所见",
+   "type": "other"
+  },
+  "story_mint_set_1": {
+   "name": "昔日重现",
+   "type": "other"
+  },
+  "story_bstalk_set_1": {
+   "name": "呼唤荒野",
+   "type": "other"
+  },
+  "story_lolxh_set_1": {
+   "name": "夜游船",
+   "type": "other"
+  },
+  "story_moeshd_set_1": {
+   "name": "生意场",
+   "type": "other"
+  },
+  "story_kirara_set_1": {
+   "name": "隐藏结局",
+   "type": "other"
+  },
+  "story_kirara_set_2": {
+   "name": "无伤通关",
+   "type": "other"
+  },
+  "story_billro_set_1": {
+   "name": "保护者的本性",
+   "type": "other"
+  },
+  "story_bibeak_set_1": {
+   "name": "破壳",
+   "type": "other"
+  },
+  "story_tuye_set_1": {
+   "name": "沙漠之虹",
+   "type": "other"
+  },
+  "story_beewax_set_1": {
+   "name": "黄沙归途",
+   "type": "other"
+  },
+  "story_glider_set_1": {
+   "name": "苦涩的根茎",
+   "type": "other"
+  },
+  "story_windft_set_1": {
+   "name": "老工厂里的一支舞",
+   "type": "other"
+  },
+  "story_rockr_set_1": {
+   "name": "六百镑",
+   "type": "other"
+  },
+  "story_totter_set_1": {
+   "name": "计划",
+   "type": "other"
+  },
+  "story_vigil_set_1": {
+   "name": "未来将至",
+   "type": "other"
+  },
+  "story_f12yin_set_2": {
+   "name": "赴罪",
+   "type": "other"
+  },
+  "story_wildmn_set_1": {
+   "name": "憧憬",
+   "type": "other"
+  },
+  "story_elysm_set_1": {
+   "name": "漫长旅途",
+   "type": "other"
+  },
+  "story_meteo_set_1": {
+   "name": "一星萤火",
+   "type": "other"
+  },
+  "story_spot_set_1": {
+   "name": "谁是英雄",
+   "type": "other"
+  },
+  "story_astesi_set_1": {
+   "name": "启明",
+   "type": "other"
+  },
+  "story_takila_set_1": {
+   "name": "尖刺的滋味",
+   "type": "other"
+  },
+  "story_deepcl_set_1": {
+   "name": "幽蓝怀想",
+   "type": "other"
+  },
+  "story_robrta_set_1": {
+   "name": "挽歌",
+   "type": "other"
+  },
+  "story_sleach_set_1": {
+   "name": "一双羽兽",
+   "type": "other"
+  },
+  "story_hamoni_set_1": {
+   "name": "孤独的舞者",
+   "type": "other"
+  },
+  "story_mm_set_1": {
+   "name": "大侦探探案集·卷一",
+   "type": "other"
+  },
+  "story_frncat_set_1": {
+   "name": "小点心",
+   "type": "other"
+  },
+  "story_archet_set_1": {
+   "name": "偶像宣传",
+   "type": "other"
+  },
+  "story_serum_set_1": {
+   "name": "蚀清的工牌",
+   "type": "other"
+  },
+  "story_zebra_set_1": {
+   "name": "不合时宜",
+   "type": "other"
+  },
+  "story_bibeak_set_2": {
+   "name": "走出那条长长的走廊",
+   "type": "other"
+  },
+  "story_chyue_set_1": {
+   "name": "昔我往矣",
+   "type": "other"
+  },
+  "story_dusk_set_1": {
+   "name": "旦夕",
+   "type": "other"
+  },
+  "story_haak_set_1": {
+   "name": "惊弓一夜",
+   "type": "other"
+  },
+  "story_lmlee_set_1": {
+   "name": "三餐一日",
+   "type": "other"
+  },
+  "story_mberry_set_1": {
+   "name": "平安祈愿",
+   "type": "other"
+  },
+  "story_blkngt_set_1": {
+   "name": "荒地生灵",
+   "type": "other"
+  },
+  "story_quercu_set_1": {
+   "name": "终途",
+   "type": "other"
+  },
+  "story_quercu_set_2": {
+   "name": "生命的萌芽",
+   "type": "other"
+  },
+  "story_iris_set_1": {
+   "name": "糖果屋",
+   "type": "other"
+  },
+  "story_chiave_set_1": {
+   "name": "代表作",
+   "type": "other"
+  },
+  "story_bgsnow_set_1": {
+   "name": "墨迹已落",
+   "type": "other"
+  },
+  "story_tknogi_set_1": {
+   "name": "寻常夕阳",
+   "type": "other"
+  },
+  "story_snsant_set_1": {
+   "name": "数字问题",
+   "type": "other"
+  },
+  "story_acdrop_set_1": {
+   "name": "一面墙",
+   "type": "other"
+  },
+  "story_bison_set_1": {
+   "name": "充实的假期",
+   "type": "other"
+  },
+  "story_breeze_set_2": {
+   "name": "囚徒的幻梦",
+   "type": "other"
+  },
+  "story_vodfox_set_1": {
+   "name": "无字诅咒",
+   "type": "other"
+  },
+  "story_sophia_set_1": {
+   "name": "独家访谈",
+   "type": "other"
+  },
+  "story_morgan_set_1": {
+   "name": "巨轮之下",
+   "type": "other"
+  },
+  "story_cammou_set_1": {
+   "name": "无人工房",
+   "type": "other"
+  },
+  "story_strong_set_2": {
+   "name": "关键人物",
+   "type": "other"
+  },
+  "story_lumen_set_1": {
+   "name": "直到灯火明亮",
+   "type": "other"
+  },
+  "story_ayer_set_1": {
+   "name": "黄沙觅迹",
+   "type": "other"
+  },
+  "story_lionhd_set_1": {
+   "name": "暗境求生",
+   "type": "other"
+  },
+  "story_quartz_set_1": {
+   "name": "无需遗憾",
+   "type": "other"
+  },
+  "story_doroth_set_1": {
+   "name": "何处是我朋友的家",
+   "type": "other"
+  },
+  "story_peper_set_1": {
+   "name": "少年雇佣兵",
+   "type": "other"
+  },
+  "story_sesa_set_1": {
+   "name": "致命诱惑",
+   "type": "other"
+  },
+  "story_glacus_set_1": {
+   "name": "以我双腿",
+   "type": "other"
+  },
+  "story_frostl_set_1": {
+   "name": "识字本",
+   "type": "other"
+  },
+  "story_headbr_set_2": {
+   "name": "在冬夜里燃烧",
+   "type": "other"
+  },
+  "story_erato_set_1": {
+   "name": "英雄们的叙事诗",
+   "type": "other"
+  },
+  "story_ctable_set_1": {
+   "name": "飞进窗的羽兽",
+   "type": "other"
+  },
+  "story_kazema_set_1": {
+   "name": "应为必为",
+   "type": "other"
+  },
+  "story_jaksel_set_1": {
+   "name": "无价的勋章",
+   "type": "other"
+  },
+  "story_excu_set_1": {
+   "name": "送葬人",
+   "type": "other"
+  },
+  "story_inside_set_1": {
+   "name": "机密任务",
+   "type": "other"
+  },
+  "story_leizi_set_1": {
+   "name": "司雷霆者",
+   "type": "other"
+  },
+  "story_forcer_set_1": {
+   "name": "出行计划",
+   "type": "other"
+  },
+  "story_firwhl_set_1": {
+   "name": "独行之人",
+   "type": "other"
+  },
+  "story_kafka_set_1": {
+   "name": "许以秘密",
+   "type": "other"
+  },
+  "story_pudd_set_1": {
+   "name": "远方的雪",
+   "type": "other"
+  },
+  "story_utage_set_1": {
+   "name": "时髦把戏",
+   "type": "other"
+  },
+  "story_mlyss_set_1": {
+   "name": "无根之雨",
+   "type": "other"
+  },
+  "story_qanik_set_1": {
+   "name": "风雪代为传达",
+   "type": "other"
+  },
+  "story_provs_set_1": {
+   "name": "假定公正",
+   "type": "other"
+  },
+  "story_akafyu_set_1": {
+   "name": "异乡剑士",
+   "type": "other"
+  },
+  "story_halo_set_1": {
+   "name": "实验进行中",
+   "type": "other"
+  },
+  "story_glassb_set_2": {
+   "name": "再见以前",
+   "type": "other"
+  },
+  "story_snakek_set_1": {
+   "name": "夺包奇遇",
+   "type": "other"
+  },
+  "story_nblade_set_1": {
+   "name": "授刀",
+   "type": "other"
+  },
+  "story_sleach_set_2": {
+   "name": "鬓旁的花",
+   "type": "other"
+  },
+  "story_bryota_set_1": {
+   "name": "风情街的日与夜",
+   "type": "other"
+  },
+  "story_myrtle_set_1": {
+   "name": "任务报告填写指南",
+   "type": "other"
+  },
+  "story_humus_set_1": {
+   "name": "荒地巧匠",
+   "type": "other"
+  },
+  "story_malist_set_1": {
+   "name": "长夏未尽",
+   "type": "other"
+  },
+  "story_grani_set_1": {
+   "name": "穷途不返",
+   "type": "other"
+  },
+  "story_chnut_set_1": {
+   "name": "黑色石头",
+   "type": "other"
+  },
+  "story_hibisc_set_1": {
+   "name": "良方",
+   "type": "other"
+  },
+  "story_jesca2_set_1": {
+   "name": "徽章",
+   "type": "other"
+  },
+  "story_excu2_set_1": {
+   "name": "蓝色",
+   "type": "other"
+  },
+  "story_finlpp_set_1": {
+   "name": "涓滴亦江流",
+   "type": "other"
+  },
+  "story_franka_set_2": {
+   "name": "驻足",
+   "type": "other"
+  },
+  "story_crow_set_1": {
+   "name": "坚韧的羽毛",
+   "type": "other"
+  },
+  "story_clour_set_1": {
+   "name": "安身之处",
+   "type": "other"
+  },
+  "story_bena_set_1": {
+   "name": "简单的愿望",
+   "type": "other"
+  },
+  "story_dagda_set_1": {
+   "name": "脚步不停",
+   "type": "other"
+  },
+  "story_excu_set_2": {
+   "name": "敌人",
+   "type": "other"
+  },
+  "story_sddrag_set_1": {
+   "name": "芦苇之心",
+   "type": "other"
+  },
+  "story_heidi_set_1": {
+   "name": "第一封信",
+   "type": "other"
+  },
+  "story_almond_set_1": {
+   "name": "远航",
+   "type": "other"
+  },
+  "story_poca_set_1": {
+   "name": "昨天的明天",
+   "type": "other"
+  },
+  "story_pianst_set_1": {
+   "name": "夕阳与朝日",
+   "type": "other"
+  },
+  "story_sntlla_set_1": {
+   "name": "吹起未来的雪花",
+   "type": "other"
+  },
+  "story_aprot2_set_1": {
+   "name": "那一场戏",
+   "type": "other"
+  },
+  "story_cello_set_1": {
+   "name": "天空与流云",
+   "type": "other"
+  },
+  "story_kaitou_set_1": {
+   "name": "被折射的星光",
+   "type": "other"
+  },
+  "story_leto_set_1": {
+   "name": "捉迷藏",
+   "type": "other"
+  },
+  "story_gnosis_set_1": {
+   "name": "起点",
+   "type": "other"
+  },
+  "story_kjera_set_1": {
+   "name": "祂所关心的",
+   "type": "other"
+  },
+  "story_astesi_set_2": {
+   "name": "复耀",
+   "type": "other"
+  },
+  "story_buildr_set_1": {
+   "name": "复还的羽兽",
+   "type": "other"
+  },
+  "story_melnte_set_1": {
+   "name": "失去的时光",
+   "type": "other"
+  },
+  "story_bubble_set_1": {
+   "name": "勇者的试炼",
+   "type": "other"
+  },
+  "story_ansel_set_1": {
+   "name": "身为医者",
+   "type": "other"
+  },
+  "story_shu_set_1": {
+   "name": "谓我何求",
+   "type": "other"
+  },
+  "story_qiubai_set_1": {
+   "name": "如冰碎雪融",
+   "type": "other"
+  },
+  "story_chimes_set_1": {
+   "name": "落叶何归",
+   "type": "other"
+  },
+  "story_slchan_set_2": {
+   "name": "新的高峰",
+   "type": "other"
+  },
+  "story_blitz_set_1": {
+   "name": "团队坚盾",
+   "type": "other"
+  },
+  "story_rfrost_set_1": {
+   "name": "寻乡",
+   "type": "other"
+  },
+  "story_ash_set_1": {
+   "name": "旅伴",
+   "type": "other"
+  },
+  "story_tachak_set_1": {
+   "name": "一如既往",
+   "type": "other"
+  },
+  "story_ela_set_1": {
+   "name": "“宛如初见”",
+   "type": "other"
+  },
+  "story_iana_set_1": {
+   "name": "探求明天",
+   "type": "other"
+  },
+  "story_fuze_set_1": {
+   "name": "梦醒时分",
+   "type": "other"
+  },
+  "story_rdoc_set_1": {
+   "name": "模糊的面容",
+   "type": "other"
+  },
+  "story_judge_set_1": {
+   "name": "为你撑伞",
+   "type": "other"
+  },
+  "story_spuria_set_1": {
+   "name": "铳声回响",
+   "type": "other"
+  },
+  "story_lunacu_set_1": {
+   "name": "与人共舞",
+   "type": "other"
+  },
+  "story_vrdant_set_1": {
+   "name": "小草的呼喊",
+   "type": "other"
+  },
+  "story_ascln_set_1": {
+   "name": "同行人",
+   "type": "other"
+  },
+  "story_shining_set_1": {
+   "name": "雨夜",
+   "type": "other"
+  },
+  "story_siege_set_1": {
+   "name": "幻日",
+   "type": "other"
+  },
+  "story_aroma_set_1": {
+   "name": "入职邀请",
+   "type": "other"
+  },
+  "story_swllow_set_1": {
+   "name": "殊途",
+   "type": "other"
+  },
+  "story_haini_set_1": {
+   "name": "怀有希望之人",
+   "type": "other"
+  },
+  "story_coldst_set_1": {
+   "name": "一路顺风",
+   "type": "other"
+  },
+  "story_luton_set_1": {
+   "name": "阳光映照之下",
+   "type": "other"
+  },
+  "story_deepcl_set_2": {
+   "name": "蓝调",
+   "type": "other"
+  },
+  "story_caper_set_1": {
+   "name": "快乐之地",
+   "type": "other"
+  },
+  "story_glaze_set_1": {
+   "name": "圣城晚照",
+   "type": "other"
+  },
+  "story_harold_set_1": {
+   "name": "老兵的义肢",
+   "type": "other"
+  },
+  "story_warmy_set_1": {
+   "name": "未完的结局",
+   "type": "other"
+  },
+  "story_agoat2_set_1": {
+   "name": "夜色中的第一步",
+   "type": "other"
+  },
+  "story_mudrok_set_1": {
+   "name": "在卡兹戴尔",
+   "type": "other"
+  },
+  "story_lasher_set_1": {
+   "name": "遗失之物",
+   "type": "other"
+  },
+  "story_puzzle_set_1": {
+   "name": "旧日歌谣",
+   "type": "other"
+  },
+  "story_cement_set_1": {
+   "name": "矿井里的太阳",
+   "type": "other"
+  },
+  "story_pianst_set_2": {
+   "name": "阳光洒落之前",
+   "type": "other"
+  },
+  "story_gdglow_set_1": {
+   "name": "纯属意外",
+   "type": "other"
+  },
+  "story_zumama_set_1": {
+   "name": "密林狂想",
+   "type": "other"
+  },
+  "story_mitm_set_1": {
+   "name": "白纸黑字",
+   "type": "other"
+  },
+  "story_blackd_set_1": {
+   "name": "希瓦艾什的影子",
+   "type": "other"
+  },
+  "story_papyrs_set_1": {
+   "name": "玻璃窗外",
+   "type": "other"
+  },
+  "story_baslin_set_1": {
+   "name": "晚霞下的演奏",
+   "type": "other"
+  },
+  "story_ironmn_set_1": {
+   "name": "啮合不良",
+   "type": "other"
+  },
+  "story_absin_set_1": {
+   "name": "向死寻生",
+   "type": "other"
+  },
+  "story_lessng_set_1": {
+   "name": "共同建设乌提卡领",
+   "type": "other"
+  },
+  "story_bdhkgt_set_1": {
+   "name": "最后的比武",
+   "type": "other"
+  },
+  "story_shwaz_set_2": {
+   "name": "普通的一天",
+   "type": "other"
+  },
+  "story_vigil_set_2": {
+   "name": "双刃剑",
+   "type": "other"
+  },
+  "story_sora_set_2": {
+   "name": "向舞台前进",
+   "type": "other"
+  },
+  "story_totter_set_2": {
+   "name": "归乡",
+   "type": "other"
+  },
+  "story_rosesa_set_1": {
+   "name": "梦想中的好生活",
+   "type": "other"
+  },
+  "story_tecno_set_1": {
+   "name": "共舞",
+   "type": "other"
+  },
+  "story_ceylon_set_2": {
+   "name": "留下的人",
+   "type": "other"
+  },
+  "story_blackd_set_2": {
+   "name": "健步如飞",
+   "type": "other"
+  },
+  "story_yu_set_1": {
+   "name": "百年一日",
+   "type": "other"
+  },
+  "story_lin_set_1": {
+   "name": "新潮旧浪",
+   "type": "other"
+  },
+  "story_wanqin_set_1": {
+   "name": "问道",
+   "type": "other"
+  },
+  "story_grabds_set_1": {
+   "name": "旧梦重温",
+   "type": "other"
+  },
+  "story_brigid_set_1": {
+   "name": "临行日",
+   "type": "other"
+  },
+  "story_fartth_set_1": {
+   "name": "容身之所",
+   "type": "other"
+  },
+  "story_jnight_set_1": {
+   "name": "正义号竭诚为您服务！",
+   "type": "other"
+  },
+  "story_kalts_set_1": {
+   "name": "长路至此",
+   "type": "other"
+  },
+  "story_robin_set_1": {
+   "name": "冷暖自知",
+   "type": "other"
+  },
+  "story_adnach_set_1": {
+   "name": "预备“先知”",
+   "type": "other"
+  },
+  "story_ccheal_set_1": {
+   "name": "学医之路",
+   "type": "other"
+  },
+  "story_nowell_set_1": {
+   "name": "当我们人生开始时",
+   "type": "other"
+  },
+  "story_alanna_set_1": {
+   "name": "再见一面",
+   "type": "other"
+  },
+  "story_spikes_set_1": {
+   "name": "亲爱的兰道尔",
+   "type": "other"
+  },
+  "story_mostma_set_2": {
+   "name": "旅途的注脚",
+   "type": "other"
+  },
+  "story_broca_set_2": {
+   "name": "愤怒的布洛卡",
+   "type": "other"
+  },
+  "story_christ_set_1": {
+   "name": "很久很久以前",
+   "type": "other"
+  },
+  "story_weedy_set_2": {
+   "name": "盐漠上的海风",
+   "type": "other"
+  },
+  "story_narant_set_1": {
+   "name": "何处寻宝藏",
+   "type": "other"
+  },
+  "story_vvana_set_1": {
+   "name": "不写诗的诗人",
+   "type": "other"
+  },
+  "story_saga_set_1": {
+   "name": "未必空",
+   "type": "other"
+  },
+  "story_ray_set_1": {
+   "name": "夜晚荒漠上的鳞群",
+   "type": "other"
+  },
+  "story_reckpr_set_1": {
+   "name": "何须剑",
+   "type": "other"
+  },
+  "story_tinman_set_1": {
+   "name": "最后一案",
+   "type": "other"
+  },
+  "story_ctrail_set_1": {
+   "name": "迁徙前日",
+   "type": "other"
+  },
+  "story_cathy_set_1": {
+   "name": "日色温柔",
+   "type": "other"
+  },
+  "story_hsguma_set_1": {
+   "name": "抉择过后",
+   "type": "other"
+  },
+  "story_utage_set_2": {
+   "name": "鵺切的故事",
+   "type": "other"
+  },
+  "story_kazema_set_2": {
+   "name": "在人群之中",
+   "type": "other"
+  },
+  "story_nymph_set_1": {
+   "name": "跃动的微光",
+   "type": "other"
+  },
+  "story_wscoot_set_1": {
+   "name": "只待天明",
+   "type": "other"
+  },
+  "story_whitw2_set_1": {
+   "name": "气味游戏",
+   "type": "other"
+  },
+  "story_ashlok_set_1": {
+   "name": "决斗",
+   "type": "other"
+  },
+  "story_mantra_set_1": {
+   "name": "无处不在",
+   "type": "other"
+  },
+  "story_bobb_set_1": {
+   "name": "谁与同行",
+   "type": "other"
+  },
+  "story_tippi_set_1": {
+   "name": "获奖感言",
+   "type": "other"
+  },
+  "story_pinecn_set_2": {
+   "name": "从头来过",
+   "type": "other"
+  },
+  "story_cetsyr_set_1": {
+   "name": "你与时间同长",
+   "type": "other"
+  },
+  "story_blkkgt_set_1": {
+   "name": "骑士的旅程",
+   "type": "other"
+  },
+  "story_halo2_set_1": {
+   "name": "谢拉格假期",
+   "type": "other"
+  },
+  "story_lava2_set_1": {
+   "name": "我们都一样",
+   "type": "other"
+  },
+  "story_kichi_set_1": {
+   "name": "好运相伴",
+   "type": "other"
+  },
+  "story_snhunt_set_1": {
+   "name": "射向群山的最后一箭",
+   "type": "other"
+  },
+  "story_demkni_set_1": {
+   "name": "沃土",
+   "type": "other"
+  },
+  "story_rfalcn_set_1": {
+   "name": "未来的痕迹",
+   "type": "other"
+  },
+  "story_makiri_set_1": {
+   "name": "新茉莉酒馆",
+   "type": "other"
+  },
+  "story_philae_set_1": {
+   "name": "新生",
+   "type": "other"
+  },
+  "story_flamtl_set_1": {
+   "name": "像火一样燃烧",
+   "type": "other"
+  },
+  "story_wulfen_set_1": {
+   "name": "最后一次探险",
+   "type": "other"
+  },
+  "story_vendla_set_1": {
+   "name": "新东西",
+   "type": "other"
+  },
+  "story_ray_set_2": {
+   "name": "月下舞者",
+   "type": "other"
+  },
+  "story_wang_set_1": {
+   "name": "终局",
+   "type": "other"
+  },
+  "story_xingzh_set_1": {
+   "name": "回家",
+   "type": "other"
+  },
+  "story_ju_set_1": {
+   "name": "奇石",
+   "type": "other"
+  },
+  "story_hmau_set_2": {
+   "name": "阴谋",
+   "type": "other"
+  },
+  "story_gyuki_set_1": {
+   "name": "鬼的逮捕令",
+   "type": "other"
+  },
+  "story_orchid_set_2": {
+   "name": "A6成立的那一天",
+   "type": "other"
+  },
+  "story_popka_set_2": {
+   "name": "茧房",
+   "type": "other"
+  },
+  "story_crosly_set_1": {
+   "name": "欲摘其冠",
+   "type": "other"
+  },
+  "story_botany_set_1": {
+   "name": "发声",
+   "type": "other"
+  },
+  "story_branch_set_1": {
+   "name": "止痛药",
+   "type": "other"
+  },
+  "story_wintim_set_1": {
+   "name": "覆录",
+   "type": "other"
+  },
+  "story_closur_set_1": {
+   "name": "分身有术",
+   "type": "other"
+  },
+  "story_headb2_set_1": {
+   "name": "循环",
+   "type": "other"
+  },
+  "story_folnic_set_1": {
+   "name": "明日之前",
+   "type": "other"
+  },
+  "story_hadiya_set_1": {
+   "name": "去荒野的路",
+   "type": "other"
+  },
+  "story_surfer_set_1": {
+   "name": "顶峰之景",
+   "type": "other"
+  },
+  "story_kroos2_set_1": {
+   "name": "蒙眬",
+   "type": "other"
+  },
+  "story_beagle_set_1": {
+   "name": "小队的盾牌",
+   "type": "other"
+  },
+  "story_rfalcn_set_2": {
+   "name": "第一道伤疤",
+   "type": "other"
+  },
+  "story_turdus_set_1": {
+   "name": "号外！号外！",
+   "type": "other"
+  },
+  "story_tanya_set_1": {
+   "name": "昨日已死",
+   "type": "other"
+  },
+  "story_doberm_set_1": {
+   "name": "在玻利瓦尔以外",
+   "type": "other"
+  },
+  "story_nymph_set_2": {
+   "name": "心火",
+   "type": "other"
+  },
+  "story_mitm_set_2": {
+   "name": "有始有终",
+   "type": "other"
+  },
+  "story_skybx_set_1": {
+   "name": "红气球，蓝气球",
+   "type": "other"
+  },
+  "story_tmslot_set_1": {
+   "name": "嗝尽所能",
+   "type": "other"
+  },
+  "story_confes_set_1": {
+   "name": "不是盥洗室！",
+   "type": "other"
+  },
+  "story_phenxi_set_2": {
+   "name": "在干净明亮的夜晚",
+   "type": "other"
+  },
+  "story_graceb_set_1": {
+   "name": "砸碎一抹微笑",
+   "type": "other"
+  },
+  "story_hadiya_set_2": {
+   "name": "被抗拒者",
+   "type": "other"
+  },
+  "story_demetr_set_1": {
+   "name": "一个没有家主的家族",
+   "type": "other"
+  },
+  "story_udflow_set_1": {
+   "name": "X103号模块",
+   "type": "other"
+  },
+  "story_liesel_set_1": {
+   "name": "春日序曲",
+   "type": "other"
+  },
+  "story_nights_set_2": {
+   "name": "女巫夜话",
+   "type": "other"
+  },
+  "story_dminon_set_1": {
+   "name": "无名尸",
+   "type": "other"
+  },
+  "story_blkngt_set_2": {
+   "name": "赏金猎人转行后",
+   "type": "other"
+  },
+  "story_jcinta_set_1": {
+   "name": "破土而出",
+   "type": "other"
+  },
+  "story_talr_set_1": {
+   "name": "体面的本分",
+   "type": "other"
+  },
+  "story_phonor_set_1": {
+   "name": "河水流向眼睛",
+   "type": "other"
+  },
+  "story_windft_set_2": {
+   "name": "有用无用",
+   "type": "other"
+  },
+  "story_ctable_set_2": {
+   "name": "拂晓的乐声",
+   "type": "other"
+  },
+  "story_buildr_set_2": {
+   "name": "幸运口味冰激凌",
+   "type": "other"
+  },
+  "story_renatu_set_1": {
+   "name": "星空下的归途",
+   "type": "other"
+  }
+ }
+}

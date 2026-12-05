@@ -7,6 +7,8 @@ import { ICONS, iconElement, kindIcon } from './icons';
 export interface SearchPageOptions {
   api: PanelApi;
   openReader(target: ReaderTarget): void;
+  /** Opens the corpus directory. */
+  openBrowse?(): void;
   /** Optional initial query, e.g. from a "search this" action elsewhere. */
   params?: { query?: string };
 }
@@ -172,6 +174,12 @@ export function mountSearchPage(host: HTMLElement, options: SearchPageOptions): 
         examples.append(chip);
       }
       empty.append(examples);
+      if (options.openBrowse) {
+        const browse = node('button', 'prts-link-button prts-empty-browse', '或按目录浏览全部资料 →');
+        browse.type = 'button';
+        browse.addEventListener('click', () => options.openBrowse?.());
+        empty.append(browse);
+      }
       body.replaceChildren(empty);
       return;
     }

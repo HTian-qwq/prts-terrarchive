@@ -34,7 +34,7 @@ const END_FIELD_NARRATIVE_CONTENT_TYPES = new Set([
   'dialogue', 'cutscene', 'radio', 'remote_comm', 'black_screen',
   'environment_talk', 'sns_topic', 'sns_chat', 'narration',
 ])
-const END_FIELD_CONTENT_TYPE_ORDER = Object.freeze([
+export const END_FIELD_CONTENT_TYPE_ORDER = Object.freeze([
   'dialogue', 'cutscene', 'black_screen', 'radio', 'remote_comm',
   'environment_talk', 'sns_topic', 'sns_chat', 'narration',
 ])
@@ -204,7 +204,7 @@ function searchIndexRange(descriptor = {}) {
   }
 }
 
-function naturalCompare(left, right) {
+export function naturalCompare(left, right) {
   return String(left ?? '').localeCompare(String(right ?? ''), 'zh-CN', {
     numeric: true, sensitivity: 'base',
   })

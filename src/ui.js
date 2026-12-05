@@ -31,6 +31,7 @@ import { executeSearch } from './search.js'
 import { assertCorpusVersion, corpusVersionSnapshot, documentGame } from './store.js'
 import { localArchivePresentation } from './archive-presentation.js'
 import { createManualCloudSearch } from './manual-search.js'
+import { BrowseError, browseNode, locateDocument } from './browse.js'
 
 const MAX_BODY_BYTES = 1024 * 1024
 const SKIN_STYLES_ROOT = resolve(fileURLToPath(new URL('../lib/skins/', import.meta.url)))
@@ -982,6 +983,26 @@ export function buildApi(shared, env = {}) {
       const config = shared.effective()
       return { status: 200, json: { games: config.enabledGames, cloud_enabled: Boolean(config.cloudEnabled && config.cloudBaseUrl) } }
     }
+    if (method === 'POST' && (route === 'archive/browse' || route === 'archive/locate')) {
+      const store = shared.store
+      if (!store) throw new ApiError(409, '本地资料尚未就绪')
+      try { await store.ready() }
+      catch { throw new ApiError(409, '本地资料尚未就绪，请在设置中安装资料包') }
+      assertIdentityRequestActive(signal)
+      if (body?.data_version !== undefined && body.data_version !== store.dataVersion) {
+        throw new ApiError(409, '资料版本已变更，请返回目录重新打开')
+      }
+      const allowedGames = shared.effective().enabledGames
+      try {
+        const value = route === 'archive/browse'
+          ? browseNode(store, { node: body?.node ?? '', filter: body?.filter ?? '', offset: body?.offset ?? 0, limit: body?.limit ?? 100 }, { allowedGames })
+          : locateDocument(store, body?.document_id, { allowedGames })
+        return { status: 200, json: value }
+      } catch (error) {
+        if (error instanceof BrowseError) throw new ApiError(error.code === 'GAME_DISABLED' ? 403 : 404, error.message)
+        throw error
+      }
+    }
     if (method === 'POST' && route === 'archive/cloud-search') return manualCloudSearch(body, { signal })
     if (method === 'POST' && route === 'archive/search') {
       assertIdentityRequestActive(signal)
@@ -1296,6 +1317,8 @@ export function applyUi(ctx, shared) {
     'archive.search': ['POST', '/api/prts-corpus/archive/search'],
     'archive.cloud-search': ['POST', '/api/prts-corpus/archive/cloud-search'],
     'archive.options': ['GET', '/api/prts-corpus/archive/options'],
+    'archive.browse': ['POST', '/api/prts-corpus/archive/browse'],
+    'archive.locate': ['POST', '/api/prts-corpus/archive/locate'],
     'investigation.get': ['POST', '/api/prts-corpus/investigation/get'],
     'investigation.watch': ['POST', '/api/prts-corpus/investigation/watch'],
     'investigation.inbox': ['POST', '/api/prts-corpus/investigation/inbox'],

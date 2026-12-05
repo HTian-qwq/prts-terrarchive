@@ -41,6 +41,7 @@ src/
   read.js                corpus_read（单篇 / 活动 / 终末地任务连续阅读）
   timeline.js            timeline_search（别名展开、年份过滤、出处反查）
   navigation.js          corpus_navigate（终末地主线目录）
+  browse.js              资料浏览目录（全部资料按游戏 / 分区 / 章节排列，剧情顺序上一篇 / 下一篇）
   store.js               资料包只读访问（1/2/3-gram 倒排、分片 LRU）
   wiki.js                Wiki 文档角色与字段解析
   entity-recognizer.js   实体别名 Aho-Corasick 自动机
@@ -57,9 +58,13 @@ lib/
   skins/                 公共样式与各皮肤样式
   endfield-map/          终末地地图资源（预压缩）
 ui/rhine/                莱茵生命资料馆前端（Three.js + TypeScript + Vite）
+ui/panel/                侧栏资料浏览 / 检索 / 阅读页，所有皮肤可用（npm run build:panel → lib/panel）
 bin/
   install.js             本地安装器
   build-mainline-catalog.py  生成终末地主线目录 resources/endfield-mainline.json
+  build-arknights-story-review.mjs  从 ArknightsGameData 的 story_review_table 生成活动上线时间与类型
+                         resources/arknights-story-review.json；资料包换用新的 GameData 时一起重跑：
+                         node bin/build-arknights-story-review.mjs <ArknightsGameData 目录>
 contracts/               工具请求 / 响应 JSON Schema
 skills/                  prts-retrieval / prts-investigation / prts-composition 技能
 presets/                 PRTS 模式声明与旧版预设初始化

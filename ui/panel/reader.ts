@@ -8,7 +8,20 @@ export interface ReaderPageOptions {
   params?: ReaderTarget;
   /** Reports the document title once known, for the tab chip. */
   onTitle?(title: string): void;
+  /** Opens the directory at a node, from the breadcrumb. */
+  openBrowse?(nodeId: string): void;
 }
+
+interface Neighbor { document_id: string; title: string; context: string }
+interface Location {
+  document: { document_id: string; title: string; kind?: string; synopsis_document_id?: string; synopsis_lines?: number };
+  path: { id: string; title: string }[];
+  order: string;
+  sequence: { id: string; title: string; index: number; total: number };
+  previous: Neighbor | null;
+  next: Neighbor | null;
+}
+const ORDER_NOTES: Record<string, string> = { inferred: '顺序为推断', community: '社区整理顺序', release: '按上线时间' };
 
 const PAGE_LINES = 150;
 
@@ -25,6 +38,9 @@ function iconButton(icon: string, label: string) {
 export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): PageHandle {
   const root = node('article', 'prts-panel prts-panel-reader');
   const header = node('header', 'prts-reader-header');
+  const crumbs = node('nav', 'prts-crumbs prts-reader-crumbs');
+  crumbs.setAttribute('aria-label', '目录位置');
+  crumbs.hidden = true;
   const badge = iconElement(ICONS.story, 'prts-reader-badge');
   const heading = node('div', 'prts-reader-heading');
   const title = node('h2', 'prts-reader-title');
@@ -33,10 +49,18 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
   const actions = node('div', 'prts-reader-actions');
   const copyButton = iconButton(ICONS.copy, '复制引用');
   const targetButton = iconButton(ICONS.target, '回到定位');
-  actions.append(copyButton, targetButton);
-  header.append(badge, heading, actions);
+  const previousButton = iconButton(ICONS.left, '上一篇');
+  const nextButton = iconButton(ICONS.right, '下一篇');
+  previousButton.hidden = nextButton.hidden = true;
+  const spacer = node('span', 'prts-spacer');
+  actions.append(copyButton, targetButton, spacer, previousButton, nextButton);
+  header.append(crumbs, badge, heading, actions);
 
   const scroller = node('div', 'prts-reader-scroll');
+  const synopsisBox = node('aside', 'prts-synopsis');
+  synopsisBox.hidden = true;
+  const nextCard = node('button', 'prts-next-card');
+  nextCard.type = 'button'; nextCard.hidden = true;
   const before = node('button', 'prts-ghost-button prts-reader-page');
   before.type = 'button'; before.hidden = true;
   before.append(iconElement(ICONS.up), node('span', '', '读取前文'));
@@ -46,7 +70,7 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
   after.append(iconElement(ICONS.down), node('span', '', '继续读取'));
   const end = node('div', 'prts-reader-end', '— 已至文末 —');
   end.hidden = true;
-  scroller.append(before, body, after, end);
+  scroller.append(synopsisBox, before, body, after, end, nextCard);
   const footer = node('footer', 'prts-reader-footer');
   const status = node('span', 'prts-reader-status');
   status.setAttribute('role', 'status');
@@ -58,6 +82,77 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
 
   let target: ReaderTarget = {}, lines: SourceMarkdownLine[] = [], cursor: unknown, version: string | undefined;
   let controller: AbortController | undefined, disposed = false, firstLine = 1, busy = false, toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let locateController: AbortController | undefined, location: Location | undefined;
+
+  const openNeighbor = (neighbor: Neighbor | null | undefined) => {
+    if (!neighbor) return;
+    navigate({ documentId: neighbor.document_id, title: `${neighbor.context} · ${neighbor.title}`, browse: true });
+    scroller.scrollTop = 0;
+  };
+  /** The document's place in the directory: breadcrumb, story-order neighbours and introduction. */
+  async function locate(documentId: string) {
+    locateController?.abort();
+    const current = new AbortController(); locateController = current;
+    location = undefined;
+    renderLocation();
+    try {
+      const value = unwrap(await options.api('archive.locate', { document_id: documentId }, current.signal)) as Location;
+      if (disposed || current !== locateController) return;
+      location = value;
+      if (!target.title || target.title === documentId) {
+        title.textContent = `${value.path.at(-1)?.title ?? ''} · ${value.document.title}`;
+      }
+      renderLocation();
+      if (value.document.synopsis_document_id) {
+        const data = unwrap(await options.api('read', {
+          locator: { document_id: value.document.synopsis_document_id },
+          selection: { mode: 'range', start_line: 1, end_line: Math.max(1, value.document.synopsis_lines || 1) },
+          max_lines: 20, max_chars: 4000,
+        }, current.signal));
+        if (disposed || current !== locateController) return;
+        const text = (data?.content?.lines || []).map((line: SourceMarkdownLine) => line.text).join('\n').trim();
+        if (text) {
+          synopsisBox.replaceChildren(node('span', 'prts-synopsis-label', '简介'), node('p', '', text));
+          synopsisBox.hidden = firstLine > 1;
+        }
+      }
+    } catch {
+      // Documents outside the directory (cloud hits, web pages) simply have no neighbours.
+      if (current === locateController) { location = undefined; renderLocation(); }
+    }
+  }
+  function renderLocation() {
+    crumbs.hidden = !location;
+    previousButton.hidden = nextButton.hidden = !location;
+    nextCard.hidden = true;
+    if (!location) { synopsisBox.hidden = true; synopsisBox.replaceChildren(); return; }
+    crumbs.replaceChildren(...location.path.flatMap((step, index) => {
+      const crumb = node(options.openBrowse ? 'button' : 'span', 'prts-crumb', step.title);
+      if (options.openBrowse) { (crumb as HTMLButtonElement).type = 'button'; crumb.addEventListener('click', () => options.openBrowse?.(step.id)); }
+      return index ? [node('span', 'prts-crumb-separator', '/'), crumb] : [crumb];
+    }));
+    if (location.document.kind && location.document.kind !== target.kind) {
+      target = { ...target, kind: location.document.kind };
+      badge.innerHTML = kindIcon(target.kind);
+      const tag = meta.querySelector('.prts-tag');
+      if (tag) tag.textContent = kindLabel(target.kind);
+    }
+    previousButton.disabled = !location.previous;
+    nextButton.disabled = !location.next;
+    previousButton.title = location.previous ? `上一篇：${location.previous.context} · ${location.previous.title}` : '已是第一篇';
+    nextButton.title = location.next ? `下一篇：${location.next.context} · ${location.next.title}` : '已是最后一篇';
+    const note = ORDER_NOTES[location.order];
+    meta.querySelector('.prts-reader-position')?.remove();
+    meta.append(node('span', 'prts-reader-position', `${location.sequence.title} 第 ${location.sequence.index + 1} / ${location.sequence.total} 篇${note ? ` · ${note}` : ''}`));
+    updateNextCard();
+  }
+  function updateNextCard() {
+    const next = location?.next;
+    nextCard.hidden = !next || !!cursor || !lines.length;
+    if (!next) return;
+    nextCard.replaceChildren(node('span', 'prts-next-label', '下一篇'),
+      node('span', 'prts-next-title', next.title), node('span', 'prts-next-context', next.context), iconElement(ICONS.right, 'prts-next-arrow'));
+  }
 
   const documentTitle = () => title.textContent || target.title || '原文';
   const flash = (text: string) => {
@@ -92,7 +187,9 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
     body.replaceChildren(...rows);
     before.hidden = firstLine <= 1;
     after.hidden = !cursor;
-    end.hidden = !!cursor || !lines.length;
+    synopsisBox.hidden = firstLine > 1 || !synopsisBox.childElementCount;
+    updateNextCard();
+    end.hidden = !!cursor || !lines.length || !nextCard.hidden;
     targetButton.hidden = !target.line;
     const last = lines.at(-1)?.line_number;
     status.textContent = lines.length ? `已载入 L${lines[0].line_number}–${last}` : '此范围没有可显示的正文。';
@@ -164,9 +261,17 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
     meta.replaceChildren(node('span', 'prts-tag', kindLabel(next.kind)));
     if (next.line) meta.append(node('span', '', `定位第 ${next.line}${next.lineEnd && next.lineEnd !== next.line ? `–${next.lineEnd}` : ''} 行`));
     const loaded = sameDocument && lines.some(line => line.line_number === next.line);
+    if (!sameDocument) {
+      synopsisBox.hidden = true; synopsisBox.replaceChildren();
+      if (next.documentId) void locate(next.documentId);
+      else { locateController?.abort(); location = undefined; renderLocation(); }
+    }
     if (loaded) draw(next.line);
     else { if (!sameDocument) { lines = []; cursor = undefined; version = next.dataVersion; } void load('open'); }
   };
+  previousButton.addEventListener('click', () => openNeighbor(location?.previous));
+  nextButton.addEventListener('click', () => openNeighbor(location?.next));
+  nextCard.addEventListener('click', () => openNeighbor(location?.next));
 
   body.addEventListener('click', event => {
     const number = (event.target as HTMLElement).closest<HTMLElement>('.rhine-line-number');
@@ -192,5 +297,5 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
     : undefined;
   observer?.observe(after);
   navigate(options.params);
-  return { update: navigate, dispose() { disposed = true; controller?.abort(); observer?.disconnect(); clearTimeout(toastTimer); root.remove(); } };
+  return { update: navigate, dispose() { disposed = true; controller?.abort(); locateController?.abort(); observer?.disconnect(); clearTimeout(toastTimer); root.remove(); } };
 }
