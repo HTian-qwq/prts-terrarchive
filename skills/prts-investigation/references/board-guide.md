@@ -59,7 +59,7 @@
 ## 边查边整理
 
 本地与云端使用已安装的 `prts-retrieval` 能力；联网用可用的 web 工具。
-结果来源自动登记，用 `investigation_get(section="sources", query="资料标题")` 取得当前会话有效的 R 编号和已读范围。
+结果来源自动登记。线索引用时 `source_id` 可直接写 corpus_read 返回的 document_uid 或资料完整标题，由系统对应到已登记的来源；同名多份资料时会提示改用 R 编号，此时再用 `investigation_get(section="sources", query="资料标题")` 查询。
 R 编号不能根据搜索结果的顺序推算。
 搜索命中仅表示查得，不能当作已经读过整份原文。
 

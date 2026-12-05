@@ -174,15 +174,34 @@ function ingestSources(portfolio, incoming, callId, trusted) {
   }
   return aliases
 }
+const looseTitle = value => String(value || '').normalize('NFKC').replace(/\s*[·/／]\s*/gu, '·').replace(/\s+/gu, '').toLowerCase()
+/**
+ * A reference names a source by R number, by the document_uid / source id the retrieval tools
+ * returned, or by its full title, so citing needs no separate source-directory lookup.
+ * When several sources match, a citation with lines or a quote prefers those actually read.
+ */
+function sourceCandidates(portfolio, key, needsRead) {
+  const direct = portfolio.sources.find(row => row.id === key)
+  if (direct) return [direct]
+  let matches = portfolio.sources.filter(row => row.sourceId === key || row.documentUid === key)
+  if (!matches.length) matches = portfolio.sources.filter(row => row.title === key)
+  if (!matches.length && looseTitle(key)) matches = portfolio.sources.filter(row => looseTitle(row.title) === looseTitle(key))
+  if (matches.length > 1 && needsRead) {
+    const read = matches.filter(row => row.agentRead)
+    if (read.length) matches = read
+  }
+  // One document seen in several tool calls is one source; distinct versions stay ambiguous.
+  if (matches.length > 1 && new Set(matches.map(row => `${row.dataVersion || ''}\0${row.documentUid || row.documentId || row.url || row.id}`)).size === 1) matches = [matches[0]]
+  return matches
+}
 function resolveReferences(portfolio, incoming) {
   requireValue(Array.isArray(incoming) && incoming.length <= 32, 'sources 必须是最多 32 项的来源引用列表')
   return incoming.map(raw => {
     const ref = referenceSchema.parse(raw)
-    const direct = portfolio.sources.find(row => row.id === ref.source_id)
-    const aliases = direct ? [direct] : portfolio.sources.filter(row => row.sourceId === ref.source_id || row.documentUid === ref.source_id)
-    requireValue(aliases.length <= 1, `来源 ${ref.source_id} 对应多个数据版本，请使用来源目录中的 R 编号`, 'INVESTIGATION_SOURCE_AMBIGUOUS')
+    const aliases = sourceCandidates(portfolio, ref.source_id, Boolean(ref.line_start || ref.line_end || ref.quote))
+    requireValue(aliases.length <= 1, `来源 ${ref.source_id} 对应多份资料（${aliases.slice(0, 4).map(s => `${s.id}《${s.title}》`).join('、')}），请改用其中的 R 编号`, 'INVESTIGATION_SOURCE_AMBIGUOUS')
     const source = aliases[0]
-    requireValue(source, `来源 ${ref.source_id} 未在当前会话返回；用 investigation_get 的 sources 部分查看有效 ID`, 'INVESTIGATION_SOURCE_MISSING')
+    requireValue(source, `来源 ${ref.source_id} 未在当前会话返回；请先用检索或阅读工具取得该资料，或用 investigation_get(section="sources", query=标题) 核对`, 'INVESTIGATION_SOURCE_MISSING')
     if (ref.line_start || ref.line_end) {
       requireValue(ref.line_start && ref.line_end && ref.line_end >= ref.line_start, '引用行范围不完整')
       if (!source.agentRead || !source.ranges.some(r => r.start <= ref.line_start && r.end >= ref.line_end)) {

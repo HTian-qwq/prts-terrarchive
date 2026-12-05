@@ -78,6 +78,27 @@ test('ordinary sessions carry no board prompt; it appears only once a board or u
   assert.doesNotMatch(text, /prts-investigation/, 'the prompt does not order the skill to be loaded')
 })
 
+test('clues cite sources by document_uid or title, preferring read copies; true ambiguity names the R numbers', async t => {
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const read = (uid, title, version = 'v1') => ({ id: `document:${version}:${uid}`, documentUid: uid, documentId: `story:${uid}`, dataVersion: version, title,
+    state: 'read', agentRead: true, lineStart: 1, lineEnd: 50, content: Array.from({ length: 50 }, (_, i) => `第${i + 1}行`).join('\n') })
+  await service.recordSources('s', [read('doc_a', '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动后'), read('doc_b', '急性衰竭 · 4-10 · 灯火将熄 · 行动后')], 'read-1')
+  await service.recordSources('s', [{ id: 'hit', documentUid: 'doc_b', documentId: 'story:doc_b', dataVersion: 'v1', title: '急性衰竭 · 4-10 · 灯火将熄 · 行动后', state: 'found', excerpt: '命中' }], 'search-1')
+  const clue = (key, source_id) => ({ client_key: key, kind: 'excerpt', title: key, summary: key, interpretation: 'observation', sources: [{ source_id, line_start: 2, line_end: 3 }] })
+  const result = await service.update('s', { new_board: { title: '板', objective: '目标' }, clues: [
+    clue('by-uid', 'doc_a'), clue('by-title', '急性衰竭 · 4-10 · 灯火将熄 · 行动后'), clue('by-loose-title', '怒号光明/R8-5/寒冷，来自知觉/行动后'),
+  ] }, { callId: 'u', turnId: 1 })
+  const board = (await service.read('s', { board_id: result.board_id })).board
+  const ids = Object.fromEntries(board.clues.map(c => [c.title, c.sources[0].source_id]))
+  assert.equal(ids['by-uid'], ids['by-loose-title'], 'uid and loosely written title reach the same source')
+  assert.notEqual(ids['by-title'], ids['by-uid'])
+  assert.match(ids['by-title'], /^R\d{4}$/)
+  await service.recordSources('s', [read('doc_a', '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动后', 'v2')], 'read-2')
+  await assert.rejects(service.update('s', { board_id: result.board_id, expected_revision: result.revision, clues: [clue('ambiguous', 'doc_a')] }, { callId: 'u2', turnId: 1 }),
+    error => error.code === 'INVESTIGATION_SOURCE_AMBIGUOUS' && /R\d{4}《怒号光明/.test(error.message))
+})
+
 test('update creates a board atomically with new_board, and writes may omit run_id', async t => {
   const service = createInvestigationStore(memoryFacility())
   t.after(() => service.close())
