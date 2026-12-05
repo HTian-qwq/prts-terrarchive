@@ -265,7 +265,7 @@ export function mountReaderPage(host: HTMLElement, options: ReaderPageOptions): 
       synopsisBox.hidden = true; synopsisBox.replaceChildren();
       if (next.documentId) void locate(next.documentId);
       else { locateController?.abort(); location = undefined; renderLocation(); }
-    }
+    } else if (location) renderLocation();
     if (loaded) draw(next.line);
     else { if (!sameDocument) { lines = []; cursor = undefined; version = next.dataVersion; } void load('open'); }
   };

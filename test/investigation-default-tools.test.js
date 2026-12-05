@@ -84,7 +84,8 @@ test('update creates a board atomically with new_board, and writes may omit run_
   const exec = (callId, turnId = 3) => ({ callId, turnId })
   const question = { client_key: 'q', kind: 'question', title: '疑问', summary: '待核对', interpretation: 'question', status: 'unresolved' }
   await assert.rejects(service.update('session', { new_board: { title: '失败', objective: '不应留下空板' },
-    clues: [{ id: 'C999', title: '不存在' }] }, exec('bad')), { code: 'INVESTIGATION_CLUE_MISSING' })
+    clues: [{ id: 'C999', title: '不存在' }] }, exec('bad')), error => error.code === 'INVESTIGATION_CLUE_MISSING'
+    && /新调查板也未创建/.test(error.message) && error.details.board_created === false)
   assert.equal((await service.read('session')).boards.length, 0, 'a rejected batch leaves no empty board behind')
   await assert.rejects(service.update('session', { clues: [question] }, exec('none')), { code: 'INVESTIGATION_NOT_FOUND' })
 

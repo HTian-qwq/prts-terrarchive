@@ -5,4 +5,5 @@ export const PANEL_ABI = 1;
 export { mountSearchPage } from './search';
 export { mountReaderPage } from './reader';
 export { mountBrowsePage } from './browse';
+export { mountWorkbenchPage } from './workbench';
 export type { PageHandle, PanelApi, ReaderTarget } from './common';

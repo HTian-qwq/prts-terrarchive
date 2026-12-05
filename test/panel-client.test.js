@@ -25,7 +25,7 @@ test('sidebar browse, search and reader pages register for every skin and open t
   }
   assert.equal(panel.openPanelPage('search'), false, 'no sidebar yet: nothing to open')
   panel.registerPanelTabs(ctx)
-  assert.deepEqual(tabs.map(tab => tab.kind), [panel.PANEL_KINDS.browse, panel.PANEL_KINDS.search, panel.PANEL_KINDS.reader])
+  assert.deepEqual(tabs.map(tab => tab.kind), [panel.PANEL_KINDS.workbench, panel.PANEL_KINDS.browse, panel.PANEL_KINDS.search, panel.PANEL_KINDS.reader])
   assert(tabs.every(tab => tab.keepMounted && typeof tab.title === 'function'))
   assert(tabs.every(tab => tab.guide === undefined), 'the shared sidebar guide never lists PRTS pages')
   const bodies = slots.filter(slot => slot.name === 'sidebar.right.pane.tab')

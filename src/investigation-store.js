@@ -464,8 +464,8 @@ export function createInvestigationStore(storageDomain) {
           }
         }
         if (issues.length) throw investigationError(issues[0].code,
-          `本批更新未保存，revision 仍为 ${args.expected_revision}。修正以下线索后重试；不要重复提交未修正的整批正文。\n${JSON.stringify({ issues })}`,
-          { applied: false, revision: args.expected_revision, issues })
+          `本批更新未保存，${created ? '新调查板也未创建' : `revision 仍为 ${args.expected_revision}`}。修正以下线索后重试；不要重复提交未修正的整批正文。\n${JSON.stringify({ issues })}`,
+          { applied: false, ...(created ? { board_created: false } : { revision: args.expected_revision }), issues })
         const resolveId = value => mapping[value] || value
         requireValue(Array.isArray(args.relations || []) && (args.relations || []).length <= 32, '每次更新最多 32 条关系')
         for (const raw of args.relations || []) {
