@@ -6,7 +6,7 @@
 
 ## 选择调查
 
-本会话已有调查时，上下文 `<prts:investigation-context>` 会列出它们；没有该块即表示尚无调查。
+调查板在所有 PRTS 会话之间共享。上下文 `<prts:investigation-context>` 只列本会话用过的板；其他会话建立的板用 `investigation_get()` 查看（按最近更新排列，可用 query 按标题筛选）。来自其他会话的板，其线索引用的资料已随板保存，可直接引用这些已核验的行，无需重读。
 根据用户的问题、已有 objective 和未解问题决定：
 
 - 同一主题的追问、补证、反驳、更正、报告修订：写入时传该板 `board_id` 与当前 `expected_revision` 延续（也可先 `investigation_open(mode="resume", board_id=...)`）。

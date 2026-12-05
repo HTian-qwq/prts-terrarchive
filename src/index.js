@@ -47,7 +47,7 @@ import { formatCitation, normalizeReadArguments, parseCitation, readTargets,
   readTargetError, withReadGuidance } from './read-args.js'
 import { createSharedState } from './state.js'
 import { applyUi } from './ui.js'
-import { acquireInvestigationStore } from './investigation-store.js'
+import { acquireInvestigationStore, legacySessionsFromStorageDir } from './investigation-store.js'
 import { mountInvestigationTools } from './investigation-tools.js'
 import { mountInvestigationGoals } from './investigation-goal.js'
 import { mountWebGuidance } from './web-guidance.js'
@@ -1441,7 +1441,7 @@ export async function apply(ctx, config = {}) {
   // 不 await 会形成“Skill 已可见、工具仍缺席”的半挂载会话，且子 fiber 的
   // schema/注册异常也无法阻止该会话创建。
   await ctx.inject(['storageDomain'], async investigationCtx => {
-    const handle = acquireInvestigationStore(investigationCtx.storageDomain)
+    const handle = acquireInvestigationStore(investigationCtx.storageDomain, { legacySessions: () => legacySessionsFromStorageDir(join(dshHome, 'storages')) })
     shared.investigations = handle.service
     investigationCtx.effect(() => () => { if (shared.investigations === handle.service) shared.investigations = null; return handle.release() }, 'prts: investigations')
     if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => {

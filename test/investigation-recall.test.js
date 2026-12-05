@@ -234,7 +234,7 @@ test('old portfolios recover search deliveries from receipts without admitting U
   await store.editInbox('legacy',{board_id:b.board_id,mutation_id:'overwrite',action:'add',expected_inbox_revision:1,
     source_id:'from-agent',sources:[source('from-agent','new note')]})
   await store.close()
-  facility.rewrite(p=>{for(const s of p.sources)delete s.agentReceived;return p})
+  facility.rewrite(p=>{if(p.sessionId)for(const s of p.sources)delete s.agentReceived;return p})
   const reopened=createInvestigationStore(facility)
   const rack=await reopened.read('legacy',{section:'rack'})
   assert.deepEqual(rack.sources.map(s=>s.sourceId),['from-agent'])

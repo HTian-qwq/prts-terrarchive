@@ -93,7 +93,7 @@ test('clues cite sources by document_uid or title, preferring read copies; true 
   const ids = Object.fromEntries(board.clues.map(c => [c.title, c.sources[0].source_id]))
   assert.equal(ids['by-uid'], ids['by-loose-title'], 'uid and loosely written title reach the same source')
   assert.notEqual(ids['by-title'], ids['by-uid'])
-  assert.match(ids['by-title'], /^R\d{4}$/)
+  assert.match(ids['by-title'], /^S[0-9a-f]{12}$/, 'board clues cite library source ids')
   await service.recordSources('s', [read('doc_a', '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动后', 'v2')], 'read-2')
   await assert.rejects(service.update('s', { board_id: result.board_id, expected_revision: result.revision, clues: [clue('ambiguous', 'doc_a')] }, { callId: 'u2', turnId: 1 }),
     error => error.code === 'INVESTIGATION_SOURCE_AMBIGUOUS' && /R\d{4}《怒号光明/.test(error.message))

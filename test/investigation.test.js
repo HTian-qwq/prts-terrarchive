@@ -202,7 +202,7 @@ test('evidence inbox persists per board, deduplicates, and does not mark a repor
   const inbox=await reopened.read('session',{board_id:b.board_id,section:'inbox'})
   assert.equal(inbox.items.length,1);assert.equal(inbox.items[0].note,'核对关键说法的上下文');assert.equal(inbox.items[0].source.content,undefined)
   const result=await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'R0001',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'})
-  const after=await reopened.read('session',{board_id:b.board_id});assert.equal(after.pendingEvidenceCount,0);assert.equal(after.board.clues[0].id,result.clue_id);assert.equal(after.reportStale,true);assert.equal(after.board.evidenceInbox[0].status,'promoted');assert.equal(after.sources[0].id,'R0001')
+  const after=await reopened.read('session',{board_id:b.board_id});assert.equal(after.pendingEvidenceCount,0);assert.equal(after.board.clues[0].id,result.clue_id);assert.equal(after.reportStale,true);assert.equal(after.board.evidenceInbox[0].status,'promoted');assert.match(after.sources[0].id,/^S[0-9a-f]{12}$/,'board sources use library ids');assert.equal(after.sources[0].title,'重点候选')
   assert.deepEqual(await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'R0001',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'}),result)
   await reopened.close()
 })
@@ -231,7 +231,7 @@ test('agent increments consume only referenced pending evidence and retain unrel
   await s.stage('session',{board_id:b.board_id,run_id:b.run_id,expected_inbox_revision:0,changes:[{action:'add',source_id:'R0001',note:'查上下文'},{action:'add',source_id:'R0002',note:'比较差异'}]},execution('stage'))
   const update=await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'一项待核验的发现',kind:'question',sources:[{source_id:'R0001'}]}]},execution('update'))
   assert.equal(update.inbox_revision,2)
-  const inbox=await s.read('session',{board_id:b.board_id,section:'inbox'});assert.deepEqual(inbox.items.map(i=>i.source_id),['R0002'])
+  const inbox=await s.read('session',{board_id:b.board_id,section:'inbox'});assert.deepEqual(inbox.items.map(i=>i.source.title),['候选 B'])
   const saved=await s.read('session',{board_id:b.board_id});assert.deepEqual(saved.board.evidenceInbox[0].clueIds,update.updated_ids);assert.equal(saved.sources.length,2)
   await s.close()
 })
@@ -240,7 +240,7 @@ test('agent increments consume only referenced pending evidence and retain unrel
 test('pre-inbox saved boards reopen with an empty inbox without losing clues or reports',async()=>{
   const facility=memoryFacility(),old=createInvestigationStore(facility),b=await create(old)
   await old.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{kind:'question',title:'既有问题'}]},execution('old-update'))
-  await old.close();facility.rewrite(p=>{for(const board of p.boards){delete board.evidenceInbox;delete board.inboxRevision}return p})
+  await old.close();facility.rewrite(v=>{if(v.board){delete v.board.evidenceInbox;delete v.board.inboxRevision}return v})
   const current=createInvestigationStore(facility),saved=await current.read('session',{board_id:b.board_id})
   assert.equal(saved.pendingEvidenceCount,0);assert.equal(saved.board.inboxRevision,0);assert.equal(saved.board.clues[0].title,'既有问题')
   await current.editInbox('session',{board_id:b.board_id,mutation_id:'first-inbox-write',expected_inbox_revision:0,action:'add',source_id:'user-source',sources:[{id:'user-source',title:'用户新材料',excerpt:'摘记'}]})
@@ -281,7 +281,7 @@ test('old reports and source bodies remain readable without inventing historical
   const f=memoryFacility(),s=createInvestigationStore(f),b=await create(s);
   await s.recordSources('session',[{id:'doc',title:'旧正文',agentRead:true,content:'旧版正文',lineStart:1,lineEnd:1}],'read');
   await s.publish('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,title:'旧报告',summary:'',markdown:'旧版',clue_ids:[]},execution('pub'));
-  f.rewrite(p=>{for(const source of p.sources)delete source.fragments;for(const b of p.boards)for(const r of b.reports)delete r.boardSnapshot;return p});
+  f.rewrite(v=>{for(const source of v.sources||[])delete source.fragments;for(const r of v.board?.reports||[])delete r.boardSnapshot;return v});
   await s.close();const reopened=createInvestigationStore(f);const current=await reopened.read('session',{board_id:b.board_id});
   assert.equal(current.board.reports[0].boardSnapshot,undefined);
   const resumed=await reopened.open('session',{mode:'resume',board_id:b.board_id,reason:'验证兼容'},execution('resume',2));

@@ -21,7 +21,7 @@ export interface WorkbenchHandle extends PageHandle {
 }
 
 type View = 'turn' | 'rack' | 'boards';
-interface BoardSummary { id: string; title: string; objective: string; clueCount: number; reportVersion: number; reportStale: boolean; pendingEvidenceCount: number; updatedAt: string; run?: { status: string } | null }
+interface BoardSummary { id: string; title: string; objective: string; clueCount: number; reportVersion: number; reportStale: boolean; pendingEvidenceCount: number; updatedAt: string; run?: { status: string } | null; inThisSession?: boolean; sessionCount?: number }
 interface ClueSource { id: string; title: string; kind?: string; origin?: string; documentId?: string; sourceRef?: string; url?: string; dataVersion?: string; lineStart?: number }
 interface Clue { id: string; kind: string; title: string; summary: string; detail: string; interpretation: string; status: string; importance: string; sources: { source_id: string; quote?: string; line_start?: number; line_end?: number }[]; authoredBy: string }
 interface Relation { id: string; from: string; to: string; type: string; label: string }
@@ -213,7 +213,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     if (!boards.length) {
       const empty = node('div', 'prts-empty');
       empty.append(iconElement(ICONS.entity, 'prts-empty-icon'), node('p', 'prts-empty-title', '本会话还没有调查板'),
-        node('p', 'prts-empty-text', '整理跨章节的大事件、多方关系或时间线时，Agent 会自行建立调查板并保存带出处的线索。也可以直接要求它「建一块调查板」。'));
+        node('p', 'prts-empty-text', '整理跨章节的大事件、多方关系或时间线时，Agent 会自行建立调查板并保存带出处的线索。调查板在所有 PRTS 会话间共享，换个会话也能接着整理。'));
       return [empty];
     }
     const list = node('div', 'prts-board-list');
@@ -223,11 +223,13 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
       const head = node('div', 'prts-board-head');
       head.append(node('span', 'prts-board-title', board.title));
       if (board.run?.status === 'running') head.append(node('span', 'prts-tag prts-tag-live', '整理中'));
+      else if (board.inThisSession) head.append(node('span', 'prts-tag', '本会话'));
       card.append(head, node('p', 'prts-board-objective', board.objective));
       const meta = node('div', 'prts-result-info');
       meta.append(node('span', '', `${board.clueCount} 条线索`));
       if (board.reportVersion) meta.append(node('span', 'prts-dot'), node('span', '', `报告 v${board.reportVersion}${board.reportStale ? '（有新线索）' : ''}`));
       if (board.pendingEvidenceCount) meta.append(node('span', 'prts-dot'), node('span', '', `${board.pendingEvidenceCount} 份待整理`));
+      if ((board.sessionCount || 0) > 1) meta.append(node('span', 'prts-dot'), node('span', '', `${board.sessionCount} 个会话`));
       card.append(meta);
       card.addEventListener('click', () => void loadBoard(board.id));
       list.append(card);
