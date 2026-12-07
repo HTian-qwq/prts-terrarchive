@@ -113,3 +113,30 @@ test('句柄 citation 解析与互斥校验', async () => {
   assert.equal(formatCitation(`doc_${'a'.repeat(16)}`, 15), `doc_${'a'.repeat(16)}#L15`)
   assert.equal(formatCitation(`doc_${'a'.repeat(16)}`, 15, 18), `doc_${'a'.repeat(16)}#L15-18`)
 })
+
+test('reads accept the search filter, game prefix and printed citation that models copy into them', () => {
+  const games = normalizeReadArguments({ stage_code: '0-1', story_part: 'after', games: '["arknights"]' })
+  assert.deepEqual(games.args, { stage_code: '0-1', story_part: 'after' })
+  assert.match(games.guidance, /games/)
+  assert.deepEqual(normalizeReadArguments({ title: '怒号光明', resource_types: 'entity_profile' }).args, { title: '怒号光明' })
+  assert.deepEqual(normalizeReadArguments({ games: ['arknights'] }).args, { games: ['arknights'] }, 'without a target the filter is left to the target error')
+  const collection = normalizeReadArguments({ collection_name: '终末地 · 基地解围', mode: 'collection' })
+  assert.deepEqual(collection.args, { collection_name: '基地解围', mode: 'collection' })
+  const printed = normalizeReadArguments({ citation: '[明日方舟] 《怒号光明 · JT8-2 · 睁眼，便是日暮 · 行动前》第 144-162 行' })
+  assert.deepEqual(printed.args, { title: '怒号光明 · JT8-2 · 睁眼，便是日暮 · 行动前', line: 144, before: 0, after: 18 })
+  const handle = normalizeReadArguments({ citation: `${uid}#L3-L5` })
+  assert.deepEqual(handle.args, { citation: `${uid}#L3-L5` }, 'a real handle is left to the handle parser')
+})
+
+test('reads recover a title placed in document_uid, the #L form of a printed citation, and oversized context', () => {
+  const titled = normalizeReadArguments({ document_uid: '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动前', mode: 'document', start_line: 101 })
+  assert.equal(titled.args.title, '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动前')
+  assert.equal(titled.args.document_uid, undefined)
+  assert.equal(normalizeReadArguments({ document_uid: 'corpus_search_placeholder', mode: 'document' }).args.document_uid, 'corpus_search_placeholder',
+    'a non-title placeholder is left to the target error')
+  const hashForm = normalizeReadArguments({ citation: '《怒号光明 · JT8-2 · 睁眼，便是日暮 · 行动后》#L5-46' })
+  assert.deepEqual(hashForm.args, { title: '怒号光明 · JT8-2 · 睁眼，便是日暮 · 行动后', line: 5, before: 0, after: 41 })
+  const wide = normalizeReadArguments({ stage_code: 'R8-5', story_part: 'after', line: 101, before: 0, after: 120 })
+  assert.equal(wide.args.after, 100)
+  assert.match(wide.guidance, /after=120/)
+})

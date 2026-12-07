@@ -78,7 +78,7 @@ test('ordinary sessions carry no board prompt; it appears only once a board or u
   assert.doesNotMatch(text, /prts-investigation/, 'the prompt does not order the skill to be loaded')
 })
 
-test('clues cite sources by document_uid or title, preferring read copies; true ambiguity names the R numbers', async t => {
+test('clues cite sources by document_uid or title, preferring read copies; true ambiguity lists each source id', async t => {
   const service = createInvestigationStore(memoryFacility())
   t.after(() => service.close())
   const read = (uid, title, version = 'v1') => ({ id: `document:${version}:${uid}`, documentUid: uid, documentId: `story:${uid}`, dataVersion: version, title,
@@ -93,10 +93,10 @@ test('clues cite sources by document_uid or title, preferring read copies; true 
   const ids = Object.fromEntries(board.clues.map(c => [c.title, c.sources[0].source_id]))
   assert.equal(ids['by-uid'], ids['by-loose-title'], 'uid and loosely written title reach the same source')
   assert.notEqual(ids['by-title'], ids['by-uid'])
-  assert.match(ids['by-title'], /^S[0-9a-f]{12}$/, 'board clues cite library source ids')
+  assert.equal(ids['by-title'], 'document:v1:doc_b', 'a source keeps the id its tool result carried')
   await service.recordSources('s', [read('doc_a', '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动后', 'v2')], 'read-2')
   await assert.rejects(service.update('s', { board_id: result.board_id, expected_revision: result.revision, clues: [clue('ambiguous', 'doc_a')] }, { callId: 'u2', turnId: 1 }),
-    error => error.code === 'INVESTIGATION_SOURCE_AMBIGUOUS' && /R\d{4}《怒号光明/.test(error.message))
+    error => error.code === 'INVESTIGATION_SOURCE_AMBIGUOUS' && /source_id=document:v1:doc_a/.test(error.message) && /source_id=document:v2:doc_a/.test(error.message))
 })
 
 test('update creates a board atomically with new_board, and writes may omit run_id', async t => {
@@ -141,8 +141,8 @@ test('cite_sources records the answer sources per turn and stages them into the 
   const plain = await service.cite('s', { sources: [{ source_id: 'doc_a', line_start: 2, line_end: 4, note: '台词出处' }] }, { callId: 'c1', turnId: 1 })
   assert.deepEqual(plain, { turn: '1', cited: 1 })
   await service.cite('s', { sources: [{ source_id: '乙' }] }, { callId: 'c2', turnId: 1 })
-  await assert.rejects(service.cite('s', { sources: [{ source_id: 'doc_a', line_start: 30, line_end: 31 }] }, { callId: 'c3', turnId: 1 }),
-    { code: 'INVESTIGATION_SOURCE_UNREAD' }, 'declared lines must have been read')
+  const unread = await service.cite('s', { sources: [{ source_id: 'doc_a', line_start: 30, line_end: 31 }] }, { callId: 'c3', turnId: 1 })
+  assert.deepEqual(unread.adjusted, [{ source: '甲', requested: '30–31', recorded: '整篇（未记行号）', read_ranges: '1–20' }], 'unread lines are dropped, not rejected, and the result says why')
   let listing = await service.read('s')
   assert.deepEqual(listing.citations.map(row => [row.turn, row.sources.map(ref => [ref.source.title, ref.line_start ?? null, ref.note ?? null])]),
     [['1', [['甲', 2, '台词出处'], ['乙', null, null]]]], 'repeat calls in a turn merge into one list')
@@ -170,6 +170,68 @@ test('summaries listed by corpus_navigate are recorded as found sources and can 
   t.after(() => service.close())
   await service.recordSources('s', sources, 'navigate-1')
   assert.deepEqual(await service.cite('s', { sources: [{ source_id: 'doc_summary_e1', note: '确认任务所属进程' }] }, { callId: 'c', turnId: 1 }), { turn: '1', cited: 1 })
-  await assert.rejects(service.cite('s', { sources: [{ source_id: 'doc_summary_e1', line_start: 1, line_end: 2 }] }, { callId: 'c2', turnId: 1 }),
-    { code: 'INVESTIGATION_SOURCE_UNREAD' }, 'a listed summary is not read text')
+  const lines = await service.cite('s', { sources: [{ source_id: 'doc_summary_e1', line_start: 1, line_end: 2 }] }, { callId: 'c2', turnId: 1 })
+  assert.equal(lines.adjusted[0].read_ranges, '未读原文', 'a listed summary is not read text: its line numbers are not recorded')
+})
+
+
+test('cite_sources records the answer sources even when the user took one of them out of the evidence box', async t => {
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const read = (uid, title) => ({ id: `document:v1:${uid}`, documentUid: uid, documentId: `story:${uid}`, dataVersion: 'v1', title,
+    state: 'read', agentRead: true, lineStart: 1, lineEnd: 9, content: Array.from({ length: 9 }, (_, i) => `第${i + 1}行`).join('\n') })
+  await service.recordSources('s', [read('doc_a', '甲'), read('doc_b', '乙'), read('doc_c', '丙')], 'read')
+  const board = await service.update('s', { new_board: { title: '板', objective: '目标' }, clues: [] }, { callId: 'u', turnId: 1 })
+  await service.endTurn('s', 1, 'completed')
+  await service.editInbox('s', { mutation_id: 'add', board_id: board.board_id, expected_inbox_revision: 0, action: 'add', source_id: 'doc_b', note: '用户放入' })
+  await service.editInbox('s', { mutation_id: 'remove', board_id: board.board_id, expected_inbox_revision: 1, action: 'remove', source_id: 'doc_b' })
+  await service.open('s', { mode: 'resume', board_id: board.board_id, reason: '延续' }, { callId: 'o', turnId: 2 })
+  const cited = await service.cite('s', { sources: [{ source_id: 'doc_a' }, { source_id: 'doc_b' }, { source_id: 'doc_c' }] }, { callId: 'c', turnId: 2 })
+  assert.deepEqual(cited, { turn: '2', cited: 3, board_id: board.board_id, staged: 2 })
+  const inbox = (await service.read('s', { board_id: board.board_id })).board.evidenceInbox
+  assert.deepEqual(inbox.map(item => [item.source_id, item.status]), [['document:v1:doc_b', 'removed'], ['document:v1:doc_a', 'pending'], ['document:v1:doc_c', 'pending']],
+    'what the user removed stays removed')
+  assert.equal((await service.read('s')).citations.at(-1).sources.length, 3)
+})
+
+test('cite_sources accepts the forms models actually write, narrows lines to what was read, and names what it could not register', async t => {
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  const read = (uid, title, start, end) => ({ id: `document:v1:${uid}`, documentUid: uid, documentId: `story:${uid}`, dataVersion: 'v1', title,
+    state: 'read', agentRead: true, lineStart: start, lineEnd: end, content: Array.from({ length: end - start + 1 }, (_, i) => `第${start + i}行`).join('\n') })
+  await service.recordSources('s', [read('doc_profile_aaaaaaaa', '莫菲丝 / 干员档案', 1, 40), read('doc_story_bbbbbbbbbb', '星星不愿入睡 · DS-1 · 小仙女 · 行动前', 30, 70)], 'read-1')
+  const result = await service.cite('s', { sources: [
+    { source_id: 'doc_profile_aaaaaaaa', line_start: 1, line_end: 128, note: '档案' },          // wider than read → narrowed
+    { source_id: '《星星不愿入睡 · DS-1 · 小仙女 · 行动前》', line_start: 39 },                      // book-title marks, no line_end
+    { source_id: 'PRTS Wiki《泰拉年表》', note: '年表' },                                           // never retrieved
+  ] }, { callId: 'c1', turnId: 1 })
+  assert.equal(result.cited, 2)
+  assert.deepEqual(result.adjusted, [{ source: '莫菲丝 / 干员档案', requested: '1–128', recorded: '1–40', read_ranges: '1–40' }])
+  assert.deepEqual(result.unresolved.map(row => [row.source_id, row.reason]), [['PRTS Wiki《泰拉年表》', '本会话的检索或阅读结果中没有这份资料']])
+  const listing = await service.read('s')
+  assert.deepEqual(listing.citations[0].sources.map(ref => [ref.source.title, ref.line_start, ref.line_end]),
+    [['莫菲丝 / 干员档案', 1, 40], ['星星不愿入睡 · DS-1 · 小仙女 · 行动前', 39, 39]])
+  // A single source object without the sources wrapper, with string line numbers.
+  const single = await service.cite('s', { source_id: 'doc_story_bbbbbbbbbb', line_start: '45', line_end: '50' }, { callId: 'c2', turnId: 1 })
+  assert.equal(single.cited, 3)
+  const byUid = await service.cite('s', { sources: [{ document_uid: 'doc_profile_aaaaaaaa', line_start: 5, line_end: 6 }] }, { callId: 'c4', turnId: 1 })
+  assert.equal(byUid.cited, 4, 'document_uid names the source as source_id does')
+  // Nothing resolvable: the error lists close matches the session did see.
+  await assert.rejects(service.cite('s', { sources: [{ source_id: '莫菲丝' }] }, { callId: 'c5', turnId: 1 }),
+    error => error.code === 'INVESTIGATION_SOURCE_MISSING' && error.message.includes('doc_profile_aaaaaaaa'))
+})
+
+test('a timeline entry is citable by the marker its result prints', async t => {
+  const { investigationSources } = await import('../src/investigation-tools.js')
+  const { timelineArchivePresentation } = await import('../src/archive-presentation.js')
+  const response = { status: 'ok', mode: 'search', data_version: 'ca764d234305',
+    events: [{ activity_name: '泰拉年表', time: '1089年2月7日', event: '塔露拉组建整合运动雏形', source_marker: '年表出处:tle_bde2334e6f892b7ad4a7d9b1' }] }
+  const sources = investigationSources('timeline_search', { ...response, presentation: timelineArchivePresentation(response) }, {})
+  assert.equal(sources.length, 1)
+  const service = createInvestigationStore(memoryFacility())
+  t.after(() => service.close())
+  await service.recordSources('s', sources, 'timeline-1')
+  const result = await service.cite('s', { sources: [{ source_id: 'tle_bde2334e6f892b7ad4a7d9b1', note: '年表条目' }, { source_id: '年表出处:tle_bde2334e6f892b7ad4a7d9b1' }] }, { callId: 'c', turnId: 1 })
+  assert.equal(result.cited, 1, 'both spellings name the same entry')
+  assert.equal(result.unresolved, undefined)
 })

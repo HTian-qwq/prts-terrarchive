@@ -6,19 +6,19 @@ const enumeration = values => ({ type: 'string', enum: values })
 const object = (properties, required = []) => ({ type: 'object', additionalProperties: false, properties, required })
 const array = items => ({ type: 'array', items })
 const integer = { type: 'integer' }
-const refs = array(object({ source_id: str('来源：corpus_read 返回的 document_uid、资料完整标题或 R 编号均可，无需先查来源目录'), quote: str('已读原文的逐字引文，去掉搜索高亮⟦⟧'), line_start: { ...integer, description: '已读原文范围的起始行，搜索命中不算已读' }, line_end: integer }, ['source_id']))
+const refs = array(object({ source_id: str('来源：corpus_read 返回的 document_uid、网页 URL 或资料完整标题，无需先查来源目录'), quote: str('已读原文的逐字引文，去掉搜索高亮⟦⟧'), line_start: { ...integer, description: '已读原文范围的起始行，搜索命中不算已读' }, line_end: integer }, ['source_id']))
 const binding = { board_id: str(), run_id: str('可省略：省略时自动将本轮绑定到 board_id'), expected_revision: integer }
 export const investigationDefinitions = [
-  { name: 'investigation_get', description: '回看本会话调查、线索、报告和资料；默认列调查目录，board_id 读该板概览。只有读取对应内容才消除用户变更提醒。',
+  { name: 'investigation_get', description: '回看调查板、线索、报告和资料；默认列出调查板库（所有会话共享，标注本会话是否用过），board_id 读该板概览。只有读取对应内容才消除用户变更提醒。',
     parameters: object({ board_id: str(), section: { ...enumeration(['board', 'clues', 'report', 'sources', 'source', 'inbox', 'rack', 'changes']),
       description: 'clues=线索，sources=来源目录，source=正文，inbox=证据盒，rack=档案架，changes=变更提醒' },
-      source_id: str('source 时必填，使用来源 R 编号'), clue_id: str('clues 可指定单条线索'), report_version: integer,
+      source_id: str('source 时必填：document_uid、网页 URL、资料完整标题或列表中的 id；资料只在某块调查板上时同时给 board_id'), clue_id: str('clues 可指定单条线索'), report_version: integer,
       saved_only: { type: 'boolean', description: 'rack 中仅查看用户收藏' }, query: str(), cursor: integer, limit: integer }), method: 'inspect' },
   { name: 'investigation_open', description: '可选：显式将本轮绑定到调查板并取得 revision。写入工具也能直接用 board_id 延续或用 new_board 新建，不必先调用本工具。',
     parameters: object({ mode: enumeration(['new', 'resume']), board_id: str(), title: str('new 时必填'), objective: str('new 时必填，明确可完成的调查目标'), reason: str('为什么延续或新建') }, ['mode', 'reason']), method: 'open' },
   { name: 'investigation_stage', description: '可选：将少量待核对材料暂存到证据盒，按来源去重；不生成线索。不能自动移除用户放入的材料。',
     parameters: object({ board_id: str(), run_id: str(), expected_inbox_revision: { ...integer, description: 'get(section=inbox) 返回的 inbox_revision' },
-      changes: array(object({ action: enumeration(['add', 'remove']), source_id: str('已返回的 R 来源编号'), note: str('add 必填：为什么值得细查、还需核对什么，600 字内') }, ['action', 'source_id'])) },
+      changes: array(object({ action: enumeration(['add', 'remove']), source_id: str('已返回资料的 document_uid、网页 URL 或完整标题'), note: str('add 必填：为什么值得细查、还需核对什么，600 字内') }, ['action', 'source_id'])) },
       ['board_id', 'expected_inbox_revision', 'changes']), method: 'stage' },
   { name: 'investigation_update', description: '增量保存重要线索和关系；引用的待整理材料自动上板。新调查省略 board_id 并填写 new_board，同一次调用内建板；延续已有板需 board_id 与 expected_revision。版本冲突时重读合并，不能覆盖用户修改的正文。',
     parameters: object({ ...binding,
@@ -29,9 +29,9 @@ export const investigationDefinitions = [
       relations: array(object({ from: str(), to: str(), type: enumeration(['supports', 'contradicts', 'precedes', 'relates']), label: str() }, ['from', 'to', 'type'])),
       merges: array(object({ from: str(), into: str() }, ['from', 'into'])), open_questions: array(str()),
     }), method: 'update' },
-  { name: 'cite_sources', description: '登记本轮回答实际用到的资料，即这次回答的参考资料列表，用户会在界面上看到。依赖资料作答时，在给出最终回答前调用一次；只列真正用到的，不列只检索到、没用上的。本轮正在整理某块调查板时，这些资料也会放进该板的证据盒。',
-    parameters: object({ sources: array(object({ source_id: str('corpus_read 返回的 document_uid、资料完整标题或 R 编号'),
-      line_start: { ...integer, description: '用到的原文起始行，须在已读范围内；整篇或概括性使用可省略' }, line_end: integer,
+  { name: 'cite_sources', description: '登记本轮回答实际用到的资料，即这次回答的参考资料列表，用户会在界面上看到。依赖资料作答时，在给出最终回答前调用一次；只列真正用到的，不列只检索到、没用上的。source_id 用检索或阅读结果里的 document_uid（doc_ 开头）或完整标题。行号可省略；只写本轮实际读过的行，超出已读范围的行号会被收窄或去掉，不会报错。本轮正在整理某块调查板时，这些资料也会放进该板的证据盒。',
+    parameters: object({ sources: array(object({ source_id: str('corpus_read 返回的 document_uid、网页 URL 或资料完整标题'),
+      line_start: { ...integer, description: '用到的原文起始行（本轮读过的行）；整篇或概括性使用省略' }, line_end: { ...integer, description: '结束行；省略时等于起始行' },
       note: str('一句话说明这份资料在回答中的用途，200 字内') }, ['source_id'])) }, ['sources']), method: 'cite' },
   { name: 'investigation_publish', description: '可选：把整理结论存为调查板上的报告新版本，保留旧版与线索快照。回答仍直接写在对话中；报告引用已有 [C001] 等编号。',
     parameters: object({ ...binding, title: str(), summary: str('1000 字以内'), markdown: str('完整报告 Markdown'), clue_ids: array(str('报告使用的已有线索 ID')) },

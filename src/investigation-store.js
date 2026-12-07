@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { z } from '../lib/runtime/zod.js'
 import { inspectPortfolio, noteUserChange, reviewSummary, receivedByAgent } from './investigation-review.js'
 import { originalQuotation, sourceRecovery } from './investigation-validation.js'
+import { documentUid } from './store.js'
 
 const id = z.string().min(1).max(512)
 const short = z.string().max(512)
@@ -61,17 +62,21 @@ export const portfolioSchema = z.object({ schemaVersion: z.literal(1), sessionId
   attention: z.array(z.object({ key: z.string().max(2048), area: z.enum(['rack', 'board', 'inbox']),
     board_id: id.optional(), item_id: id.optional(), title: short, action: z.string().max(32),
     revision: z.number().int().nonnegative(), updated_at: z.string() })).max(16384).default([]),
-  /** One model-written investigation goal per turn, for the workbench header; never shown to the Agent. */
+  /** Written by an earlier build (one model-written goal per turn); kept so saved sessions still load. */
   goals: z.array(z.object({ turn: short, goal: z.string().max(200), at: z.string() })).max(256).default([]),
   /** Sources the Agent declared it used for each turn's answer (cite_sources); the answer's reference list. */
   citations: z.array(z.object({ turn: short, at: z.string(),
     sources: z.array(referenceSchema.extend({ note: z.string().max(200).optional(), title: z.string().max(512).optional() })).max(64) })).max(512).default([]),
+  /** Source ids used before sources took their identity as id (R0001…), mapped to the current id. */
+  legacySourceIds: z.record(z.string(), id).default({}),
 })
 
 /**
  * Boards live in a library shared by every PRTS session: one record per board with the sources
  * its clues, evidence box and reports cite, plus an index for listing. Session portfolios keep
- * their own receipts, runs, notices, goals and citations; their `boards` stay empty once migrated.
+ * their own receipts, runs, notices and citations; their `boards` stay empty once migrated.
+ * A source has the same id in every session and on every board (see sourceKey), so references
+ * are never rewritten when a board is written.
  */
 const boardDocSchema = z.object({ schemaVersion: z.literal(1), boardId: id, commitSeq: z.number().int().nonnegative(),
   board: boardSchema, sources: z.array(sourceSchema).max(8192),
@@ -137,7 +142,25 @@ function writableBoard(portfolio, args, turnId) {
   const run = args.run_id ? requireRun(portfolio, board.id, args.run_id, turnId) : bindRun(portfolio, board, turnId, '写入时延续')
   return { board, run, created: false }
 }
-function sourceIdentity(source) { return source.documentUid || source.documentId ? JSON.stringify([source.dataVersion || '', source.documentUid || source.documentId]) : source.url ? `url:${source.url.replace(/#.*$/, '')}` : `id:${JSON.stringify([source.dataVersion || '', source.sourceId || source.id])}` }
+const DOCUMENT_SOURCE = /^document:([^:]*):(.+)$/u
+/** Ids minted by the archive presentation already hash the release they belong to. */
+const RELEASE_BOUND_ID = /^(?:local|cloud|web):[0-9a-f]{32}$/u
+/**
+ * A source's id is the identity its tool result already carries: a corpus document is
+ * `document:<release>:<document_uid>`, a web page is its URL without fragment (hashed), and
+ * anything else keeps the id its tool gave it, per release. No session or board numbers its
+ * sources, so one document has one id in every session and on every board.
+ */
+export function sourceKey(source) {
+  const given = String(source.sourceId || source.id || '')
+  const named = DOCUMENT_SOURCE.exec(given)
+  const uid = source.documentUid || (source.documentId ? documentUid(source.documentId) : named?.[2])
+  const url = uid ? undefined : safeUrl(source.url)
+  const key = uid ? `document:${source.dataVersion || named?.[1] || ''}:${uid}`
+    : url ? `web:${hash(url.replace(/#.*$/u, '')).slice(0, 32)}`
+      : source.dataVersion && !RELEASE_BOUND_ID.test(given) ? `${given}@${source.dataVersion}` : given
+  return key.length <= 512 ? key : `source:${hash(key).slice(0, 32)}`
+}
 function uniqueRanges(values) {
   return [...new Map(values.filter(r => Number.isSafeInteger(r?.start) && r.start > 0 && Number.isSafeInteger(r.end) && r.end >= r.start).map(r => [`${r.start}:${r.end}`, { start: r.start, end: r.end }])).values()].slice(-256)
 }
@@ -174,16 +197,28 @@ function mergeReadingFragments(previous, item) {
   return fragments
 }
 function sourceMetadata({ content, fragments, ...source }) { return clone(source) }
+/** A source's card with what may be cited from it in this write (see reading). */
+function sourceCard(portfolio, source) {
+  const seen = reading(portfolio, source)
+  return sourceMetadata({ ...source, agentRead: seen.agentRead, state: seen.agentRead ? 'read' : 'found', ranges: seen.ranges })
+}
+/** The source a reader means by a key; among several, one that was read. */
+function pickSource(portfolio, key) {
+  const matches = sourceCandidates(portfolio, key, true)
+  return matches.find(source => source.agentRead) || matches[0]
+}
 function ingestSources(portfolio, incoming, callId, trusted) {
   const aliases = {}
   for (const raw of incoming.slice(0, 128)) {
     if (!raw?.title || !(raw.id || raw.sourceId)) continue
-    const identity = sourceIdentity(raw)
-    const previous = portfolio.sources.find(source => sourceIdentity(source) === identity
-      || !raw.documentUid && !raw.documentId && !raw.url && source.dataVersion === raw.dataVersion
-        && source.sourceId === (raw.sourceId || raw.id))
-    if (!previous) requireValue(portfolio.sources.length < 4096, '当前会话来源记录已满；已保存的资料不会删除', 'INVESTIGATION_CAPACITY')
-    const item = normalizeSource(raw, previous?.id || `R${String(portfolio.nextSource++).padStart(4, '0')}`, callId, trusted)
+    const item = normalizeSource(raw, 'pending', callId, trusted)
+    item.id = sourceKey(item)
+    // A record carrying only the tool's id (a browser import) still names the source it came from.
+    const previous = portfolio.sources.find(source => source.id === item.id)
+      || (!item.documentUid && !item.documentId && !item.url
+        ? portfolio.sources.find(source => source.sourceId === item.sourceId && source.dataVersion === item.dataVersion) : undefined)
+    if (previous) item.id = previous.id
+    else requireValue(portfolio.sources.length < 4096, '当前会话来源记录已满；已保存的资料不会删除', 'INVESTIGATION_CAPACITY')
     item.fragments = mergeReadingFragments(previous, item)
     aliases[raw.sourceId || raw.id] = item.id
     if (previous) {
@@ -198,54 +233,142 @@ function ingestSources(portfolio, incoming, callId, trusted) {
 }
 const looseTitle = value => String(value || '').normalize('NFKC').replace(/\s*[·/／]\s*/gu, '·').replace(/\s+/gu, '').toLowerCase()
 /**
- * A reference names a source by R number, by the document_uid / source id the retrieval tools
- * returned, or by its full title, so citing needs no separate source-directory lookup.
+ * A source key as models write it in prose: 《标题》, 「标题」, a leading [明日方舟] tag, or a
+ * label such as PRTS Wiki《泰拉年表》. The title inside the book-title marks is the key.
+ */
+function cleanSourceKey(value) {
+  let key = String(value ?? '').trim()
+  const inner = /《([^《》]+)》/u.exec(key)
+  if (inner) key = inner[1]
+  return key.replace(/^\[[^\]]{1,12}\]\s*/u, '').replace(/^[「“"']+|[」”"']+$/gu, '').trim()
+}
+/** Board copies of the sources a board write can see, keyed by the portfolio view being written. */
+const boardCopies = new WeakMap()
+/**
+ * What may be cited from a source: what this session read, joined with what the board being
+ * written already holds as read. Outside a board write it is the session's own reading.
+ */
+function reading(portfolio, source) {
+  const copy = boardCopies.get(portfolio)?.get(source.id)
+  const rows = copy && copy !== source ? [source, copy] : [source]
+  return { agentRead: rows.some(row => row.agentRead), ranges: uniqueRanges(rows.flatMap(row => row.agentRead ? row.ranges : [])),
+    fragments: rows.flatMap(readingFragments), bodies: rows.map(row => row.content || row.excerpt).filter(Boolean) }
+}
+/**
+ * A reference names a source by its id, by the document_uid the retrieval tools returned, by a
+ * web page's URL, or by its full title, so citing needs no separate source-directory lookup.
  * When several sources match, a citation with lines or a quote prefers those actually read.
  */
 function sourceCandidates(portfolio, key, needsRead) {
   const direct = portfolio.sources.find(row => row.id === key)
+    || portfolio.sources.find(row => row.id === portfolio.legacySourceIds?.[key])
   if (direct) return [direct]
-  let matches = portfolio.sources.filter(row => row.sourceId === key || row.documentUid === key)
+  let matches = portfolio.sources.filter(row => row.sourceId === key || row.documentUid === key
+    || (row.sourceRef && (row.sourceRef === key || row.sourceRef.split(':').at(-1) === key)))
+  const url = matches.length ? undefined : safeUrl(key)?.replace(/#.*$/u, '')
+  if (url) matches = portfolio.sources.filter(row => row.url?.replace(/#.*$/u, '') === url)
   if (!matches.length) matches = portfolio.sources.filter(row => row.title === key)
   if (!matches.length && looseTitle(key)) matches = portfolio.sources.filter(row => looseTitle(row.title) === looseTitle(key))
+  const cleaned = cleanSourceKey(key)
+  if (!matches.length && cleaned && cleaned !== key) return sourceCandidates(portfolio, cleaned, needsRead)
   if (matches.length > 1 && needsRead) {
-    const read = matches.filter(row => row.agentRead)
+    const read = matches.filter(row => reading(portfolio, row).agentRead)
     if (read.length) matches = read
   }
-  // One document seen in several tool calls is one source; distinct versions stay ambiguous.
-  if (matches.length > 1 && new Set(matches.map(row => `${row.dataVersion || ''}\0${row.documentUid || row.documentId || row.url || row.id}`)).size === 1) matches = [matches[0]]
   return matches
+}
+/** The one source a key names; several matches are an error that lists them. */
+function requireSource(portfolio, key, needsRead, missing) {
+  const matches = sourceCandidates(portfolio, key, needsRead)
+  requireValue(matches.length <= 1, `来源 ${key} 对应多份资料（${matches.slice(0, 4).map(s => `《${s.title}》source_id=${s.id}`).join('；')}），请改用其中一份的 source_id`, 'INVESTIGATION_SOURCE_AMBIGUOUS')
+  requireValue(matches[0], missing, 'INVESTIGATION_SOURCE_MISSING')
+  return matches[0]
 }
 function resolveReferences(portfolio, incoming) {
   requireValue(Array.isArray(incoming) && incoming.length <= 32, 'sources 必须是最多 32 项的来源引用列表')
   return incoming.map(raw => {
     const ref = referenceSchema.parse(raw)
-    const aliases = sourceCandidates(portfolio, ref.source_id, Boolean(ref.line_start || ref.line_end || ref.quote))
-    requireValue(aliases.length <= 1, `来源 ${ref.source_id} 对应多份资料（${aliases.slice(0, 4).map(s => `${s.id}《${s.title}》`).join('、')}），请改用其中的 R 编号`, 'INVESTIGATION_SOURCE_AMBIGUOUS')
-    const source = aliases[0]
-    requireValue(source, `来源 ${ref.source_id} 未在当前会话返回；请先用检索或阅读工具取得该资料，或用 investigation_get(section="sources", query=标题) 核对`, 'INVESTIGATION_SOURCE_MISSING')
+    const source = requireSource(portfolio, ref.source_id, Boolean(ref.line_start || ref.line_end || ref.quote),
+      `来源 ${ref.source_id} 未在当前会话返回；请先用检索或阅读工具取得该资料，或用 investigation_get(section="sources", query=标题) 核对`)
+    const seen = reading(portfolio, source)
+    const recovery = () => sourceRecovery({ ...source, agentRead: seen.agentRead, ranges: seen.ranges }, ref)
     if (ref.line_start || ref.line_end) {
       requireValue(ref.line_start && ref.line_end && ref.line_end >= ref.line_start, '引用行范围不完整')
-      if (!source.agentRead || !source.ranges.some(r => r.start <= ref.line_start && r.end >= ref.line_end)) {
-        throw investigationError('INVESTIGATION_SOURCE_UNREAD', '引用的行范围不在实际已读范围内', sourceRecovery(source, ref))
+      if (!seen.agentRead || !seen.ranges.some(r => r.start <= ref.line_start && r.end >= ref.line_end)) {
+        throw investigationError('INVESTIGATION_SOURCE_UNREAD', '引用的行范围不在实际已读范围内', recovery())
       }
     }
     if (ref.quote) {
-      const fragments = readingFragments(source)
-      const bodies = fragments.length ? fragments.filter(f => !ref.line_start
+      const bodies = seen.fragments.length ? seen.fragments.filter(f => !ref.line_start
         || f.ranges.some(r => r.start <= ref.line_start && r.end >= ref.line_end)).map(f => f.content)
-        : [source.content || source.excerpt]
+        : seen.bodies
       let original = null
       for (const body of bodies) {
         original = originalQuotation(body, ref.quote)
         if (original !== null) break
       }
       if (original === null) throw investigationError('INVESTIGATION_QUOTE_MISMATCH',
-        `来源 ${source.id} 的摘录不在保存的对应片段内；请读取对应原文或修正引文`, sourceRecovery(source, ref))
+        `来源《${source.title}》的摘录不在保存的对应片段内；请读取对应原文或修正引文`, recovery())
       ref.quote = original
     }
     return { ...ref, source_id: source.id }
   })
+}
+/** Session sources whose titles contain the key or are contained in it: suggestions for a missing source. */
+function closestSources(portfolio, key) {
+  const wanted = looseTitle(cleanSourceKey(key))
+  if (!wanted) return []
+  return portfolio.sources.filter(row => { const title = looseTitle(row.title); return title && (title.includes(wanted) || wanted.includes(title)) })
+    .slice(-4).map(row => ({ source_id: row.documentUid || row.id, title: row.title, read: Boolean(reading(portfolio, row).agentRead) }))
+}
+const positiveLine = value => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : undefined }
+/**
+ * Answer citations are a reference list, not clue evidence: a source the session retrieved is
+ * accepted, and line numbers are kept only where they fall inside what was actually read. Lines
+ * beyond that are narrowed to the read part or dropped, and the result says so; nothing fails
+ * for a line range. Sources this session never returned are reported with close matches.
+ */
+function citeReferences(portfolio, incoming) {
+  const accepted = [], adjusted = [], unresolved = []
+  for (const raw of incoming) {
+    // document_uid / title are what the retrieval results label the same identifier with.
+    const key = String(raw?.source_id ?? raw?.document_uid ?? raw?.title ?? '').trim()
+    if (!key) { unresolved.push({ source_id: null, reason: '缺少 source_id' }); continue }
+    let start = positiveLine(raw.line_start), end = positiveLine(raw.line_end)
+    if (start && !end) end = start
+    if (end && !start) start = end
+    if (start && end < start) [start, end] = [end, start]
+    const matches = sourceCandidates(portfolio, key, Boolean(start))
+    if (matches.length !== 1) {
+      unresolved.push(matches.length
+        ? { source_id: key, reason: '对应多份资料，请改用其中一份的 source_id', candidates: matches.slice(0, 4).map(row => ({ source_id: row.documentUid || row.id, title: row.title })) }
+        : { source_id: key, reason: '本会话的检索或阅读结果中没有这份资料', candidates: closestSources(portfolio, key) })
+      continue
+    }
+    const source = matches[0], seen = reading(portfolio, source)
+    const ref = { source_id: source.id }
+    if (start) {
+      const inside = seen.agentRead && seen.ranges.some(r => r.start <= start && r.end >= end)
+      const overlaps = seen.agentRead ? seen.ranges.map(r => ({ start: Math.max(r.start, start), end: Math.min(r.end, end) })).filter(r => r.start <= r.end) : []
+      const read = seen.agentRead && seen.ranges.length ? seen.ranges.map(r => `${r.start}–${r.end}`).join('、') : '未读原文'
+      if (inside) Object.assign(ref, { line_start: start, line_end: end })
+      else if (overlaps.length) {
+        const best = overlaps.sort((a, b) => (b.end - b.start) - (a.end - a.start))[0]
+        Object.assign(ref, { line_start: best.start, line_end: best.end })
+        adjusted.push({ source: source.title, requested: `${start}–${end}`, recorded: `${best.start}–${best.end}`, read_ranges: read })
+      } else adjusted.push({ source: source.title, requested: `${start}–${end}`, recorded: '整篇（未记行号）', read_ranges: read })
+    }
+    const note = typeof raw.note === 'string' ? raw.note.trim() : ''
+    accepted.push({ ...ref, title: bounded(source.title || '', 512), ...(note ? { note: bounded(note, 200) } : {}) })
+  }
+  return { accepted, adjusted, unresolved }
+}
+function citeSourceList(args) {
+  let sources = args?.sources
+  if (typeof sources === 'string') { try { sources = JSON.parse(sources) } catch { /* reported below as an invalid list */ } }
+  if (!Array.isArray(sources) && args?.source_id !== undefined) sources = [args]
+  if (sources && !Array.isArray(sources) && typeof sources === 'object') sources = [sources]
+  return sources
 }
 function cluePatch(portfolio, board, change, actor, mapping) {
   const previous = change.id ? board.clues.find(row => row.id === change.id) : undefined
@@ -295,12 +418,6 @@ function cluePatch(portfolio, board, change, actor, mapping) {
   if (change.client_key) mapping[change.client_key] = clueId
   return checked
 }
-/** Two source ids name the same document: equal, or a session source whose board id is the other. */
-function sameSource(portfolio, left, right) {
-  if (left === right) return true
-  const key = value => { if (isBoardSourceId(value)) return value; const source = portfolio?.sources.find(row => row.id === value); return source ? boardSourceId(source) : value }
-  return key(left) === key(right)
-}
 function pendingEvidence(board) { return board.evidenceInbox.filter(item => item.status === 'pending') }
 function checkInboxRevision(board, revision) {
   requireValue(Number.isSafeInteger(revision) && revision === board.inboxRevision, '证据盒已经更新，请刷新后重试', 'INVESTIGATION_INBOX_CONFLICT')
@@ -309,9 +426,8 @@ function changeInbox(portfolio, board, changes, actor) {
   requireValue(Array.isArray(changes) && changes.length > 0 && changes.length <= 20, '每次整理证据盒需要 1–20 项变更')
   let changed = false
   for (const change of changes) {
-    const source = portfolio.sources.find(s => s.id === change.source_id || s.sourceId === change.source_id)
-    requireValue(source, '只能暂存本会话实际返回的资料；先读取有效来源编号', 'INVESTIGATION_SOURCE_MISSING')
-    let item = board.evidenceInbox.find(row => sameSource(portfolio, row.source_id, source.id))
+    const source = requireSource(portfolio, change.source_id, false, '只能暂存本会话实际返回的资料；先用检索或阅读工具取得这份资料')
+    let item = board.evidenceInbox.find(row => row.source_id === source.id)
     requireValue(['add', 'remove'].includes(change.action), '证据盒仅支持 add 或 remove')
     if (change.action === 'remove') {
       requireValue(item?.status === 'pending', '这份资料已经不在待整理盒中', 'INVESTIGATION_INBOX_CONFLICT')
@@ -332,10 +448,10 @@ function changeInbox(portfolio, board, changes, actor) {
   }
   if (changed) { board.inboxRevision++; board.updatedAt = now() }
 }
-function consumeEvidence(board, clues, portfolio) {
+function consumeEvidence(board, clues) {
   let changed = false
   for (const item of pendingEvidence(board)) {
-    const linked = clues.filter(c => !['retracted', 'superseded'].includes(c.status) && c.sources.some(ref => sameSource(portfolio, ref.source_id, item.source_id)))
+    const linked = clues.filter(c => !['retracted', 'superseded'].includes(c.status) && c.sources.some(ref => ref.source_id === item.source_id))
     if (linked.length) { item.status = 'promoted'; item.clueIds = linked.map(c => c.id); item.updatedAt = now(); changed = true }
   }
   if (changed) board.inboxRevision++
@@ -353,55 +469,111 @@ function boardSummary(board, portfolio) {
     run: run ? clone(run) : null }
 }
 
-/** Board-library source ids derive from document identity, so every session maps a document to one id. */
-const boardSourceId = source => `S${hash(sourceIdentity(source)).slice(0, 12)}`
-const isBoardSourceId = value => /^S[0-9a-f]{12}$/.test(String(value))
-function mergeBoardSource(existing, incoming, sourceId) {
-  if (!existing) return { ...clone(incoming), id: sourceId }
+/** Joins two records of one source; whichever was read wins, and readings accumulate. */
+function mergeSource(existing, incoming) {
+  if (!existing) return clone(incoming)
   const read = existing.agentRead || incoming.agentRead
   let fragments = existing.fragments || []
   try { fragments = mergeReadingFragments(existing, incoming) } catch { /* keep the stored fragments at capacity */ }
-  return { ...existing, ...(incoming.agentRead || !existing.agentRead ? clone(incoming) : {}), id: sourceId, agentRead: read, state: read ? 'read' : 'found',
+  return { ...existing, ...(incoming.agentRead || !existing.agentRead ? clone(incoming) : {}), id: existing.id, agentRead: read, state: read ? 'read' : 'found',
     agentReceived: Boolean(existing.agentReceived || incoming.agentReceived), ranges: uniqueRanges([...existing.ranges, ...incoming.ranges]), fragments }
 }
-/**
- * After a write over a combined view (session sources + board sources), keep the board and the
- * sources it cites: session sources the board now references are copied in under board ids, and
- * every reference — clues, evidence box, reports and their snapshots — is rewritten to them.
- */
-function splitBoard(view, previous) {
-  const board = previous ? view.boards.find(row => row.id === previous.board.id) : view.boards[0]
-  if (!board) return null
-  const sources = new Map((previous?.sources || []).map(source => [source.id, source]))
-  const moved = new Map()
-  const absorb = sourceId => {
-    if (sources.has(sourceId) && isBoardSourceId(sourceId)) return sourceId
-    if (moved.has(sourceId)) return moved.get(sourceId)
-    const source = view.sources.find(row => row.id === sourceId)
-    if (!source) return sourceId
-    const next = boardSourceId(source)
-    sources.set(next, mergeBoardSource(sources.get(next), source, next))
-    moved.set(sourceId, next)
-    return next
+/** A source list for display: board copies overlaid by this session's records, without bodies being re-hashed. */
+function overlaySources(session, board) {
+  const rows = new Map(board.map(source => [source.id, source]))
+  for (const source of session) {
+    const copy = rows.get(source.id)
+    rows.set(source.id, !copy ? source : { ...(source.agentRead || !copy.agentRead ? source : copy), agentRead: source.agentRead || copy.agentRead,
+      state: source.agentRead || copy.agentRead ? 'read' : 'found', ranges: uniqueRanges([...copy.ranges, ...source.ranges]) })
   }
-  const rewriteClues = clues => {
-    for (const clue of clues || []) {
-      for (const ref of clue.sources || []) ref.source_id = absorb(ref.source_id)
+  return [...rows.values()]
+}
+function* boardReferences(board) {
+  const clues = function* (rows) { for (const clue of rows || []) yield* clue.sources || [] }
+  yield* clues(board.clues)
+  yield* board.evidenceInbox || []
+  for (const report of board.reports || []) {
+    yield* clues(report.clues)
+    if (report.boardSnapshot) { yield* clues(report.boardSnapshot.clues); yield* report.boardSnapshot.evidenceInbox || [] }
+  }
+}
+function* boardSourceCards(board) {
+  for (const report of board.reports || []) { yield* report.sources || []; yield* report.boardSnapshot?.sources || [] }
+}
+/**
+ * The sources a board keeps after a write: everything it already held, plus this session's
+ * record of each source the board refers to. A source both hold gains the session's reading.
+ */
+function boardSources(board, sessionSources, held) {
+  const next = new Map(held.map(source => [source.id, source]))
+  const mine = new Map(sessionSources.map(source => [source.id, source]))
+  const cited = new Set([...[...boardReferences(board)].map(ref => ref.source_id), ...[...boardSourceCards(board)].map(card => card.id)])
+  for (const sourceId of cited) {
+    const source = mine.get(sourceId), copy = next.get(sourceId)
+    if (!source) continue
+    if (!copy) next.set(sourceId, clone(source))
+    else if (source.agentRead && source.updatedAt !== copy.updatedAt) next.set(sourceId, mergeSource(copy, source))
+  }
+  return [...next.values()]
+}
+/** Renames source ids across one board; references that collapse onto one source are joined. */
+function renameBoardSources(board, rename) {
+  const clues = rows => {
+    for (const clue of rows || []) {
+      for (const ref of clue.sources || []) ref.source_id = rename(ref.source_id)
       clue.sources = [...new Map((clue.sources || []).map(ref => [JSON.stringify(ref), ref])).values()]
     }
   }
-  rewriteClues(board.clues)
-  for (const item of board.evidenceInbox) item.source_id = absorb(item.source_id)
-  for (const report of board.reports) {
-    for (const source of report.sources) source.id = absorb(source.id)
-    rewriteClues(report.clues)
+  const inbox = rows => {
+    for (const item of rows || []) item.source_id = rename(item.source_id)
+    return [...new Map((rows || []).map(item => [item.source_id, item]).reverse()).values()].reverse()
+  }
+  const cards = rows => { for (const card of rows || []) card.id = rename(card.id); return [...new Map((rows || []).map(card => [card.id, card])).values()] }
+  clues(board.clues)
+  board.evidenceInbox = inbox(board.evidenceInbox)
+  for (const report of board.reports || []) {
+    clues(report.clues); report.sources = cards(report.sources)
     if (report.boardSnapshot) {
-      rewriteClues(report.boardSnapshot.clues)
-      for (const item of report.boardSnapshot.evidenceInbox || []) item.source_id = absorb(item.source_id)
-      for (const source of report.boardSnapshot.sources || []) source.id = absorb(source.id)
+      clues(report.boardSnapshot.clues)
+      report.boardSnapshot.evidenceInbox = inbox(report.boardSnapshot.evidenceInbox)
+      if (report.boardSnapshot.sources) report.boardSnapshot.sources = cards(report.boardSnapshot.sources)
     }
   }
-  return { board, sources: [...sources.values()] }
+}
+/** Gives every source its identity as id; returns the old → new ids that changed. */
+function rekeySources(sources) {
+  const renamed = new Map()
+  for (const source of sources) { const next = sourceKey(source); if (next !== source.id) renamed.set(source.id, next) }
+  if (!renamed.size) return { renamed, sources }
+  const kept = new Map()
+  for (const source of sources) {
+    const next = renamed.get(source.id) || source.id
+    kept.set(next, kept.has(next) ? mergeSource(kept.get(next), { ...source, id: next }) : { ...source, id: next })
+  }
+  return { renamed, sources: [...kept.values()] }
+}
+/**
+ * Sessions saved before sources took their identity as id numbered them R0001…: rename the
+ * sources and everything that refers to them (bookmarks, notices, answer sources, unmigrated
+ * boards). The old numbers stay usable as aliases for turns already in the transcript.
+ */
+function rekeyPortfolio(portfolio) {
+  const { renamed, sources } = rekeySources(portfolio.sources)
+  if (!renamed.size) return false
+  const rename = value => renamed.get(value) || value
+  portfolio.sources = sources
+  for (const [old, next] of renamed) portfolio.legacySourceIds[old] = next
+  portfolio.rack = [...new Map(portfolio.rack.map(item => [rename(item.source_id), { ...item, source_id: rename(item.source_id) }]).reverse()).values()].reverse()
+  const notices = new Map()
+  for (const item of portfolio.attention) {
+    const next = ['rack', 'inbox'].includes(item.area) && item.item_id ? { ...item, item_id: rename(item.item_id) } : item
+    next.key = JSON.stringify([next.area, next.board_id || '', next.item_id || ''])
+    if (!notices.has(next.key) || notices.get(next.key).revision <= next.revision) notices.set(next.key, next)
+  }
+  portfolio.attention = [...notices.values()]
+  for (const row of portfolio.citations) for (const ref of row.sources) ref.source_id = rename(ref.source_id)
+  for (const board of portfolio.boards) renameBoardSources(board, rename)
+  return true
 }
 function libraryRow(doc) {
   const board = doc.board, latest = board.reports.at(-1)
@@ -469,7 +641,12 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     await ensureLibrary()
     if (!libraryState.boards.some(row => row.id === boardId)) return null
     const value = (await boardTable(boardId)).table.get('state')
-    return value ? boardDocSchema.parse(clone(value)) : null
+    if (!value) return null
+    const doc = boardDocSchema.parse(clone(value))
+    // A record whose sources carry other ids is renamed in memory; the next write saves it.
+    const { renamed, sources } = rekeySources(doc.sources)
+    if (renamed.size) { doc.sources = sources; renameBoardSources(doc.board, old => renamed.get(old) || old) }
+    return doc
   }
   /** Serialises work on one board across sessions; the store is shared by every session in the process. */
   function withLock(key, task) {
@@ -503,52 +680,80 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     requireValue(Buffer.byteLength(JSON.stringify(doc)) <= 32 * 1024 * 1024, '这块调查板的数据已达 32 MiB，本次变更尚未保存', 'INVESTIGATION_CAPACITY')
     const { table: lib } = await ensureLibrary()
     if (!previous) requireValue(libraryState.boards.length < 4096, '调查板库已达 4096 块，已有调查板仍可继续使用', 'INVESTIGATION_CAPACITY')
-    await (await boardTable(doc.boardId)).table.put('state', doc)
+    const { table: boards } = await boardTable(doc.boardId)
+    await boards.put('state', doc)
+    let next
+    try {
+      next = await lib.update('state', current => {
+        const state = librarySchema.parse(clone(current))
+        state.boards = [...state.boards.filter(row => row.id !== doc.boardId), libraryRow(doc)]
+        state.commitSeq++
+        return state
+      })
+    } catch (error) {
+      // The index did not take the write: put the earlier record back so both agree. A new
+      // board's record stays unlisted, and unlisted records are never opened.
+      if (previous) await boards.put('state', boardDocSchema.parse(previous)).catch(() => {})
+      throw error
+    }
+    libraryState = librarySchema.parse(clone(next))
+    notifyAll()
+    return doc
+  }
+  /** Takes back a board write whose session commit failed, so a retry starts from the same state. */
+  async function restoreBoard(previous, boardId) {
+    const { table: lib } = await ensureLibrary()
+    if (previous) await (await boardTable(boardId)).table.put('state', boardDocSchema.parse(previous))
     const next = await lib.update('state', current => {
       const state = librarySchema.parse(clone(current))
-      state.boards = [...state.boards.filter(row => row.id !== doc.boardId), libraryRow(doc)]
+      state.boards = [...state.boards.filter(row => row.id !== boardId), ...(previous ? [libraryRow(previous)] : [])]
       state.commitSeq++
       return state
     })
     libraryState = librarySchema.parse(clone(next))
     notifyAll()
-    return doc
   }
   /**
-   * One board write from one session: the session mutation (idempotency, runs, notices, session
-   * sources) and the board record. The apply callback sees the classic portfolio shape with this
-   * board in `boards` and its sources appended, so the existing board logic applies unchanged.
+   * One board write from one session. The apply callback sees the classic portfolio shape: this
+   * board in `boards`, and in `sources` the session's own records followed by the board's copies
+   * of sources the session lacks, so the existing board logic applies unchanged. The board record
+   * is written first and the session (idempotency record, runs, notices, sources) only after it,
+   * so a failed board write leaves the session exactly as it was; the session lock keeps other
+   * session writes out in between.
    */
   async function boardTransaction(sessionId, boardId, key, input, apply, signal) {
     await ensure(sessionId); await ensureLibrary()
     if (boardId) requireValue(libraryState.boards.some(row => row.id === boardId), '该调查板不存在；用 investigation_get 查看已有调查板', 'INVESTIGATION_NOT_FOUND')
-    return withLock(boardId ? `board:${boardId}` : `create:${randomUUID()}`, async () => {
+    return withLock(boardId ? `board:${boardId}` : `create:${randomUUID()}`, () => withLock(`session:${sessionId}`, async () => {
+      abort(signal)
+      const { table } = await ensure(sessionId)
+      const saved = table.get('state'), requestHash = hash(input), mutationKey = hash(key)
+      const cached = saved.mutations[mutationKey]
+      if (cached) { requireValue(cached.hash === requestHash, '同一个操作 ID 不能用于不同内容', 'INVESTIGATION_IDEMPOTENCY'); return clone(cached.result) }
       const previous = boardId ? await readBoard(boardId) : null
       if (boardId) requireValue(previous, '该调查板不存在；用 investigation_get 查看已有调查板', 'INVESTIGATION_NOT_FOUND')
-      let split = null
-      const result = await mutate(sessionId, key, input, portfolio => {
-        const own = portfolio.sources
-        portfolio.boards = previous ? [clone(previous.board)] : []
-        portfolio.sources = [...own, ...(previous ? previous.sources.map(clone) : [])]
-        try {
-          const value = apply(portfolio)
-          split = splitBoard(portfolio, previous)
-          return value
-        } finally {
-          portfolio.sources = portfolio.sources.filter(source => !isBoardSourceId(source.id))
-          portfolio.boards = []
-        }
-      }, signal)
-      if (split) {
-        try { await writeBoard(split, previous, sessionId) }
-        catch (error) {
-          // The session recorded the result; drop it so a retry with the same call id runs again.
-          await (await ensure(sessionId)).table.update('state', current => { const next = clone(current); delete next.mutations[hash(key)]; return next }).catch(() => {})
-          throw error
-        }
+      const portfolio = portfolioSchema.parse(clone(saved))
+      const own = new Set(portfolio.sources.map(source => source.id))
+      const copies = new Map((previous?.sources || []).map(source => [source.id, clone(source)]))
+      portfolio.boards = previous ? [clone(previous.board)] : []
+      portfolio.sources.push(...[...copies.values()].filter(source => !own.has(source.id)))
+      boardCopies.set(portfolio, copies)
+      const result = apply(portfolio)
+      const board = previous ? portfolio.boards.find(row => row.id === previous.board.id) : portfolio.boards[0]
+      // The session keeps its own records and what this write added; board-only copies leave again.
+      portfolio.sources = portfolio.sources.filter(source => own.has(source.id) || !copies.has(source.id))
+      portfolio.boards = []
+      boardCopies.delete(portfolio)
+      const next = sealMutation(portfolio, mutationKey, requestHash, result)
+      abort(signal)
+      if (board) await writeBoard({ board, sources: boardSources(board, next.sources, previous?.sources || []) }, previous, sessionId)
+      try { await commitSession(sessionId, table, next) }
+      catch (error) {
+        if (board) await restoreBoard(previous, board.id).catch(() => {})
+        throw error
       }
-      return result
-    })
+      return clone(result)
+    }))
   }
   /** Boards written before the shared library move there the first time their session loads. */
   async function migrateBoards(sessionId, table) {
@@ -557,9 +762,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     await ensureLibrary()
     for (const board of saved.boards) await withLock(`board:${board.id}`, async () => {
       if (libraryState.boards.some(row => row.id === board.id)) return
-      const view = clone(saved)
-      view.boards = [board]
-      await writeBoard(splitBoard(view, null), null, sessionId)
+      await writeBoard({ board: clone(board), sources: boardSources(board, saved.sources, []) }, null, sessionId)
     })
     await table.update('state', current => {
       const next = portfolioSchema.parse(clone(current))
@@ -594,6 +797,11 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
           for (const run of next.runs) if (run.status === 'running') { run.status = 'interrupted'; run.endedAt = now() }
           next.commitSeq++; return next
         })
+        if (table.get('state').sources.some(source => source.id !== sourceKey(source))) await table.update('state', current => {
+          const next = portfolioSchema.parse(clone(current))
+          if (rekeyPortfolio(next)) { next.rackRevision++; next.commitSeq++ }
+          return next
+        })
         await migrateBoards(sessionId, table)
         const saved = portfolioSchema.parse(table.get('state'))
         requireValue(saved.sessionId === sessionId, '调查记录的会话身份不匹配')
@@ -605,29 +813,36 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     }
     return domains.get(sessionId)
   }
-  async function mutate(sessionId, key, input, apply, signal) {
-    abort(signal)
-    const { table } = await ensure(sessionId)
-    const requestHash = hash(input), mutationKey = hash(key)
-    let result, changed = false
-    const next = await table.update('state', saved => {
-      abort(signal)
-      const cached = saved.mutations[mutationKey]
-      if (cached) { requireValue(cached.hash === requestHash, '同一个操作 ID 不能用于不同内容', 'INVESTIGATION_IDEMPOTENCY'); result = clone(cached.result); return saved }
-      const portfolio = portfolioSchema.parse(clone(saved))
-      result = apply(portfolio)
-      portfolio.commitSeq++
-      portfolio.mutations[mutationKey] = { hash: requestHash, result: JSON.parse(JSON.stringify(result)) }
-      // Every retained mutation remains replayable; exceeding the budget fails before commit.
-      requireValue(Object.keys(portfolio.mutations).length <= 40000, '当前会话的调查操作记录已满，请开始新会话；已有调查不会删除', 'INVESTIGATION_CAPACITY')
-      portfolioSchema.parse(portfolio)
-      requireValue(Buffer.byteLength(JSON.stringify(portfolio)) <= 32 * 1024 * 1024, '当前会话调查数据已达 32 MiB，请开始新会话；本次变更尚未保存', 'INVESTIGATION_CAPACITY')
-      changed = true
-      return portfolio
-    })
+  /** Records a mutation's replayable result and enforces the session budgets; throws before anything is saved. */
+  function sealMutation(portfolio, mutationKey, requestHash, result) {
+    portfolio.commitSeq++
+    portfolio.mutations[mutationKey] = { hash: requestHash, result: JSON.parse(JSON.stringify(result)) }
+    // Every retained mutation remains replayable; exceeding the budget fails before commit.
+    requireValue(Object.keys(portfolio.mutations).length <= 40000, '当前会话的调查操作记录已满，请开始新会话；已有调查不会删除', 'INVESTIGATION_CAPACITY')
+    const checked = portfolioSchema.parse(portfolio)
+    requireValue(Buffer.byteLength(JSON.stringify(checked)) <= 32 * 1024 * 1024, '当前会话调查数据已达 32 MiB，请开始新会话；本次变更尚未保存', 'INVESTIGATION_CAPACITY')
+    return checked
+  }
+  async function commitSession(sessionId, table, portfolio) {
+    const next = await table.update('state', () => portfolio)
     snapshots.set(sessionId, portfolioSchema.parse(clone(next)))
-    if (changed) for (const listener of listeners.get(sessionId) || []) { try { listener(combinedSeq(sessionId)) } catch {} }
-    return clone(result)
+    for (const listener of listeners.get(sessionId) || []) { try { listener(combinedSeq(sessionId)) } catch {} }
+  }
+  /** One session-only write. Serialised with board writes from the same session. */
+  function mutate(sessionId, key, input, apply, signal) {
+    return withLock(`session:${sessionId}`, async () => {
+      abort(signal)
+      const { table } = await ensure(sessionId)
+      const saved = table.get('state'), requestHash = hash(input), mutationKey = hash(key)
+      const cached = saved.mutations[mutationKey]
+      if (cached) { requireValue(cached.hash === requestHash, '同一个操作 ID 不能用于不同内容', 'INVESTIGATION_IDEMPOTENCY'); return clone(cached.result) }
+      const portfolio = portfolioSchema.parse(clone(saved))
+      const result = apply(portfolio)
+      const next = sealMutation(portfolio, mutationKey, requestHash, result)
+      abort(signal)
+      await commitSession(sessionId, table, next)
+      return clone(result)
+    })
   }
   const store = {
     async read(sessionId, args = {}) {
@@ -637,7 +852,8 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       await scanLegacy()
       const working = [...p.runs].reverse().find(run => run.status === 'running')
       if (['rack', 'source', 'changes'].includes(section)) {
-        const { _review, ...value } = inspectPortfolio(p, args, boardSummary)
+        const named = section === 'source' ? pickSource(p, args.source_id) : undefined
+        const { _review, ...value } = inspectPortfolio(p, named ? { ...args, source_id: named.id } : args, boardSummary)
         if (section === 'rack') value.sources = value.sources.map(source => ({ ...source, content: p.sources.find(s => s.id === source.id)?.content }))
         return value
       }
@@ -647,7 +863,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
           .filter(b => !query || `${b.title} ${b.objective}`.toLowerCase().includes(String(query).toLowerCase()))
         const offset = Math.max(0, Number(cursor) || 0), count = Math.min(128, Math.max(1, Number(limit) || 20))
         return { commitSeq: combinedSeq(sessionId), rackRevision: p.rackRevision, workingBoardId: working?.boardId || null, boards: rows.slice(offset, offset + count).map(row => rowSummary(row, p)), nextCursor: rows.length > offset + count ? offset + count : null,
-          goals: p.goals.slice(-16), citations: citationView(p, p.citations.slice(-16)) }
+          citations: citationView(p, p.citations.slice(-16)) }
       }
       if (section === 'sources') return { commitSeq: p.commitSeq, sources: p.sources.slice(-Math.min(128, Number(limit) || 40)).map(sourceMetadata) }
       const doc = await readBoard(board_id)
@@ -687,7 +903,23 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       if (args.board_id && ['board', 'clues', 'report', 'inbox'].includes(section)) {
         const doc = await readBoard(args.board_id)
         requireValue(doc, '该调查板不存在；先读取调查板目录', 'INVESTIGATION_NOT_FOUND')
-        return inspectPortfolio({ ...p, boards: [doc.board], sources: [...p.sources, ...doc.sources] }, args, boardSummary)
+        return inspectPortfolio({ ...p, boards: [doc.board], sources: overlaySources(p.sources, doc.sources) }, args, boardSummary)
+      }
+      if (section === 'source') {
+        // The saved body may be on a board: another session read it, or this session only found it.
+        const mine = pickSource(p, args.source_id)
+        let source = mine
+        if (!mine?.agentRead) {
+          const boards = args.board_id ? [args.board_id] : libraryState.boards.filter(row => row.sessions.includes(sessionId))
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8).map(row => row.id)
+          for (const boardId of boards) {
+            const doc = await readBoard(boardId)
+            const copy = doc && pickSource({ sources: doc.sources }, mine?.id || args.source_id)
+            if (copy && (copy.agentRead || !source)) source = mine ? mergeSource(copy, mine) : copy
+            if (source?.agentRead) break
+          }
+        }
+        if (source) return inspectPortfolio({ ...p, sources: [source] }, { ...args, source_id: source.id }, boardSummary)
       }
       return inspectPortfolio(p, args, boardSummary)
     },
@@ -716,7 +948,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         const before = new Map(p.sources.map(s => [s.id, s.contentHash]))
         // A browser's legacy cache must never overwrite a newer server bookmark.
         const incoming = importing ? args.sources.filter(raw => !p.sources.some(s =>
-          (sourceIdentity(s) === sourceIdentity(raw) || s.sourceId === (raw.sourceId || raw.id)) && p.rack.some(r => r.source_id === s.id))) : args.sources
+          (s.id === sourceKey(raw) || s.sourceId === (raw.sourceId || raw.id)) && p.rack.some(r => r.source_id === s.id))) : args.sources
         const aliases = ingestSources(p, incoming.map(s => ({ ...s, content: s.content ?? s.excerpt })), 'user-rack', false), added = [], updated = []
         for (const sourceId of new Set(Object.values(aliases))) if (!p.rack.some(item => item.source_id === sourceId)) {
           requireValue(p.rack.length < 512, '档案架已达到 512 份手动收藏，已有资料仍会保留', 'INVESTIGATION_CAPACITY')
@@ -777,12 +1009,12 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
           to.contentRevision++; from.status = 'superseded'; from.mergedInto = to.id; from.contentRevision++
           board.relations = board.relations.map(r => ({ ...r, from: r.from === from.id ? to.id : r.from, to: r.to === from.id ? to.id : r.to })).filter(r => r.from !== r.to)
         }
-        consumeEvidence(board, board.clues.filter(c => updated.includes(c.id)), p)
+        consumeEvidence(board, board.clues.filter(c => updated.includes(c.id)))
         if (args.open_questions !== undefined) board.openQuestions = args.open_questions
         board.knowledgeRevision++; board.updatedAt = now()
         return { board_id: board.id, run_id: run.id, ...(created ? { board_created: true, title: board.title } : {}),
           revision: board.knowledgeRevision, inbox_revision: board.inboxRevision, created_ids: mapping, updated_ids: updated,
-          warnings: board.clues.filter(c => updated.includes(c.id) && c.sources.some(ref => !p.sources.find(s => s.id === ref.source_id)?.agentRead)).map(c => `${c.id} 包含仅检索摘要的来源，尚未读取全文`) }
+          warnings: board.clues.filter(c => updated.includes(c.id) && c.sources.some(ref => { const source = p.sources.find(s => s.id === ref.source_id); return !source || !reading(p, source).agentRead })).map(c => `${c.id} 包含仅检索摘要的来源，尚未读取全文`) }
       }, execution.signal)
     },
     async stage(sessionId, args, execution) {
@@ -802,25 +1034,23 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         const board = boardOf(p, args.board_id)
         checkInboxRevision(board, args.expected_inbox_revision)
         const aliases = ingestSources(p, args.sources || [], 'user-inbox', false)
-        const sourceId = aliases[args.source_id] || args.source_id
-        // Notices name the board's source id, which is what reading the evidence box returns.
-        const sessionSource = p.sources.find(s => s.id === sourceId || s.sourceId === sourceId)
-        const noticeId = isBoardSourceId(sourceId) || !sessionSource ? sourceId : boardSourceId(sessionSource)
-        const sourceTitle = sessionSource?.title || p.sources.find(s => s.id === noticeId)?.title || sourceId
+        const named = aliases[args.source_id] || args.source_id
+        const source = sourceCandidates(p, named, false)[0]
+        const sourceId = source?.id || named, sourceTitle = source?.title || named
         if (args.action !== 'promote') {
           const before = board.inboxRevision
           changeInbox(p, board, [{ action: args.action, source_id: sourceId, note: args.note || '' }], 'user')
-          if (board.inboxRevision !== before) noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: noticeId, action: args.action, title: sourceTitle })
+          if (board.inboxRevision !== before) noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: sourceId, action: args.action, title: sourceTitle })
         }
         else {
-          const item = board.evidenceInbox.find(row => sameSource(p, row.source_id, sourceId) && row.status === 'pending')
+          const item = board.evidenceInbox.find(row => row.source_id === sourceId && row.status === 'pending')
           requireValue(item, '材料已被处理，请刷新证据盒', 'INVESTIGATION_INBOX_CONFLICT')
           requireValue(typeof args.title === 'string' && args.title.trim() && typeof args.detail === 'string' && args.detail.trim(), '先写下线索标题与摘记，再放上证据板')
           const clue = cluePatch(p, board, { title: args.title.trim(), summary: bounded(args.detail.trim(), 480), detail: args.detail.trim(),
             kind: args.kind || 'excerpt', interpretation: args.interpretation || 'question', status: args.interpretation === 'question' ? 'unresolved' : 'active',
             sources: [{ source_id: sourceId }] }, 'user', {})
-          consumeEvidence(board, [clue], p); board.knowledgeRevision++; board.updatedAt = now()
-          noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: noticeId, action: 'promoted', title: clue.title })
+          consumeEvidence(board, [clue]); board.knowledgeRevision++; board.updatedAt = now()
+          noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: sourceId, action: 'promoted', title: clue.title })
           noteUserChange(p, { area: 'board', board_id: board.id, item_id: clue.id, action: 'added', title: clue.title })
           return { board_id: board.id, inbox_revision: board.inboxRevision, clue_id: clue.id }
         }
@@ -835,10 +1065,10 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         requireValue(board.knowledgeRevision === args.expected_revision, '有新线索尚未纳入报告，请重读调查后发布', 'INVESTIGATION_CONFLICT')
         requireValue(Array.isArray(args.clue_ids) && args.clue_ids.length <= 128, 'clue_ids 必须列出报告使用的线索')
         const cited = [...new Set(args.clue_ids)].map(value => { const clue = board.clues.find(c => c.id === value); requireValue(clue && !['retracted', 'superseded'].includes(clue.status), `报告引用的线索 ${value} 已不可用`); return clone(clue) })
-        const sources = p.sources.filter(s => cited.some(c => c.sources.some(ref => ref.source_id === s.id))).map(sourceMetadata)
+        const sources = p.sources.filter(s => cited.some(c => c.sources.some(ref => ref.source_id === s.id))).map(s => sourceCard(p, s))
         const boardSnapshot = boardStateSchema.parse(clone(board))
         boardSnapshot.sources = p.sources.filter(s => board.clues.some(c => c.sources.some(ref => ref.source_id === s.id))
-          || board.evidenceInbox.some(item => item.source_id === s.id)).map(sourceMetadata)
+          || board.evidenceInbox.some(item => item.source_id === s.id)).map(s => sourceCard(p, s))
         const report = reportSchema.parse({ id: `report-${randomUUID()}`, version: board.reports.length + 1, title: args.title,
           summary: args.summary, markdown: args.markdown, publishedAt: now(), runId: run.id,
           basisKnowledgeRevision: board.knowledgeRevision, clues: cited, sources, boardSnapshot })
@@ -950,36 +1180,33 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       const write = working ? (key, input, apply, signal) => boardTransaction(sessionId, working.boardId, key, input, apply, signal)
         : (key, input, apply, signal) => mutate(sessionId, key, input, apply, signal)
       return write(`cite:${execution.callId}`, args, p => {
-        requireValue(Array.isArray(args.sources) && args.sources.length >= 1 && args.sources.length <= 32, 'sources 需要 1–32 份本轮回答实际用到的资料')
-        const refs = resolveReferences(p, args.sources.map(({ note, ...ref }) => ref))
-          .map((ref, index) => ({ ...ref, title: bounded(p.sources.find(row => row.id === ref.source_id)?.title || '', 512),
-            ...(typeof args.sources[index].note === 'string' && args.sources[index].note.trim() ? { note: bounded(args.sources[index].note.trim(), 200) } : {}) }))
+        const list = citeSourceList(args)
+        requireValue(Array.isArray(list) && list.length >= 1 && list.length <= 32, 'sources 需要 1–32 份本轮回答实际用到的资料，格式为 {"sources":[{"source_id":"…"}]}')
+        const { accepted: refs, adjusted, unresolved } = citeReferences(p, list)
+        if (!refs.length) throw investigationError('INVESTIGATION_SOURCE_MISSING',
+          `没有登记任何资料：${JSON.stringify(unresolved)}。source_id 用检索或阅读结果里的 document_uid（doc_ 开头）或完整标题；只登记本会话实际检索或阅读过的资料。`)
         const turn = bounded(String(execution.turnId ?? ''), 64)
         const previous = p.citations.find(row => row.turn === turn)
-        const merged = [...new Map([...(previous?.sources || []), ...refs].map(ref => [JSON.stringify([ref.source_id, ref.line_start, ref.line_end]), ref])).values()].slice(0, 64)
+        const unique = [...new Map([...(previous?.sources || []), ...refs].map(ref => [JSON.stringify([ref.source_id, ref.line_start, ref.line_end]), ref])).values()]
+        // A whole-source entry adds nothing next to an entry for specific lines of the same source.
+        const merged = unique.filter(ref => ref.line_start || !unique.some(other => other.source_id === ref.source_id && other.line_start)).slice(0, 64)
         p.citations = [...p.citations.filter(row => row.turn !== turn), { turn, at: now(), sources: merged }].slice(-512)
         const run = [...p.runs].reverse().find(row => row.turnId === turn && row.status === 'running')
         const board = run && p.boards.find(row => row.id === run.boardId)
         let staged = 0
         if (board) {
           const before = board.inboxRevision
-          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !board.evidenceInbox.some(item => sameSource(p, item.source_id, id) && item.status !== 'removed'))
-          if (fresh.length) changeInbox(p, board, fresh.slice(0, 20).map(id => ({ action: 'add', source_id: id,
+          // Already in the box, already on the board, or taken out by the user: the citation stands, the box is left alone.
+          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !board.evidenceInbox.some(item => item.source_id === id
+            && (item.status !== 'removed' || item.removedBy === 'user'))).slice(0, 20)
+          if (fresh.length) changeInbox(p, board, fresh.map(id => ({ action: 'add', source_id: id,
             note: refs.find(ref => ref.source_id === id)?.note || '回答用到的资料' })), 'agent')
           staged = board.inboxRevision === before ? 0 : fresh.length
         }
-        return { turn, cited: merged.length, ...(board ? { board_id: board.id, staged } : {}) }
+        return { turn, cited: merged.length, ...(board ? { board_id: board.id, staged } : {}),
+          ...(adjusted.length ? { adjusted, adjusted_note: '超出实际已读范围的行号已收窄或去掉，资料本身已登记；无需重试。' } : {}),
+          ...(unresolved.length ? { unresolved, unresolved_note: '这些资料未登记；其余已登记。确实用到时改用 candidates 中的 source_id 单独登记。' } : {}) }
       }, execution.signal)
-    },
-    /** The latest recorded goal, from the loaded snapshot; undefined before the session loads. */
-    latestGoal(sessionId) { return snapshots.get(sessionId)?.goals?.at(-1)?.goal },
-    async setGoal(sessionId, turnId, goal) {
-      const turn = bounded(String(turnId ?? ''), 64), text = bounded(String(goal || '').trim(), 200)
-      requireValue(turn && text, '调查目标需要轮次与内容')
-      return mutate(sessionId, `goal:${turn}:${hash(text)}`, { turn, text }, p => {
-        p.goals = [...p.goals.filter(row => row.turn !== turn), { turn, goal: text, at: now() }].slice(-256)
-        return { turn, goal: text }
-      })
     },
     async endTurn(sessionId, turnId, outcome) {
       // An open may still be committing when cancellation closes the turn.

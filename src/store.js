@@ -1095,6 +1095,24 @@ export class CorpusStore {
     return key ? [...(this.looseTitleIndex().get(key) ?? [])] : []
   }
 
+  /**
+   * 省略了活动或章节前缀的标题（如“旧回忆 · 行动后”）：返回以“ · ”加该标题结尾的完整标题。
+   * 只在间隔号边界上匹配，避免“回忆 · 行动后”误中“不错的回忆 · 行动后”。
+   */
+  suffixTitleMatches(title) {
+    const norm = (value) => String(value ?? '').normalize('NFKC').replace(/\s*[·・•]\s*/gu, ' · ').replace(/\s+/gu, ' ').trim()
+    const wanted = norm(title)
+    if (!wanted || wanted.length < 2) return []
+    const suffix = ` · ${wanted}`
+    const matches = []
+    for (const [candidate, ids] of this.naturalTitleIndex) {
+      if (!ids.some((documentId) => this.isPreferredNaturalDocument?.(documentId) !== false)) continue
+      if (norm(candidate).endsWith(suffix)) matches.push(candidate)
+      if (matches.length > 8) break
+    }
+    return matches
+  }
+
   /** 读取失败时给出最接近的完整标题候选（最多 limit 条）。 */
   suggestTitles(title, limit = 5) {
     const key = looseTitleKey(title)

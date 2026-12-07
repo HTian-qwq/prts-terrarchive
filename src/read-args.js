@@ -41,6 +41,43 @@ export function normalizeReadArguments(raw, { sections = [] } = {}) {
   const args = dropEmptyPlaceholders(raw, { zeroFields: ZERO_FIELDS })
   if (!args || typeof args !== 'object' || Array.isArray(args)) return { args, guidance: '' }
   const notes = []
+  // corpus_search filters copied into a read: the target already names its game and type.
+  const filters = ['games', 'resource_types', 'character_names', 'speakers'].filter((key) => args[key] !== undefined)
+  if (filters.length && readTargets(args).length) {
+    for (const key of filters) delete args[key]
+    notes.push(`参数适配：${filters.join('、')} 是 corpus_search 的过滤条件，corpus_read 不使用，已忽略；目标资料本身已确定游戏与类型。`)
+  }
+  // A game prefix copied from a display title ("终末地 · 基地解围") is not part of a collection or activity name.
+  for (const key of ['collection_name', 'activity_name']) {
+    if (typeof args[key] !== 'string') continue
+    const name = args[key].trim().replace(/^(?:终末地|明日方舟)\s*[·・•]\s*/u, '')
+    if (name && name !== args[key]) { notes.push(`参数适配：${key} 已去掉游戏前缀，按“${name}”读取。`); args[key] = name }
+  }
+  // The human citation the tools print — 《完整标题》第 N 行 / 第 N-M 行, or 《完整标题》#LN-M — reads like a handle.
+  if (typeof args.citation === 'string' && !parseCitation(args.citation)) {
+    const human = /《([^《》]+)》\s*(?:第\s*(\d+)(?:\s*[-–~至]\s*(\d+))?\s*行|#L(\d+)(?:\s*-\s*L?(\d+))?)/u.exec(args.citation)
+    if (human) { human[2] ??= human[4]; human[3] ??= human[5] }
+    if (human && args.title === undefined && args.document_uid === undefined) {
+      const start = Number(human[2]), end = human[3] ? Math.max(start, Number(human[3])) : start
+      delete args.citation
+      Object.assign(args, { title: human[1].trim(), line: start, before: 0, after: end - start })
+      notes.push(`参数适配：citation 是展示引文，已按 title=“${human[1].trim()}” 第 ${start}${end > start ? `–${end}` : ''} 行读取；句柄格式为 doc_…#L行号。`)
+    }
+  }
+  // A display title in document_uid of a document read: the title is the target.
+  if (typeof args.document_uid === 'string' && !/^doc_[A-Za-z0-9_-]{16}$/u.test(args.document_uid.trim())
+      && args.title === undefined && (args.mode === undefined || args.mode === 'document')
+      && /[\u3400-\u9fff·]/u.test(args.document_uid)) {
+    args.title = args.document_uid.trim()
+    delete args.document_uid
+    notes.push(`参数适配：document_uid 填的是展示标题，已改按 title=“${args.title}” 读取；document_uid 只接受 doc_ 开头的定位。`)
+  }
+  for (const key of ['before', 'after']) {
+    if (typeof args[key] === 'number' && args[key] > 100) {
+      notes.push(`参数适配：${key}=${args[key]} 超过单次上限 100，已按 100 读取；更多内容用结果里的续页继续。`)
+      args[key] = 100
+    }
+  }
   if (args.line === undefined) {
     if (args.before === 0) delete args.before
     if (args.after === 0) delete args.after

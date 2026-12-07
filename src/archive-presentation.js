@@ -46,6 +46,11 @@ const MAX_PENDING_BYTES = 2 * 1024 * 1024
 const MAX_PENDING_CALLS = 64
 const PENDING_LIFETIME_MS = 5 * 60 * 1000
 const receiptIdentity = (value, max = 1024) => typeof value === 'string' && value.length <= max ? value : ''
+/**
+ * The enclosing run_code execution's token. DSH 0.2.3 passes `parent` as
+ * `{ token, environment }`; earlier hosts pass the token itself.
+ */
+const parentToken = (parent) => parent !== null && typeof parent === 'object' && 'token' in parent ? parent.token : parent
 
 /** Keep the log extension as bounded as the native presentationMeta contract. */
 function boundedReceiptMeta(value) {
@@ -145,7 +150,7 @@ export function installArchivePtcReceipts(ctx, readMetadata) {
       if (oldest === undefined) break
       drop(state, oldest)
     }
-    state.items.set(callId, { parent: exec.parent, tool: exec.name, meta, bytes, time: now })
+    state.items.set(callId, { parent: parentToken(exec.parent), tool: exec.name, meta, bytes, time: now })
     state.bytes += bytes
   })
   ctx.on('tools/ptc-dispatch-log', async (dispatch, next) => {
@@ -282,6 +287,8 @@ export function timelineArchivePresentation(value) {
     id: idFor('local', value.data_version, event.source_marker || [event.activity_name, event.time, event.event]),
     title: text(`${event.activity_name || event.activity_names?.join('、') || '泰拉年表'} · ${event.time || '事件'}`, 512),
     kind: 'timeline', origin: 'local', state: 'found', excerpt: text(event.event),
+    // The marker the result prints (年表出处:tle_…): what a model copies when it cites the entry.
+    ...(event.source_marker ? { sourceRef: text(event.source_marker, 2048) } : {}),
     ...(version(value.data_version) ? { dataVersion: value.data_version } : {}),
   })), value.data_version)
 }

@@ -49,7 +49,6 @@ import { createSharedState } from './state.js'
 import { applyUi } from './ui.js'
 import { acquireInvestigationStore, legacySessionsFromStorageDir } from './investigation-store.js'
 import { mountInvestigationTools } from './investigation-tools.js'
-import { mountInvestigationGoals } from './investigation-goal.js'
 import { mountWebGuidance } from './web-guidance.js'
 import { attachLocalSourceMappings } from './source-map.js'
 import { projectCloudInspect, projectCloudSearch } from './cloud-projection.js'
@@ -703,8 +702,9 @@ async function modelReadToContract(args = {}, store, enabledGames = ['arknights'
     'segment', 'material', 'game', 'activity_name', 'collection_name', 'content_types',
     'line', 'start_line', 'position', 'mode', 'section', 'before', 'after', 'max_lines', 'max_chars',
     'reuse', 'citation', 'data_version'])
-  if (Object.keys(args).some((key) => !allowed.has(key))) {
-    throw Object.assign(new Error('corpus_read 包含不支持的参数'), { code: 'INVALID_REQUEST' })
+  const unsupported = Object.keys(args).filter((key) => !allowed.has(key))
+  if (unsupported.length) {
+    throw Object.assign(new Error(`corpus_read 不支持参数 ${unsupported.join('、')}；可用参数：${[...allowed].join('、')}。`), { code: 'INVALID_REQUEST' })
   }
   args = rerouteStreamLocator(args, store, enabledGames, notes)
 
@@ -1250,6 +1250,15 @@ export async function apply(ctx, config = {}) {
         await requireLocalCorpus(store)
         let { args, guidance: argumentGuidance } = normalizeReadArguments(rawArgs,
           { sections: WIKI_SECTION_VALUES })
+        // A title written without its activity or chapter prefix reads the one full title it completes.
+        if (typeof args?.title === 'string' && args.document_uid === undefined) {
+          const exact = await store.getDocumentByTitle(args.title.trim()).catch(() => true)
+          const completions = exact ? [] : store.suffixTitleMatches?.(args.title) ?? []
+          if (completions.length === 1) {
+            argumentGuidance = [argumentGuidance, `标题补全：“${args.title.trim()}”不是完整标题，唯一匹配“${completions[0]}”，已按它读取。`].filter(Boolean).join('\n')
+            args = { ...args, title: completions[0] }
+          }
+        }
         const snapshot = corpusVersionSnapshot(store)
         const evidenceState = evidenceStates.forExecution(exec, store.scopeFingerprint ?? store.dataVersion)
         let contract
@@ -1444,11 +1453,7 @@ export async function apply(ctx, config = {}) {
     const handle = acquireInvestigationStore(investigationCtx.storageDomain, { legacySessions: () => legacySessionsFromStorageDir(join(dshHome, 'storages')) })
     shared.investigations = handle.service
     investigationCtx.effect(() => () => { if (shared.investigations === handle.service) shared.investigations = null; return handle.release() }, 'prts: investigations')
-    if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => {
-      // Goal writing needs the host LLM runtime; without it the workbench simply shows no goal.
-      toolCtx.inject(['llm'], llmCtx => mountInvestigationGoals(llmCtx, handle.service))
-      return mountInvestigationTools(toolCtx, handle.service)
-    })
+    if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => mountInvestigationTools(toolCtx, handle.service))
   })
   if (enableTools) await ctx.inject(['tools', 'systemPrompt'], async toolCtx => {
     mountWebGuidance(toolCtx)

@@ -869,14 +869,18 @@ corpusTest('v4 facade：可穷尽按文档搜索、完整 Wiki 字段、自然�
   } finally { dispose() }
 })
 
-corpusTest('v4 读取定位：标题误填 UID 时明确纠错，合法 UID 与自然标题仍可读取', async () => {
+corpusTest('v4 读取定位：整篇读取时标题误填 UID 按标题读取并说明；连续阅读仍明确纠错；合法 UID 与自然标题仍可读取', async () => {
   const plugin = await import('../src/index.js')
   const { registered, ctx, dispose } = makeCtx()
   await plugin.apply(ctx, LOCAL_CONFIG)
   try {
     const readTool = registered.find((item) => item.name === 'corpus_read')
     const title = '切尔诺伯格-龙门事件 / 实体资料'
-    for (const mode of ['document', 'activity', 'collection']) {
+    const rerouted = await readTool.execute({ document_uid: title, mode: 'document', max_chars: 60000 },
+      { agent: {}, callId: 'title-as-uid-document' })
+    assert.equal(rerouted.primary.title, title)
+    assert.match(rerouted.guidance, /document_uid 填的是展示标题/u)
+    for (const mode of ['activity', 'collection']) {
       await assert.rejects(() => readTool.execute({ document_uid: title, mode, max_chars: 60000 },
         { agent: {}, callId: `title-as-uid-${mode}` }),
       error => error.code === 'INVALID_REQUEST' && /doc_/u.test(error.message)

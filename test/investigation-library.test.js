@@ -6,13 +6,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInvestigationStore, LIBRARY_MIGRATION, legacySessionsFromStorageDir, portfolioSchema } from '../src/investigation-store.js'
 
-function memoryFacility(seed = {}) {
+/** `fail(name, op)` returning true makes that write reject, as a full disk would. */
+function memoryFacility(seed = {}, fail = () => false) {
   const values = new Map(Object.entries(seed))
   return { values, async open(spec) {
     let tail = Promise.resolve()
     const schema = Object.values(spec.tables)[0].valueSchema
-    const table = { get: () => values.get(spec.name), put: async (_k, v) => { values.set(spec.name, structuredClone(schema.parse(v))) },
-      update(_k, op) { const p = tail.then(async () => { const v = schema.parse(op(values.get(spec.name))); values.set(spec.name, structuredClone(v)); return structuredClone(v) }); tail = p.catch(() => {}); return p } }
+    const refuse = op => { if (fail(spec.name, op)) throw new Error('disk full') }
+    const table = { get: () => values.get(spec.name), put: async (_k, v) => { refuse('put'); values.set(spec.name, structuredClone(schema.parse(v))) },
+      update(_k, op) { const p = tail.then(async () => { const v = schema.parse(op(values.get(spec.name))); refuse('update'); values.set(spec.name, structuredClone(v)); return structuredClone(v) }); tail = p.catch(() => {}); return p } }
     return { table: () => table, close: async () => {} }
   } }
 }
@@ -44,7 +46,7 @@ test('a board started in one session is listed, continued and cited from another
   const fromA = await store.read('A', { board_id: started.board_id })
   assert.deepEqual(fromA.board.clues.map(c => c.title), ['甲证据', '乙证据'])
   assert.deepEqual(fromA.sources.map(s => s.title).sort(), ['乙', '甲'])
-  assert(fromA.board.clues.every(c => c.sources.every(ref => /^S[0-9a-f]{12}$/.test(ref.source_id))))
+  assert.deepEqual(fromA.board.clues.map(c => c.sources[0].source_id), ['document:v1:doc_a', 'document:v1:doc_b'], 'clues cite the same ids both sessions hold')
   assert.equal(fromA.sessionCount, 2)
   assert.equal(store.peek('B').boards[0].id, started.board_id)
 
@@ -109,7 +111,7 @@ test('the first library listing migrates every legacy session that saved boards,
   assert.deepEqual(listed.boards.map(row => row.id), ['B-legacy'], 'a brand-new session sees boards saved by sessions it never opened')
 })
 
-test('boards saved inside a session move to the library once, with references rewritten', async () => {
+test('boards saved inside a session move to the library once, and numbered sources take their identity as id', async () => {
   const hash = value => createHash('sha256').update(value).digest('hex')
   const source = { ...read('doc_old', '旧资料'), id: 'R0001', sourceId: 'document:v1:doc_old', kind: 'story', origin: 'local', excerpt: '', callId: 'read',
     updatedAt: new Date().toISOString(), contentHash: 'x', ranges: [{ start: 1, end: 20 }], fragments: [] }
@@ -128,7 +130,7 @@ test('boards saved inside a session move to the library once, with references re
   assert.deepEqual(listed.boards.map(row => [row.id, row.inThisSession]), [['B-legacy', true]])
   const moved = await store.read('other', { board_id: 'B-legacy' })
   const boardSource = moved.sources[0].id
-  assert.match(boardSource, /^S[0-9a-f]{12}$/)
+  assert.equal(boardSource, 'document:v1:doc_old')
   assert.equal(moved.board.clues[0].sources[0].source_id, boardSource)
   assert.equal(moved.board.evidenceInbox[0].source_id, boardSource)
   assert.equal(moved.board.reports[0].sources[0].id, boardSource)
@@ -141,4 +143,140 @@ test('boards saved inside a session move to the library once, with references re
   const reopened = createInvestigationStore(facility)
   assert.equal((await reopened.read('old')).boards.length, 1)
   await reopened.close()
+})
+
+
+test('a line is citable when this session or the board holds it as read; nobody-read lines are not', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  await store.recordSources('A', [read('doc_a', '甲', 20)], 'read-a')
+  const board = await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [clue('甲证据', 'doc_a')] }, exec('a1'))
+  // B read only the first five lines itself; lines 15–16 were verified on the board by A.
+  await store.recordSources('B', [read('doc_a', '甲', 5)], 'read-b')
+  const lines = (line_start, line_end) => [{ source_id: 'doc_a', line_start, line_end }]
+  const cited = await store.update('B', { board_id: board.board_id, expected_revision: 1, clues: [clue('板上已核验', 'doc_a', { sources: lines(15, 16) })] }, exec('b1', 2))
+  assert.equal(cited.revision, 2)
+  assert.deepEqual(cited.warnings, [])
+  await assert.rejects(store.update('B', { board_id: board.board_id, expected_revision: 2, clues: [clue('无人读过', 'doc_a', { sources: lines(30, 31) })] }, exec('b2', 2)),
+    { code: 'INVESTIGATION_SOURCE_UNREAD' })
+  // Outside that board, B's own reading is all that counts.
+  const own = await store.cite('B', { sources: lines(15, 16) }, exec('b3', 9))
+  assert.equal(own.adjusted[0].read_ranges, '1–5', 'answer citations count only the session’s own reading')
+  assert.equal((await store.read('B', { section: 'sources' })).sources[0].lineEnd, 5, 'the board does not rewrite what the session itself read')
+})
+
+test('the Agent reads a source body kept on a board, by the id the board lists or by document_uid', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  await store.recordSources('A', [read('doc_a', '甲')], 'read-a')
+  const board = await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [clue('甲证据', 'doc_a')] }, exec('a1'))
+  const listed = await store.inspect('B', { board_id: board.board_id, section: 'clues' })
+  const sourceId = listed.clues[0].sources[0].source_id
+  assert.equal(sourceId, listed.sources[0].id)
+  assert.equal(sourceId, (await store.read('A', { section: 'sources' })).sources[0].id, 'one id in the session that read it and on the board')
+  for (const key of [sourceId, 'doc_a', '甲']) {
+    const body = await store.inspect('B', { section: 'source', source_id: key, board_id: board.board_id })
+    assert.match(body.source.content, /甲第3行/, `by ${key}`)
+    assert.equal(body.source.agentRead, true)
+  }
+  await assert.rejects(store.inspect('B', { section: 'source', source_id: 'doc_a' }), { code: 'INVESTIGATION_NOT_FOUND' }, 'a session that never used the board names it')
+  // Once B has worked on the board, the board is searched without being named.
+  await store.update('B', { board_id: board.board_id, expected_revision: 1, clues: [clue('复用', 'doc_a')] }, exec('b1', 2))
+  assert.match((await store.inspect('B', { section: 'source', source_id: 'doc_a' })).source.content, /甲第3行/)
+})
+
+test('a failed board write leaves the session as it was, so the same request can be retried', async t => {
+  let failing = false
+  const facility = memoryFacility({}, (name, op) => failing && name.startsWith('prts_board_') && op === 'put')
+  const store = createInvestigationStore(facility)
+  t.after(() => store.close())
+  const cards = { migration_id: 'legacy-1', cards: [{ id: 'c1', title: '旧卡片', body: '内容', kind: 'note' }] }
+  failing = true
+  await assert.rejects(store.importLegacy('S', cards), /disk full/)
+  await assert.rejects(store.createUserBoard('S', { mutation_id: 'new', title: '没建成的板' }), /disk full/)
+  assert.equal(store.reviewSummary('S').pending_count, 0, 'no notice points at a board that was never saved')
+  failing = false
+  const imported = await store.importLegacy('S', cards)
+  assert.equal(imported.imported, true, 'the cards are imported by the retry, not marked as already migrated')
+  assert.equal((await store.read('S', { board_id: imported.board_id })).board.clues[0].title, '旧卡片')
+  assert.deepEqual(await store.importLegacy('S', cards), imported, 'and a repeat of the successful request replays its result')
+})
+
+test('a session commit that fails after the board was written takes the board write back', async t => {
+  let failing = false
+  const facility = memoryFacility({}, (name, op) => failing && name.startsWith('prts_inv_') && name !== 'prts_inv_library' && op === 'update')
+  const store = createInvestigationStore(facility)
+  t.after(() => store.close())
+  await store.recordSources('A', [read('doc_a', '甲')], 'read-a')
+  const board = await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [] }, exec('a1'))
+  const args = { board_id: board.board_id, expected_revision: 1, clues: [clue('甲证据', 'doc_a')] }
+  failing = true
+  await assert.rejects(store.update('A', args, exec('a2')), /disk full/)
+  await assert.rejects(store.update('A', { new_board: { title: '另一块', objective: '目标' }, clues: [] }, exec('a3')), /disk full/)
+  failing = false
+  const listing = await store.read('A')
+  assert.deepEqual(listing.boards.map(row => [row.title, row.knowledgeRevision]), [['话题', 1]], 'neither the half-written revision nor the unrecorded board remains')
+  assert.equal((await store.update('A', args, exec('a2'))).revision, 2, 'the retry applies once')
+})
+
+test('numbered sources of an earlier build are renamed everywhere, and their old numbers still resolve', async t => {
+  const hash = value => createHash('sha256').update(value).digest('hex')
+  const legacy = legacyPortfolio('old')
+  legacy.sources.push({ ...legacy.sources[0], id: 'R0002', sourceId: 'https-page', documentId: undefined, documentUid: undefined, dataVersion: undefined,
+    title: '网页', origin: 'web', url: 'https://example.com/page#top', agentRead: false, state: 'found', ranges: [], lineStart: undefined, lineEnd: undefined })
+  legacy.nextSource = 3
+  legacy.rack = [{ source_id: 'R0002', addedAt: 't' }]
+  legacy.boards[0].evidenceInbox = [{ source_id: 'R0002', note: '用户放入', status: 'pending', addedBy: 'user', addedAt: 't', updatedAt: 't', clueIds: [] }]
+  legacy.boards[0].inboxRevision = 1
+  legacy.attention = [{ key: JSON.stringify(['inbox', 'B-old', 'R0002']), area: 'inbox', board_id: 'B-old', item_id: 'R0002', title: '网页', action: 'add', revision: 3, updated_at: 't' }]
+  legacy.citations = [{ turn: '1', at: 't', sources: [{ source_id: 'R0001', line_start: 2, line_end: 3 }] }]
+  const name = `prts_inv_${hash('old').slice(0, 32)}`
+  const facility = memoryFacility({ [name]: portfolioSchema.parse(legacy) })
+  const store = createInvestigationStore(facility)
+  t.after(() => store.close())
+  await store.prepare('old')
+  const saved = facility.values.get(name)
+  const page = saved.sources.find(source => source.origin === 'web').id
+  assert.deepEqual(saved.sources.map(source => source.id), ['document:v1:doc_old', page])
+  assert.match(page, /^web:[0-9a-f]{32}$/)
+  assert.deepEqual(saved.rack.map(item => item.source_id), [page])
+  assert.equal(saved.citations[0].sources[0].source_id, 'document:v1:doc_old')
+  assert.deepEqual(saved.legacySourceIds, { R0001: 'document:v1:doc_old', R0002: page })
+  // The notice the user left before the upgrade is answered by reading the evidence box.
+  assert.equal(store.reviewSummary('old').pending_count, 1)
+  const inbox = await store.inspect('old', { board_id: 'B-old', section: 'inbox' })
+  assert.deepEqual(inbox.items.map(item => item.source_id), [page])
+  await store.acknowledge('old', inbox._review, 'ack')
+  assert.equal(store.reviewSummary('old').pending_count, 0)
+  // A turn that still has the old number in its transcript can keep using it.
+  const before = await store.inspect('old', { board_id: 'B-old', section: 'board' })
+  const updated = await store.update('old', { board_id: 'B-old', expected_revision: before.revision, clues: [clue('沿用旧编号', 'R0001')] }, exec('u1', 4))
+  assert.equal((await store.read('old', { board_id: 'B-old' })).board.clues.at(-1).sources[0].source_id, 'document:v1:doc_old')
+  assert.equal(updated.revision, before.revision + 1)
+  await store.close()
+  const reopened = createInvestigationStore(facility)
+  await reopened.prepare('old')
+  assert.equal(facility.values.get(name).sources.length, 2, 'reopening renames nothing further')
+  await reopened.close()
+})
+
+test('a board record whose sources carry other ids is read under their identity', async t => {
+  const facility = memoryFacility()
+  const first = createInvestigationStore(facility)
+  await first.recordSources('A', [read('doc_a', '甲')], 'read-a')
+  const made = await first.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [clue('甲证据', 'doc_a')] }, exec('a1'))
+  await first.close()
+  // Rewrite the saved record the way a build that numbered board sources separately left it.
+  const record = [...facility.values.keys()].find(name => name.startsWith('prts_board_'))
+  const doc = facility.values.get(record)
+  doc.sources[0].id = 'S0123456789ab'
+  doc.board.clues[0].sources[0].source_id = 'S0123456789ab'
+  const second = createInvestigationStore(facility)
+  t.after(() => second.close())
+  const view = await second.read('A', { board_id: made.board_id })
+  assert.equal(view.sources[0].id, 'document:v1:doc_a')
+  assert.equal(view.board.clues[0].sources[0].source_id, 'document:v1:doc_a')
+  // The next write saves the record under those ids.
+  await second.update('A', { board_id: made.board_id, expected_revision: 1, clues: [clue('再一条', 'doc_a')] }, exec('a2'))
+  assert.deepEqual(facility.values.get(record).sources.map(source => source.id), ['document:v1:doc_a'])
 })
