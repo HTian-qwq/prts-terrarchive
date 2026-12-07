@@ -112,7 +112,7 @@ All options are listed in [docs/development.md](docs/development.md#配置项).
 - **PRTS Agent** — PRTS terminal style.
 - **Endfield AIC** — Endfield terminal style with a 3D map; models and textures ship with the plugin.
 - **Rhine Lab Archive** — a 3D workspace with a retrieval array, investigation boards, evidence inboxes and an archive rack.
-  Investigation tools are enabled only with this skin; switching skins keeps saved clues and reports. See the [workspace guide](docs/rhine-lab.md).
+  Investigation tools are available with every skin; this one adds the 3D view and editor. Switching skins keeps saved clues and reports. See the [workspace guide](docs/rhine-lab.md).
 
 ## Troubleshooting
 
