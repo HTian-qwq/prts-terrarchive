@@ -1454,9 +1454,12 @@ function applyWebAssets(ctx, shared) {
   const webServer = ctx.webServer
   const registerAsset = (route) => webServer.register({
     ...route,
-    handler: (req, res) => {
-      // Match /api admission before serving legacy paths. Older Connection
-      // providers expose no admit helper and retain their static-asset behavior.
+    handler: (req, res, peer) => {
+      // A WebServer that admits routes itself passes the admitted Peer; DSH 0.2.3's
+      // Connection also rejects a second admit from this scope. Older carriers pass
+      // no Peer, so match /api admission here; providers without admit keep their
+      // static-asset behavior.
+      if (peer !== undefined) return route.handler(req, res)
       const admission = ctx.connection.admit?.(req)
       if (admission && 'rejection' in admission) {
         res.writeHead(admission.rejection); res.end(); return

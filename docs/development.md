@@ -121,6 +121,13 @@ presets/                 PRTS 模式声明与旧版预设初始化
 - 最低运行时：DSH `0.2.0-rc.1`（`package.json` 的 `engines.dsh`），Node.js 22.19。
 - 已对照 DSH `0.2.1-rc.2` 源码核对工具注册、systemPrompt 上下文、连接层 Fetch 路由、技能、preset 与客户端模块协议。
   0.2.1 起精确 Fetch 路由只放行 owner 主体，桌面端需显式声明；PTC 子调用的 `presentationMeta` 不被客户端读取，证据卡仍由插件回执提供。
+- 已对照 DSH `0.2.3-alpha.4` 源码核对上述接口，并在该源码上跑通全部依赖 `PRTS_DSH_SOURCE_DIR` 的测试（真实 Loader、Tools、SystemPrompt、Storage、WebServer 认证与宿主组件的四皮肤浏览器回归）；完整 Host 启动尚未在该版本上实机运行：
+  - 0.2.3 起 `ToolExecution.parent` 是 `{ token, environment }`，PTC 回执同时兼容新旧两种形态；
+  - WebServer 自己完成路由准入并把 Peer 传给处理函数，旧版资源路径不再重复调用 `connection.admit`（0.2.3 中重复调用会抛错并返回 400）；
+  - 「设置 → 内置插件」及 `@deepseek-ai/dsh-client-ui-settings-plugins` 已删除，插件只使用 `settings.section`；
+  - DSH 0.2.3 要求 Node.js `^24.22.3 || >=26.13.1`，并改为 React 19；
+  - 新版 slot 输出外多了 `[data-slot-item]` / `[data-slot-children]` / `[data-slot-factory]` 包裹层；皮肤回归测试已在新版宿主组件上通过。
+- 在宿主源码上运行兼容测试：先在 DSH 检出里 `pnpm install`，再设置 `PRTS_DSH_SOURCE_DIR=<DSH 检出>` 与 `PRTS_PLAYWRIGHT_MODULE=<playwright 入口>` 运行 `npm test`；测试夹具同时支持 0.2.2 与 0.2.3 的源码布局。
 - 历史上在 DSH `0.1.2-alpha.1` / `alpha.2`（web）做过真机验证，并针对 `0.1.7-rc.2` 用真实 Cordis、Tools、SystemPrompt、Storage 与官方网页工具验证过作用域、工具回执、调查恢复与服务释放；四种皮肤做过浏览器回归。
 - 当前版本的完整 Host 启动与 Windows Electron 实机端到端验证仍待完成。
 - 插件依赖宿主内部接口（`ctx.tools`、`system-prompt/assemble`、Connection Fetch、agent 预设、客户端 slots / theme）。
