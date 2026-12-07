@@ -200,7 +200,8 @@ export function mountInvestigationBoard(host: HTMLElement, options: Options) {
     // The inbox is editable live state; historical views expose saved clues only.
     inbox.setData(selectedVersion?null:board,selectedVersion?[]:sourceRows);
     const value=selectedId;picker.replaceChildren();
-    for(const row of catalog){const option=el('option','',`${row.title} · ${row.clueCount} 条线索`);option.value=row.id;picker.append(option);}picker.value=value;
+    if(!value&&catalog.length){const option=el('option','','选择已有调查板…');option.value='';picker.append(option);}
+    for(const row of catalog){const option=el('option','',`${row.title} · ${row.clueCount} 条线索${row.inThisSession===false?' · 其他会话':''}`);option.value=row.id;picker.append(option);}picker.value=value;
     picker.disabled=!catalog.length||!!saving||loading;picker.hidden=!catalog.length;empty.hidden=!!board;directory.disabled=!board;
     follow.disabled=add.disabled=!!saving||loading;
     follow.hidden=!selectedVersion&&(!workingId||workingId===selectedId);
@@ -223,7 +224,9 @@ export function mountInvestigationBoard(host: HTMLElement, options: Options) {
     options.onRackRevision?.(directory.rackRevision || 0);
     const oldId=board?.id||'';
     if(followWorking&&workingId)selectedId=workingId;
-    if(!catalog.some(b=>b.id===selectedId))selectedId=workingId||catalog[0]?.id||'';
+    // The library holds every session's boards. Only a board this session has used opens by itself;
+    // boards from other sessions stay in the picker until the user chooses one.
+    if(!catalog.some(b=>b.id===selectedId))selectedId=workingId||catalog.find(b=>b.inThisSession)?.id||'';
     let result:any=null;
     if(selectedId){result=await request('get',{board_id:selectedId});if(disposed||epoch!==loadEpoch)return;}
     if(oldId!==selectedId){
@@ -354,7 +357,7 @@ export function mountInvestigationBoard(host: HTMLElement, options: Options) {
     }catch{}
     try{await migrate();if(generation!==aborter||disposed)return;await refresh(true);if(generation===aborter&&!disposed)void loop(generation);}catch(error){if(generation===aborter&&!disposed){fail(error);void loop(generation);}}
   }
-  picker.onchange=()=>{selectedId=picker.value;followWorking=false;page=0;savePreference(0);void refresh(true).catch(fail);};
+  picker.onchange=()=>{if(!picker.value)return;selectedId=picker.value;followWorking=false;page=0;savePreference(0);void refresh(true).catch(fail);};
   history.onchange=()=>{void selectVersion(Number(history.value)).catch(fail);};
   follow.onclick=()=>{void (async()=>{
     const generation=aborter;

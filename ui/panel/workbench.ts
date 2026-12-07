@@ -21,7 +21,7 @@ export interface WorkbenchHandle extends PageHandle {
 }
 
 type View = 'turn' | 'rack' | 'boards';
-interface BoardSummary { id: string; title: string; objective: string; clueCount: number; reportVersion: number; reportStale: boolean; pendingEvidenceCount: number; updatedAt: string; run?: { status: string } | null; inThisSession?: boolean; sessionCount?: number }
+interface BoardSummary { id: string; title: string; objective: string; clueCount: number; reportVersion: number; reportStale: boolean; pendingEvidenceCount: number; updatedAt: string; run?: { status: string; turnId?: string } | null; inThisSession?: boolean; sessionCount?: number }
 interface ClueSource { id: string; title: string; kind?: string; origin?: string; documentId?: string; sourceRef?: string; url?: string; dataVersion?: string; lineStart?: number }
 interface Clue { id: string; kind: string; title: string; summary: string; detail: string; interpretation: string; status: string; importance: string; sources: { source_id: string; quote?: string; line_start?: number; line_end?: number }[]; authoredBy: string }
 interface Relation { id: string; from: string; to: string; type: string; label: string }
@@ -70,10 +70,11 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   let active: View = 'turn', snapshot: InvestigationSnapshot | undefined = options.snapshot, disposed = false;
   let rendered = '', rackFilter = '', expandedFound = false;
   let boards: BoardSummary[] = [], boardsLoaded = false, boardsError = '', openBoard: string | null = null;
-  let goals: { turn: string; goal: string }[] = [];
   let citations: Citation[] = [];
   let boardDetail: { overview: any; clues: Clue[]; relations: Relation[]; sources: Map<string, ClueSource>; report?: any } | null = null;
   let boardController: AbortController | undefined, watchController: AbortController | undefined, commitSeq = 0;
+  /** The store revision the loaded listing reflects; -1 until a listing has loaded. */
+  let cursor = -1;
 
   const sourceRow = (source: ArchiveSource, tier?: string) => {
     const readable = hasLocator(source) || !!source.url;
@@ -322,12 +323,19 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     if (s?.running) status.append(node('span', 'prts-spinner'));
     status.append(node('span', `prts-wb-phase is-${phase || 'idle'}`, OUTCOMES[phase || ''] || PHASES[phase || 'idle'] || '等待提问'));
     if (s?.running && s.query) status.append(node('span', 'prts-wb-current', s.query));
-    // The goal is written by a model per turn; the raw message is never shown here.
-    const turn = s?.investigationId?.startsWith('turn:') ? s.investigationId.slice(5) : '';
-    const goal = goals.find(row => row.turn === turn)?.goal;
+    // What this turn investigates: the objective the Agent wrote for the board this turn works on,
+    // and until a board is in use, the question as asked. No model is called for this line.
+    const turn = currentTurn();
+    const working = turn ? boards.filter(board => board.run && String(board.run.turnId ?? '') === turn)
+      .sort((a, b) => Number(b.run?.status === 'running') - Number(a.run?.status === 'running'))[0] : undefined;
+    const asked = (s?.question || '').replace(/\s+/gu, ' ').trim();
     question.replaceChildren();
-    if (goal) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal', goal));
-    else if (s?.running && s.question) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal is-pending', '正在归纳…'));
+    if (working) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal', working.objective));
+    else if (asked) {
+      const text = node('span', 'prts-wb-goal is-question', asked.length > 160 ? `${asked.slice(0, 160)}…` : asked);
+      text.title = asked;
+      question.append(node('span', 'prts-wb-goal-label', '本轮问题'), text);
+    }
     question.hidden = !question.childElementCount;
     const counts: Record<View, number> = { turn: (s?.turnSources?.length || 0) + declared().filter(r => !(s?.turnSources || []).some(t => identity(t) === identity(r))).length, rack: s?.sources?.length || 0, boards: boards.length };
     for (const [view, button] of tabButtons) {
@@ -357,9 +365,11 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     boardController?.abort();
     const controller = new AbortController(); boardController = controller;
     try {
-      const value = unwrap(await options.api('investigation.get', { session_id: options.sessionId }, controller.signal));
+      // The library is shared by every session; ask for as many boards as one listing may carry.
+      const value = unwrap(await options.api('investigation.get', { session_id: options.sessionId, limit: 128 }, controller.signal));
       if (disposed || controller !== boardController) return;
-      boards = value?.boards || []; goals = value?.goals || []; citations = value?.citations || []; boardsLoaded = true; boardsError = '';
+      boards = value?.boards || []; citations = value?.citations || []; boardsLoaded = true; boardsError = '';
+      cursor = Number(value?.commitSeq) || 0;
       if (openBoard) await loadBoard(openBoard, true);
     } catch (error) {
       if (disposed || controller.signal.aborted) return;
@@ -391,15 +401,16 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
   function startWatch() {
     if (watchController || disposed) return;
     const controller = new AbortController(); watchController = controller;
-    let after = 0;
+    // The watch continues from the revision of the listing on screen, so no change falls between
+    // loading and watching, including the very first write of a store that reported revision 0.
     const loop = async () => {
       while (!disposed && !controller.signal.aborted) {
         try {
-          const value = unwrap(await options.api('investigation.watch', { session_id: options.sessionId, after }, controller.signal));
+          const value = unwrap(await options.api('investigation.watch', { session_id: options.sessionId, after: Math.max(0, cursor) }, controller.signal));
           if (disposed || controller.signal.aborted) return;
           const next = Number(value?.commitSeq) || 0;
-          if (after && next > after) await loadBoards();
-          after = next;
+          if (next > cursor) await loadBoards();
+          cursor = Math.max(cursor, next);
         } catch {
           if (disposed || controller.signal.aborted) return;
           await new Promise(resolve => setTimeout(resolve, 5000));

@@ -271,7 +271,7 @@ button.prts-crumb:hover { background: var(--p-hover); color: var(--p-label); }
 .prts-workbench-question { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--p-radius-md); background: var(--p-layer); border: 0.5px solid var(--p-line); }
 .prts-wb-goal-label { color: var(--p-label-3); font-size: 11px; letter-spacing: .06em; }
 .prts-wb-goal { color: var(--p-label); font-size: 13px; font-weight: 500; line-height: 1.5; }
-.prts-wb-goal.is-pending { color: var(--p-label-3); font-weight: 400; }
+.prts-wb-goal.is-question { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 400; }
 .prts-wb-others { margin: 6px 10px 0 38px; color: var(--p-label-3); font-size: 11px; }
 .prts-workbench-tabs { align-self: flex-start; }
 .prts-workbench-tabs .prts-count, .prts-wb-section-head .prts-count { margin-left: 4px; color: var(--p-label-3); font-size: 11px; font-variant-numeric: tabular-nums; }
