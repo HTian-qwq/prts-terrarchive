@@ -1,4 +1,4 @@
-/** Exercise legacy assets through DSH's real HTTP bridge and signed browser cookie. */
+/** Exercise legacy assets through DSH's real HTTP bridge and browser authentication. */
 import assert from 'node:assert/strict'
 import { createServer, request as httpRequest } from 'node:http'
 import { once } from 'node:events'
@@ -14,8 +14,13 @@ const [pluginRoot, dshRoot] = process.argv.slice(2)
 const fromHost = (path: string) => import(pathToFileURL(join(dshRoot, path)).href)
 const connectionPlugin = await fromHost('packages/client/connection/src/index.ts')
 const { provideBrowserCredentials } = await fromHost('packages/client/connection/tests/browser-credentials.ts')
+const { default: RealWebServer } = await fromHost('packages/host/webserver/src/index.ts')
 const { applyUi } = await import(pathToFileURL(join(pluginRoot, 'src/ui.js')).href)
 const { createSharedState } = await import(pathToFileURL(join(pluginRoot, 'src/state.js')).href)
+// DSH 0.2.3 moved admission into the WebServer (handlers receive the admitted Peer) and made
+// credential checks pluggable providers. Use the real carrier there; older Hosts keep the
+// launch-token exchange behind this minimal router.
+const modern = typeof RealWebServer?.prototype?.getOrigin === 'function'
 const home = await mkdtemp(join(tmpdir(), 'prts-dsh-assets-'))
 const root = new Context()
 const routes: WebRoute[] = []
@@ -23,7 +28,7 @@ let connection: HostConnectionHandle
 const server = createServer((req, res) => {
   const pathname = new URL(req.url || '/', 'http://localhost').pathname
   if (pathname === '/') {
-    if (connection.authorizeIndex(req, res)) { res.writeHead(200); res.end('authenticated') }
+    if ((connection as unknown as { authorizeIndex(req: unknown, res: unknown): boolean }).authorizeIndex(req, res)) { res.writeHead(200); res.end('authenticated') }
     return
   }
   const route = routes.find(r => r.kind === 'exact' && r.path === pathname)
@@ -34,27 +39,54 @@ const server = createServer((req, res) => {
 })
 try {
   provideBrowserCredentials(root)
-  root.provide('webServer', {
-    register(route: WebRoute) {
-      assert(!routes.some(r => r.kind === route.kind && r.path === route.path))
+  let base: string
+  if (modern) {
+    await root.plugin(RealWebServer, { host: '127.0.0.1', port: 0 }).await()
+    // Record PRTS's routes as it registers them, to probe each legacy asset path.
+    const webServer = root.get('webServer') as WebServer
+    const register = webServer.register.bind(webServer)
+    webServer.register = ((route: WebRoute) => {
       routes.push(route)
-      return () => { routes.splice(routes.indexOf(route), 1) }
-    },
-    registerUpgrade: () => () => {}, tapIndex: () => () => {}, port: 0,
-  } as unknown as WebServer)
+      const dispose = register(route)
+      return () => { routes.splice(routes.indexOf(route), 1); dispose() }
+    }) as WebServer['register']
+  } else {
+    root.provide('webServer', {
+      register(route: WebRoute) {
+        assert(!routes.some(r => r.kind === route.kind && r.path === route.path))
+        routes.push(route)
+        return () => { routes.splice(routes.indexOf(route), 1) }
+      },
+      registerUpgrade: () => () => {}, tapIndex: () => () => {}, port: 0,
+    } as unknown as WebServer)
+  }
   await root.plugin(connectionPlugin).await()
   connection = root.get('connection') as HostConnectionHandle
   const shared = createSharedState({ configPath: join(home, 'config.json'), releasesDir: home })
   await root.plugin({ inject: ['connection', 'webServer'], apply(ctx) { assert(applyUi(ctx, shared)) } }).await()
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  assert(address && typeof address === 'object')
-  const base = `http://127.0.0.1:${address.port}`
-  const exchange = await fetch(connection.authenticatedUrl(base), { redirect: 'manual' })
-  assert.equal(exchange.status, 303)
-  const cookie = exchange.headers.get('set-cookie')?.split(';', 1)[0]
-  assert(cookie, 'the host launch-token exchange creates a signed browser cookie')
+  let cookie: string
+  if (modern) {
+    base = (root.get('webServer') as unknown as { getOrigin(): string }).getOrigin()
+    // Admit the owner's cookie; every other request must be refused by the same checks as /api.
+    cookie = 'prts-fixture=owner'
+    const owner = connection.createPeer({ principal: { kind: 'owner' } })
+    await connection.authentication.register({
+      authenticate: (request: { headers: Record<string, string | string[] | undefined> }) =>
+        String(request.headers.cookie ?? '').split(/;\s*/).includes(cookie) ? owner : undefined,
+    })
+  } else {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    assert(address && typeof address === 'object')
+    base = `http://127.0.0.1:${address.port}`
+    // DSH ≤ 0.2.2: the launch-token exchange sets a signed browser cookie.
+    const legacyConnection = connection as HostConnectionHandle & { authenticatedUrl(base: string): string }
+    const exchange = await fetch(legacyConnection.authenticatedUrl(base), { redirect: 'manual' })
+    assert.equal(exchange.status, 303)
+    cookie = exchange.headers.get('set-cookie')?.split(';', 1)[0] ?? ''
+    assert(cookie, 'the host launch-token exchange creates a signed browser cookie')
+  }
   const legacy = routes.filter(r => r.path.startsWith('/prts-corpus/') || r.path === '/webmap3d/resources')
   assert(legacy.length >= 8)
   const paths = ['/api/prts-corpus/ui-skin.json', ...legacy.map(r => r.kind === 'prefix'

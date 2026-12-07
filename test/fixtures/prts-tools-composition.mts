@@ -15,6 +15,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Skills from '@deepseek-ai/dsh-skill'
 import Storage from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
+import { executeTool, selectNativeToolRoot, toolList } from './dsh-tools-compat.mts'
 
 const [pluginRoot, dshRoot] = process.argv.slice(2)
 const fromHost = (path: string) => import(pathToFileURL(join(dshRoot, path)).href)
@@ -41,7 +42,11 @@ try {
   const facility = new DomainFacility(root, { backend: 'memory', routes: {} })
   root.storage.mount('domain', facility)
   root.provide('storageDomain', facility)
-  root.provide('agents', {})
+  await selectNativeToolRoot(root)
+  // DSH 0.2.3 tool providers enumerate live Agents when they load (AgentToolRegistry).
+  root.provide('agents', { list: () => [], turnBoundaryOf: () => ({}) })
+  // DSH 0.2.3's skill loader resolves each Agent's working directory; this fixture runs none.
+  root.provide('workingDirectory', { environment: () => undefined, ensure: async () => project })
   root.provide('web', {
     async search() { return { sources: [], truncated: false } },
     async fetch() { return { url: 'https://fixture.invalid', statusCode: 200, truncated: false,
@@ -107,7 +112,7 @@ try {
   const ordinary = await makeAgent('ordinary', 'standard')
   const prts = await makeAgent('prts-user', 'prts')
   const user = await makeAgent('custom-user', 'user-research')
-  const names = agent => root.tools.schemas(agent).map(tool => tool.name)
+  const names = agent => toolList(root, agent).map(tool => tool.name)
   assert(names(ordinary.agent).includes('todo_write'))
   assert(!names(ordinary.agent).includes('corpus_search'))
   assert(names(prts.agent).includes('todo_write'))
@@ -133,7 +138,7 @@ try {
   assert(!globalSkills.some(skill => skill.name === 'prts-retrieval'))
   assert((await root.skills.list({ scope: user.agent })).some(skill => skill.name === 'prts-retrieval'))
   let call = 0
-  const execute = (agent, name, args) => root.tools.execute({
+  const execute = (agent, name, args) => executeTool(root, {
     agent, name, arguments: args, callId: 'call-' + (++call), signal: new AbortController().signal,
   })
   const todo = await execute(prts.agent, 'todo_write', { todos: [{ content: '研究资料', status: 'in_progress' }] })
@@ -146,8 +151,10 @@ try {
   assert.equal(board.isError, false, JSON.stringify(board))
   const recalled = await execute(user.agent, 'investigation_get', {})
   assert.match(JSON.stringify(recalled), /自定义模式的调查/)
+  // Boards live in a library shared by every PRTS session; another session lists it as not yet used there.
   const elsewhere = await execute(prts.agent, 'investigation_get', {})
-  assert(!JSON.stringify(elsewhere).includes('自定义模式的调查'))
+  const listed = elsewhere.value.boards.find(row => row.title === '自定义模式的调查')
+  assert.equal(listed?.inThisSession, false, JSON.stringify(elsewhere.value.boards))
 
   // A user override can remove inherited tools entirely and keep !!js deferred.
   await root.loader.resolve('prts-preset-seed').update({ config: { plugins: [
@@ -165,7 +172,7 @@ try {
   await root.loader.root.update([registry, standard])
   await root.loader.await()
   assert.deepEqual((await root.agentPresets.list()).map(row => row.id), ['standard'])
-  assert.deepEqual(root.tools.schemas().map(tool => tool.name), [])
+  assert.deepEqual(toolList(root).map(tool => tool.name), [])
   console.log('PRTS tool composition passed: inherited tools, custom mode, skills, no UI, user replacement, session isolation and disposal')
 } finally {
   for (const scope of scopes) await scope.dispose()

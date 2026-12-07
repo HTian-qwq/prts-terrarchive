@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { readFile, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { hostHas, primitiveAtoms } from './helpers/host-source.mjs'
 
 const hostDir = process.env.PRTS_DSH_SOURCE_DIR ? resolve(process.env.PRTS_DSH_SOURCE_DIR) : null
 const playwrightModule = process.env.PRTS_PLAYWRIGHT_MODULE
@@ -162,13 +163,17 @@ function assertContrast(label, measured, minimum = 3) {
   )
 }
 
-test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin tabs) readable and unclipped', {
+test('all skins keep DSH host surfaces (settings section, toast, plugin tabs) readable and unclipped', {
   skip: !hostDir || !playwrightModule ? 'Set PRTS_DSH_SOURCE_DIR and PRTS_PLAYWRIGHT_MODULE' : false,
 }, async (t) => {
   const hostRequire = createRequire(resolve(hostDir, 'package.json'))
   const webRequire = createRequire(resolve(hostDir, 'apps/web/package.json'))
   const { build } = createRequire(hostRequire.resolve('tsx/package.json'))('esbuild')
-  // Real 0.2.1 host components (settings shell, inventory section, toast, plugin manager)
+  const atoms = primitiveAtoms(hostDir)
+  // DSH 0.2.2-rc.3 removed Settings → Built-in plugins (the inventory section); later Hosts
+  // render only the settings shell, toast and plugin page here.
+  const inventory = hostHas(hostDir, 'packages/client/ui-settings-plugin-inventory/src/client/PluginInventorySettingsTab.tsx')
+  // Real host components (settings shell, inventory section, toast, plugin manager)
   // rendered against an in-memory inventory. No npm installs, accounts or Agent requests.
   const { outputFiles } = await build({
     absWorkingDir: hostDir, bundle: true, write: false, outdir: '/tmp/prts-skin-host-surfaces',
@@ -182,14 +187,7 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
         contents: (await readFile(args.path, 'utf8')) + '\nexport { SettingsPanel }', loader: 'tsx',
         resolveDir: resolve(hostDir, 'packages/client/ui-settings-general/src/client'),
       }))
-      builder.onLoad({ filter: /ui-primitives\/src\/index\.ts$/ }, () => ({
-        contents: ['Button.tsx', 'Input.tsx', 'Modal.tsx', 'StateDot.tsx', 'Switch.tsx', 'Tag.tsx',
-          'TerminalBlock.tsx', 'Toast.tsx', 'useAnchoredPosition.ts', 'useDismissOnOutsidePointer.ts',
-          'useModalLayer.ts', 'ConnectionIndicator.tsx', 'Tooltip.tsx', 'FishLogo.tsx',
-          'Menu.tsx', 'SegmentedTabs.tsx', 'input-modality.ts',
-          'icons/index.tsx', 'plugin-artwork.tsx'].map(file => `export * from './${file}'`).join('\n'),
-        resolveDir: resolve(hostDir, 'packages/client/ui-primitives/src'), loader: 'ts',
-      }))
+      builder.onLoad({ filter: atoms.filter }, atoms.load)
     } }],
     alias: { react: webRequire.resolve('react'), 'react-dom': webRequire.resolve('react-dom'),
       'react-dom/client': webRequire.resolve('react-dom/client'),
@@ -200,14 +198,21 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
       import { createRoot } from 'react-dom/client';
       import { PluginManagerPage } from './packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx';
       import { zh as managerZh } from './packages/client/ui-plugin-manager/src/client/locales.ts';
-      import { PluginInventorySettingsTab } from './packages/client/ui-settings-plugin-inventory/src/client/PluginInventorySettingsTab.tsx';
-      import { zh as inventoryZh } from './packages/client/ui-settings-plugin-inventory/src/client/locales.ts';
-      import { Toast } from './packages/client/ui-primitives/src/Toast.tsx';
+      ${inventory ? `import { PluginInventorySettingsTab } from './packages/client/ui-settings-plugin-inventory/src/client/PluginInventorySettingsTab.tsx';
+      import { zh as inventoryZh } from './packages/client/ui-settings-plugin-inventory/src/client/locales.ts';`
+    : 'const PluginInventorySettingsTab = null; const inventoryZh = {};'}
+      import { Toast } from '${atoms.dir}/Toast.tsx';
       import { SettingsPanel } from './packages/client/ui-settings-general/src/client/SettingsRoot.tsx';
       import frameCss from './packages/client/ui-layout/src/client/AppFrame.module.css';
       import './packages/client/ui-theme/src/styles/design-platform.css';
       import './packages/client/ui-theme/src/styles/base.css';
       window.fixtureReact = React;
+      // DSH 0.2.3 hands every Slot component these standard Hooks; older Hosts ignore them.
+      const DocumentPortal = ({ children }) => children;
+      const standard = { useDocumentPortal: () => DocumentPortal, useDocumentViewport: () => ({ width: innerWidth, height: innerHeight }),
+        useMediaQuery: () => false, useMobile: () => false,
+        useTheme: select => select({ preference: 'light', active: { id: 'light', colorScheme: 'light' }, themes: [], revision: 0,
+          fontSizes: { text: 14, code: 11, terminal: 13 }, fontFamilies: { text: '', code: '', terminal: '' } }) };
       const noop = () => {};
       const textOf = text => typeof text === 'string' ? text : text?.['zh-CN'] || '';
       const translator = dictionary => (key, params = {}) => Object.entries(params)
@@ -256,20 +261,24 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
         const [narrow, setNarrow] = useState(false);
         const [tab, setTab] = useState('installed');
         const [view, setView] = useState({ kind: 'list' });
-        const [state] = useState({ status:'ready', busy:[], notice:null, confirm:null, highlight:null, install,
+        const [state] = useState({ status:'ready', busy:[], notice:null, confirm:null, highlight:null, install, refreshStatus:'idle', refreshProgress:null, versions:{}, update:null,
           packages:[{ name:'prts-terrarchive', version:'0.2.0', installed:true, optional:false, enabled:true,
             meta:{description:'本地与云端资料检索、原文阅读和莱茵生命资料馆'},
             rows:[{ rowId:'prts', entryId:'prts', moduleName:'prts-terrarchive', enabled:true, phase:'active' }] }] });
         window.fixture = { setSurface, setToast, setNarrow, setTab };
-        const page = <PluginManagerPage
+        const page = <PluginManagerPage {...standard}
           t={managerT} resolveText={textOf}
           useConfigurations={select => select({ view: { namespaces: [] } })}
+          // DSH 0.2.3 adds bundle details, client sync and the sticky header; older Hosts ignore them.
+          useBundleDetails={select=>select({})} useLocale={select=>select({active:'zh-CN'})}
+          useClientSync={select=>select({syncing:false,failures:[]})} retryClient={noop}
+          createHeaderRef={()=>noop} loadDetail={noop} retryDetail={noop} renderFactorySlot={()=>null}
           usePluginManager={select => select(state)}
           useStore={select => select({ view, tab })}
           actions={{ setView, setTab }}
           // DSH 0.2.1 renders a tab strip for contributed plugins.tab entries.
           usePluginTabs={select => select([{ id: 'demo', label: '演示' }])}
-          useConfigLedger={select => select({ items: [{ id: 'shell', label: '终端' }], bundles: new Set(), rows: new Set() })}
+          useConfigLedger={select => select({ items: [{ id: 'shell', label: '终端' }], bundles: new Set(), rows: new Set(), sections:[] })}
           ensure={noop} refresh={noop} clearHighlight={noop}
           openInstall={noop} closeInstall={noop} editInstallSpec={noop} runInstall={noop} dismissNotice={noop}
           setEnabled={noop} setRowEnabled={noop} installFrom={noop}
@@ -281,10 +290,12 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
           if (name === 'settings.header') return <div data-slot="settings.header">设置</div>;
           if (name === 'settings.close') return <span data-slot="settings.close">关闭设置</span>;
           if (name === 'settings.section') return <div data-slot="settings.section">
-            <PluginInventorySettingsTab {...bindInject({
-              list: listInventory, presetName, resolveText: textOf, t: inventoryT,
-              hooks: { clientSync }, retryClient: noop,
-            })} />
+            {PluginInventorySettingsTab
+              ? <PluginInventorySettingsTab {...standard} {...bindInject({
+                list: listInventory, presetName, resolveText: textOf, t: inventoryT,
+                hooks: { clientSync }, retryClient: noop,
+              })} />
+              : <label data-settings-fallback>名称 <input aria-label="设置名称" defaultValue="PRTS" /></label>}
           </div>;
           return null;
         };
@@ -311,11 +322,12 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
             </div></div>
           </div></div>
           {surface === 'inventory'
-            ? <SettingsPanel rows={[{ id: 'plugins', label: '插件' }]} activeId="plugins"
-                onSelect={noop} onClose={noop} renderSlot={settingsSlot} />
+            ? <SettingsPanel {...standard} rows={[{ id: 'plugins', label: '插件' }]} activeId="plugins"
+                onSelect={noop} onClose={noop} renderSlot={settingsSlot}
+                renderFactorySlot={name => name === 'settings.section.view' ? settingsSlot('settings.section') : null} />
             : null}
           {toast
-            ? <Toast text="已安装 prts-terrarchive" actions={[{ label: '撤销', onClick: noop }]}
+            ? <Toast {...standard} text="已安装 prts-terrarchive" actions={[{ label: '撤销', onClick: noop }]}
                 holdMs={600000} onDone={noop} />
             : null}
         </>;
@@ -345,7 +357,7 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
     if (file.path.endsWith('.js')) await page.addScriptTag({ content: file.text })
   }
   await page.addScriptTag({ content: PROBE })
-  await page.waitForSelector('[data-plugin-entry]')
+  await page.waitForSelector(inventory ? '[data-plugin-entry]' : '[data-slot="settings.section"]')
   await page.evaluate(() => { window.__ModuleLoader__ = { load: ({ factory }) => { window.plugin = factory(() => window.fixtureReact) } } })
   await page.addScriptTag({ content: await readFile(new URL('../lib/client.js', import.meta.url), 'utf8') })
   await page.evaluate(() => {
@@ -363,7 +375,7 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
   if (screenshotDir) await mkdir(screenshotDir, { recursive: true })
 
   for (const skin of SKINS) {
-    await t.test(`${skin}: inventory section, toast and plugin tabs`, async () => {
+    await t.test(`${skin}: settings section, toast and plugin tabs`, async () => {
       const measurements = { skin }
       await page.setViewportSize({ width: 1600, height: 1000 })
       await page.evaluate(skin => window.setSkin(skin), skin)
@@ -372,10 +384,11 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
         window.fixture.setToast(false)
         window.fixture.setSurface('inventory')
       })
-      await page.waitForSelector('[data-slot="settings.section"] [data-plugin-entry]')
+      await page.waitForSelector(inventory ? '[data-slot="settings.section"] [data-plugin-entry]' : '[data-slot="settings.section"]')
       await settle(page)
 
-      // (a) Real PluginInventorySettingsTab inside the real SettingsPanel shell.
+      // (a) Real PluginInventorySettingsTab inside the real SettingsPanel shell (Hosts that still ship it).
+      if (inventory) {
       const wide = await readInventory(page)
       measurements.wide = wide
       assert.ok(wide.count >= 2, `${skin}: inventory renders plugin entry cards (${wide.count})`)
@@ -407,6 +420,7 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
       await page.locator('[data-slot="settings.section"] [data-plugin-entry]').first().locator('button').first().click()
       await page.waitForSelector('[data-slot="settings.section"] [data-loader-entry]')
       assert.ok((await readInventory(page)).details >= 1, `${skin}: expanded card renders its loader entry details`)
+      }
 
       // (b) Real Toast primitive, portalled to body, over the settings layer.
       await page.evaluate(() => window.fixture.setToast(true))
@@ -441,7 +455,7 @@ test('all skins keep DSH 0.2.1 host surfaces (plugin inventory, toast, plugin ta
       measurements.narrow = narrow
       assert.ok(narrow.dialog.x >= 0 && narrow.dialog.right <= 391,
         `${skin}: settings dialog fits 390 (x ${narrow.dialog.x}, right ${narrow.dialog.right})`)
-      assert.ok(narrow.box.right <= narrow.dialog.right + 1,
+      if (inventory) assert.ok(narrow.box.right <= narrow.dialog.right + 1,
         `${skin}: card right edge ${narrow.box.right} stays inside the panel at 390 (${narrow.dialog.right})`)
       const narrowDocument = await documentWidth(page)
       assert.ok(narrowDocument.scrollWidth <= narrowDocument.innerWidth + 1,

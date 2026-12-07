@@ -10,10 +10,19 @@ import { createScope } from '@deepseek-ai/dsh-scope'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentPresets from '@deepseek-ai/dsh-agent-preset-registry'
 import AgentPreset from '@deepseek-ai/dsh-agent-preset'
-import { applyEntryPatches, entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import * as Include from '@deepseek-ai/cordis-plugin-include'
 
 const [pluginRoot, dshRoot] = process.argv.slice(2)
-const { load } = createRequire(join(dshRoot, 'package.json'))('js-yaml')
+// DSH 0.2.3's Include parses its dialect with `yaml` (parseEntryYaml) and returns { data } from
+// applyEntryPatches; earlier Hosts export a js-yaml schema and return the entry list.
+const include = Include as Record<string, any>
+const load = include.parseEntryYaml
+  ? (content: string) => include.parseEntryYaml(content)
+  : (content: string) => createRequire(join(dshRoot, 'package.json'))('js-yaml').load(content, { schema: include.entryListSchema })
+const applyEntryPatches = (data: object[], patches: object[], warn: (message: string) => void): any[] => {
+  const result = include.applyEntryPatches(data, patches, warn)
+  return Array.isArray(result) ? result : result.data
+}
 const home = mkdtempSync(join(tmpdir(), 'prts-preset-loader-'))
 process.env.DSH_HOME = home
 const project = join(home, 'desktop', 'staging', 'candidate with 空格', 'profile')
@@ -28,7 +37,7 @@ try {
   for (const name of ['package.json', 'presets']) cpSync(join(pluginRoot, name), join(stagedPackage, name), { recursive: true })
   symlinkSync(join(pluginRoot, 'src'), join(stagedPackage, 'src'), 'junction')
   cpSync(join(pluginRoot, 'lib/runtime'), join(stagedPackage, 'lib/runtime'), { recursive: true })
-  const bundle = load(readFileSync(join(pluginRoot, 'cordis.patch.yml'), 'utf8'), { schema: entryListSchema })
+  const bundle = load(readFileSync(join(pluginRoot, 'cordis.patch.yml'), 'utf8'))
   const registry = { id: 'agent-preset-registry', name: '@deepseek-ai/dsh-agent-preset-registry', config: { default: 'standard' } }
   const composed = applyEntryPatches([registry], bundle, (message: string) => { throw new Error(message) })
   const contribution = composed.find((entry) => entry.id === 'prts-preset-seed')!
@@ -43,6 +52,8 @@ try {
   await ctx.plugin(Loader)
   ctx.provide('sessionProjections', { register() {} })
   ctx.provide('settings', { configure() { return () => {} } })
+  // The registry injects `agents` for preset switches on live Sessions; this fixture has none.
+  ctx.provide('agents', { list: () => [], turnBoundaryOf: () => ({}) })
   const importModule = ctx.loader.internal!.import.bind(ctx.loader.internal)
   ctx.loader.internal!.import = async (specifier, ...args) => {
     if (specifier === '@deepseek-ai/dsh-agent-preset-registry') return { default: AgentPresets }
@@ -72,7 +83,7 @@ try {
   const prts = await ctx.agentPresets.resolve('prts')
   assert.equal(prts.broken, undefined)
   const document = await ctx.agentPresets.readDocument('prts')
-  const composedPrts = load(document.content, { schema: entryListSchema })
+  const composedPrts = load(document.content)
   assert.deepEqual(composedPrts, [...standard.config.plugins, ...definition.plugins])
   assert.equal(mounted, 2, 'PRTS has an independent standing composition with all standard entries')
   assert.deepEqual((await ctx.agentPresets.list()).map(row => row.id), ['prts', 'standard'])

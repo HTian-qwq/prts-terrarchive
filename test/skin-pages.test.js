@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { readFile, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { primitiveAtoms } from './helpers/host-source.mjs'
 
 const hostDir = process.env.PRTS_DSH_SOURCE_DIR ? resolve(process.env.PRTS_DSH_SOURCE_DIR) : null
 const playwrightModule = process.env.PRTS_PLAYWRIGHT_MODULE
@@ -14,6 +15,7 @@ test('all skins keep official plugin pages, dialogs and old/new conversations re
   const hostRequire = createRequire(resolve(hostDir, 'package.json'))
   const webRequire = createRequire(resolve(hostDir, 'apps/web/package.json'))
   const { build } = createRequire(hostRequire.resolve('tsx/package.json'))('esbuild')
+  const atoms = primitiveAtoms(hostDir)
   // Real Host page, atoms and CSS Modules, with an in-memory inventory. No npm
   // installs, accounts or Agent requests are made by this renderer regression.
   const { outputFiles } = await build({
@@ -29,15 +31,7 @@ test('all skins keep official plugin pages, dialogs and old/new conversations re
         contents: (await readFile(args.path,'utf8')) + '\nexport { SettingsPanel }', loader:'tsx',
         resolveDir:resolve(hostDir,'packages/client/ui-settings-general/src/client'),
       }))
-      builder.onLoad({ filter: /ui-primitives\/src\/index\.ts$/ }, () => ({
-        contents: ['Button.tsx','Input.tsx','Modal.tsx','StateDot.tsx','Switch.tsx','Tag.tsx',
-          'TerminalBlock.tsx','Toast.tsx','useAnchoredPosition.ts','useDismissOnOutsidePointer.ts',
-          'useModalLayer.ts','ConnectionIndicator.tsx','Tooltip.tsx','FishLogo.tsx',
-          // DSH 0.2.1's plugin manager also renders tab strips and menus.
-          'Menu.tsx','SegmentedTabs.tsx','input-modality.ts',
-          'icons/index.tsx','plugin-artwork.tsx'].map(file => `export * from './${file}'`).join('\n'),
-        resolveDir: resolve(hostDir,'packages/client/ui-primitives/src'), loader: 'ts',
-      }))
+      builder.onLoad({ filter: atoms.filter }, atoms.load)
     } }],
     alias: { react: webRequire.resolve('react'), 'react-dom': webRequire.resolve('react-dom'),
       'react-dom/client': webRequire.resolve('react-dom/client'),
@@ -50,8 +44,8 @@ test('all skins keep official plugin pages, dialogs and old/new conversations re
       import { zh } from './packages/client/ui-plugin-manager/src/client/locales.ts';
       import { ConversationPanel } from './packages/client/ui-conversation/src/client/skeleton/ConversationPanel.tsx';
       import { ConversationMainPanel } from './packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx';
-      import { Button } from './packages/client/ui-primitives/src/Button.tsx';
-      import { Input } from './packages/client/ui-primitives/src/Input.tsx';
+      import { Button } from '${atoms.dir}/Button.tsx';
+      import { Input } from '${atoms.dir}/Input.tsx';
       import { SettingsPanel } from './packages/client/ui-settings-general/src/client/SettingsRoot.tsx';
       import { HeroShell } from './packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx';
       import inputCss from './packages/client/ui-conversation/src/client/skeleton/InputBar.module.css';
@@ -60,29 +54,41 @@ test('all skins keep official plugin pages, dialogs and old/new conversations re
       import './packages/client/ui-theme/src/styles/design-platform.css';
       import './packages/client/ui-theme/src/styles/base.css';
       window.fixtureReact = React;
+      // DSH 0.2.3 hands every Slot component these standard Hooks; older Hosts ignore them.
+      const DocumentPortal = ({ children }) => children;
+      const standard = { useDocumentPortal: () => DocumentPortal, useDocumentViewport: () => ({ width: innerWidth, height: innerHeight }),
+        useMediaQuery: () => false, useMobile: () => false,
+        useTheme: select => select({ preference: 'light', active: { id: 'light', colorScheme: 'light' }, themes: [], revision: 0,
+          fontSizes: { text: 14, code: 11, terminal: 13 }, fontFamilies: { text: '', code: '', terminal: '' } }) };
       const t = (key, params = {}) => Object.entries(params).reduce((s,[k,v]) => s.replaceAll('{'+k+'}',v), zh[key] || key);
       const noop = () => {};
       const install = { open:false, spec:'', phase:'idle', inputError:null, subject:null, runs:[], detailsOpen:false,
         registries:null, registry:{kind:'offered',registry:null}, registryOpen:false, registryError:false, attempts:null,
         installed:null, restartRequired:false, failure:null, approvedBuilds:[], enabling:false };
+      const settingsSlot = name=><div data-slot={name}>{name==='settings.header'?'设置':name==='settings.close'?'关闭设置':
+        name==='settings.section'?<label>名称 <Input aria-label="设置名称" defaultValue="PRTS" style={{width:"100%",minWidth:0,boxSizing:"border-box"}}/></label>:null}</div>;
       function App() {
         const [panel, setPanel] = useState('plugins'), [legacy, setLegacy] = useState(false);
         const [phase, setPhase] = useState('hero'), [narrow, setNarrow] = useState(false);
         const [settings,setSettings]=useState(false), [section,setSection]=useState('general');
         const [view, setView] = useState({kind:'list'});
-        const [state,setState] = useState({ status:'ready',busy:[],notice:null,confirm:null,highlight:null,install,
+        const [state,setState] = useState({ status:'ready',busy:[],notice:null,confirm:null,highlight:null,install, refreshStatus:'idle', refreshProgress:null, versions:{}, update:null,
           packages:[{ name:'prts-terrarchive',version:'0.2.0',installed:true,optional:false,enabled:true,
             meta:{description:'本地与云端资料检索、原文阅读和莱茵生命资料馆'},
             rows:[{rowId:'prts',entryId:'prts',moduleName:'prts-terrarchive',enabled:true,phase:'active'}] }] });
         const patchInstall = patch => setState(s=>({...s,install:{...s.install,...patch}}));
         window.fixture = { setPanel,setLegacy,setPhase,setNarrow,setSettings };
-        const page = <PluginManagerPage
+        const page = <PluginManagerPage {...standard}
           t={t} resolveText={text=> typeof text === 'string' ? text : text?.['zh-CN'] || ''}
           useConfigurations={select=>select({view:{namespaces:[]}})}
+          // DSH 0.2.3 adds bundle details, client sync and the sticky header; older Hosts ignore them.
+          useBundleDetails={select=>select({})} useLocale={select=>select({active:'zh-CN'})}
+          useClientSync={select=>select({syncing:false,failures:[]})} retryClient={noop}
+          createHeaderRef={()=>noop} loadDetail={noop} retryDetail={noop} renderFactorySlot={()=>null}
           usePluginManager={select=>select(state)} useStore={select=>select({view})} actions={{setView, setTab:noop}}
           // DSH 0.2.1 adds a tab strip; older Hosts ignore the extra props.
           usePluginTabs={select=>select([])}
-          useConfigLedger={select=>select({items:[{id:'shell',label:'终端'}],bundles:new Set(),rows:new Set()})}
+          useConfigLedger={select=>select({items:[{id:'shell',label:'终端'}],bundles:new Set(),rows:new Set(), sections:[]})}
           ensure={noop} refresh={()=>window.refreshes=(window.refreshes||0)+1} clearHighlight={noop}
           openInstall={()=>patchInstall({open:true})} closeInstall={()=>patchInstall({open:false})}
           editInstallSpec={spec=>patchInstall({spec})} runInstall={noop} dismissNotice={noop}
@@ -90,14 +96,14 @@ test('all skins keep official plugin pages, dialogs and old/new conversations re
           renderSlot={(name,owner)=>name==='plugins.item'?(owner.view==='summary'?'限制终端命令的运行时间和输出。':<label>输出长度 <input aria-label="输出长度" defaultValue="10000"/></label>):null}
         />;
         const renderSlot = name => name==='main.conversation'
-          ? <div data-slot={legacy?'conversation':'main.conversation'} style={{display:'contents'}}><ConversationMainPanel
+          ? <div data-slot={legacy?'conversation':'main.conversation'} style={{display:'contents'}}><ConversationMainPanel {...standard}
               useSession={select=>select(undefined)} useSessions={select=>select({byId:{}})}
               useConversation={select=>select(undefined)} renderSlot={()=>null}
               renderFactorySlot={()=> <div className={chatCss.body} data-conversation-content>
                 <div className={chatCss.scrollBody} data-conversation-scroll>
                   <div className={chatCss.composerSeat} data-composer-seat>
                     <div data-chain-overlay-fallback="conversation.composer"><div className={chatCss.composerStack}>
-                    {phase==='hero'&&<><HeroShell t={key=>key} renderSlot={name=><span data-slot={name}>DSH</span>}/><div className={chatCss.heroWorkspaceRow}>默认工作区</div></>}
+                    {phase==='hero'&&<><HeroShell {...standard} t={key=>key} renderSlot={name=><span data-slot={name}>DSH</span>}/><div className={chatCss.heroWorkspaceRow}>默认工作区</div></>}
                     <div className={inputCss.root}><div className={inputCss.card} data-composer-card>
                       <textarea aria-label="输入问题" placeholder="输入问题"/>
                       <Button onClick={()=>window.sent=(window.sent||0)+1}>发送</Button>
@@ -115,16 +121,17 @@ test('all skins keep official plugin pages, dialogs and old/new conversations re
             <span id="workspace">默认工作区</span>
           </nav></div>
           <div className={frameCss.centerCol}><div data-slot="main" style={{display:'contents'}}>
-            {panel==='plugins'?page:<ConversationPanel renderSlot={renderSlot}/>}
+            {panel==='plugins'?page:<ConversationPanel {...standard} renderSlot={renderSlot}/>}
           </div></div>
           <div className={frameCss.rightbarCol} data-rightbar-col/>
           <div className={frameCss.overlayLayer} data-shell-overlay><div data-slot="shell.overlay">
             <main className="aic-root" style={{animation:'none'}}><div className="aic-map"/><div className="aic-start-brand">AIC / PRTS</div></main>
           </div></div>
-        </div></div>{settings&&<SettingsPanel rows={[{id:'general',label:'通用设置'},{id:'models',label:'模型'}]}
+        </div></div>{settings&&<SettingsPanel {...standard} rows={[{id:'general',label:'通用设置'},{id:'models',label:'模型'}]}
           activeId={section} onSelect={setSection} onClose={()=>setSettings(false)}
-          renderSlot={name=><div data-slot={name}>{name==='settings.header'?'设置':name==='settings.close'?'关闭设置':
-            name==='settings.section'?<label>名称 <Input aria-label="设置名称" defaultValue="PRTS" style={{width:"100%",minWidth:0,boxSizing:"border-box"}}/></label>:null}</div>}/>}</>;
+          renderSlot={settingsSlot}
+          // DSH 0.2.3 renders the active section through the settings.section.view Factory.
+          renderFactorySlot={name=>name==='settings.section.view'?settingsSlot('settings.section'):null}/>}</>;
       }
       createRoot(document.getElementById('root')).render(<App/>);
     ` },

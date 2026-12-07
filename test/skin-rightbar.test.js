@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { hostSource } from './helpers/host-source.mjs'
 
 // Run against a checked-out Host and an installed Playwright; the plugin's
 // ordinary Node suite does not require either development dependency.
@@ -29,7 +30,9 @@ for (const conversationSlot of ['conversation', 'main.conversation']) test(`AIC 
     'packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css',
   ].map((path) => readFile(resolve(hostDir, path), 'utf8')))
   const dockkit = hostCss[1].includes('data-dockkit-host')
-  if (dockkit) hostCss.push(await readFile(resolve(hostDir, 'packages/client/ui-dockkit/src/components/dockkit.module.css'), 'utf8'))
+  if (dockkit) hostCss.push(await readFile(resolve(hostDir, hostSource(hostDir,
+    'packages/client/ui-dockkit/src/client/components/dockkit.module.css',
+    'packages/client/ui-dockkit/src/components/dockkit.module.css')), 'utf8'))
   // Assemble CSS Modules' global selectors and the actual interactive child:
   // current DSH deliberately makes the common panel pointer-transparent.
   const styles = hostCss.join('\n').replace(/:global\(([^)]+)\)/g, '$1')
