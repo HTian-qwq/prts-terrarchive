@@ -19,7 +19,7 @@ function memoryFacility() {
 }
 const execution = (callId, turnId = 1) => ({ callId, turnId })
 const create = (s, callId='open') => s.open('session', { mode:'new', title:'黑蛇与塔露拉',objective:'研究双方选择的依据',reason:'独立研究' },execution(callId))
-const add = (binding, revision=0) => ({board_id:binding.board_id,run_id:binding.run_id,expected_revision:revision,clues:[{client_key:'origin',title:'一条研究发现',summary:'资料给出了相应描述',kind:'finding',sources:[{source_id:'R0001',quote:'已读的原文',line_start:3,line_end:4}]}]})
+const add = (binding, revision=0) => ({board_id:binding.board_id,run_id:binding.run_id,expected_revision:revision,clues:[{client_key:'origin',title:'一条研究发现',summary:'资料给出了相应描述',kind:'finding',sources:[{source_id:'doc',quote:'已读的原文',line_start:3,line_end:4}]}]})
 
 test('user edits return durable per-clue revisions and resolve new relation endpoints atomically', async () => {
   const s=createInvestigationStore(memoryFacility()), b=await s.createUserBoard('session',{mutation_id:'new'});
@@ -49,7 +49,7 @@ test('persistent board workflow: real provenance, idempotency, reports, resume, 
   const result=await s.update('session',add(b),execution('add'))
   assert.equal(result.created_ids.origin,'C001');assert.equal(result.revision,1)
   assert.deepEqual(await s.update('session',add(b),execution('add')),result)
-  await assert.rejects(s.update('session',{...add(b,1),clues:[{title:'编造引文',sources:[{source_id:'R0001',quote:'不存在的说法'}]}]},execution('bad')),e=>e.code==='INVESTIGATION_QUOTE_MISMATCH')
+  await assert.rejects(s.update('session',{...add(b,1),clues:[{title:'编造引文',sources:[{source_id:'doc',quote:'不存在的说法'}]}]},execution('bad')),e=>e.code==='INVESTIGATION_QUOTE_MISMATCH')
   const publish={board_id:b.board_id,run_id:b.run_id,expected_revision:1,title:'研究报告',summary:'阶段结论',markdown:'已有依据 [C001]',clue_ids:['C001']}
   await s.publish('session',publish,execution('publish'))
   await s.edit('session',{board_id:b.board_id,mutation_id:'move',changes:[{id:'C001',action:'layout',position:{x:-5,y:2},expected_layout_revision:0}]})
@@ -189,7 +189,7 @@ test('evidence inbox persists per board, deduplicates, and does not mark a repor
   const facility=memoryFacility(),s=createInvestigationStore(facility),b=await create(s)
   await s.recordSources('session',[{id:'candidate',title:'重点候选',origin:'web',url:'https://example.com/important',excerpt:'仅是摘要'}],'candidate')
   await s.publish('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,title:'初版报告',summary:'尚待补证',markdown:'## 待核验',clue_ids:[]},execution('report'))
-  const args={board_id:b.board_id,run_id:b.run_id,expected_inbox_revision:0,changes:[{action:'add',source_id:'R0001',note:'核对关键说法的上下文'}]}
+  const args={board_id:b.board_id,run_id:b.run_id,expected_inbox_revision:0,changes:[{action:'add',source_id:'candidate',note:'核对关键说法的上下文'}]}
   const staged=await s.stage('session',args,execution('stage'))
   assert.deepEqual(await s.stage('session',args,execution('stage')),staged)
   await s.stage('session',{...args,expected_inbox_revision:1},execution('stage-again'))
@@ -201,9 +201,9 @@ test('evidence inbox persists per board, deduplicates, and does not mark a repor
   await s.close();const reopened=createInvestigationStore(facility)
   const inbox=await reopened.read('session',{board_id:b.board_id,section:'inbox'})
   assert.equal(inbox.items.length,1);assert.equal(inbox.items[0].note,'核对关键说法的上下文');assert.equal(inbox.items[0].source.content,undefined)
-  const result=await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'R0001',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'})
-  const after=await reopened.read('session',{board_id:b.board_id});assert.equal(after.pendingEvidenceCount,0);assert.equal(after.board.clues[0].id,result.clue_id);assert.equal(after.reportStale,true);assert.equal(after.board.evidenceInbox[0].status,'promoted');assert.match(after.sources[0].id,/^S[0-9a-f]{12}$/,'board sources use library ids');assert.equal(after.sources[0].title,'重点候选')
-  assert.deepEqual(await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'R0001',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'}),result)
+  const result=await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'candidate',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'})
+  const after=await reopened.read('session',{board_id:b.board_id});assert.equal(after.pendingEvidenceCount,0);assert.equal(after.board.clues[0].id,result.clue_id);assert.equal(after.reportStale,true);assert.equal(after.board.evidenceInbox[0].status,'promoted');assert.equal(after.sources[0].id,(await reopened.read('session',{section:'sources'})).sources[0].id,'a board and its sessions name a source by one id');assert.equal(after.sources[0].title,'重点候选')
+  assert.deepEqual(await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'candidate',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'}),result)
   await reopened.close()
 })
 
@@ -213,23 +213,23 @@ test('inbox changes reject cross-turn, missing sources, stale revisions and unco
   await assert.rejects(s.stage('session',args,execution('other-turn',2)),e=>e.code==='INVESTIGATION_RUN_MISMATCH')
   await assert.rejects(s.stage('session',args,execution('fake')),e=>e.code==='INVESTIGATION_SOURCE_MISSING')
   await s.recordSources('session',[{id:'doc',title:'来源',excerpt:'实际返回片段'}],'receipt')
-  await s.editInbox('session',{board_id:b.board_id,mutation_id:'user-add',expected_inbox_revision:0,action:'add',source_id:'R0001',note:'用户挑选'})
-  await assert.rejects(s.stage('session',{...args,expected_inbox_revision:1,changes:[{action:'remove',source_id:'R0001'}]},execution('remove-user')),e=>e.code==='INVESTIGATION_USER_EDIT')
-  const promotion={board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'R0001',title:'用户整理',detail:'实际返回片段',interpretation:'observation'}
+  await s.editInbox('session',{board_id:b.board_id,mutation_id:'user-add',expected_inbox_revision:0,action:'add',source_id:'doc',note:'用户挑选'})
+  await assert.rejects(s.stage('session',{...args,expected_inbox_revision:1,changes:[{action:'remove',source_id:'doc'}]},execution('remove-user')),e=>e.code==='INVESTIGATION_USER_EDIT')
+  const promotion={board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'doc',title:'用户整理',detail:'实际返回片段',interpretation:'observation'}
   facility.failNext();await assert.rejects(s.editInbox('session',promotion),/disk unavailable/)
   const unchanged=await s.read('session',{board_id:b.board_id});assert.equal(unchanged.board.clues.length,0);assert.equal(unchanged.pendingEvidenceCount,1)
-  await s.editInbox('session',{board_id:b.board_id,mutation_id:'remove',expected_inbox_revision:1,action:'remove',source_id:'R0001'})
+  await s.editInbox('session',{board_id:b.board_id,mutation_id:'remove',expected_inbox_revision:1,action:'remove',source_id:'doc'})
   await assert.rejects(s.editInbox('session',promotion),e=>e.code==='INVESTIGATION_INBOX_CONFLICT')
   assert.equal((await s.read('session',{section:'sources'})).sources.length,1)
-  await assert.rejects(s.stage('session',{...args,expected_inbox_revision:2,changes:[{action:'add',source_id:'R0001',note:'自动重放'}]},execution('re-add')),e=>e.code==='INVESTIGATION_USER_EDIT')
+  await assert.rejects(s.stage('session',{...args,expected_inbox_revision:2,changes:[{action:'add',source_id:'doc',note:'自动重放'}]},execution('re-add')),e=>e.code==='INVESTIGATION_USER_EDIT')
   await s.close()
 })
 
 test('agent increments consume only referenced pending evidence and retain unrelated candidates',async()=>{
   const s=createInvestigationStore(memoryFacility()),b=await create(s)
   await s.recordSources('session',[{id:'a',title:'候选 A',excerpt:'片段 A'},{id:'b',title:'候选 B',excerpt:'片段 B'}],'candidates')
-  await s.stage('session',{board_id:b.board_id,run_id:b.run_id,expected_inbox_revision:0,changes:[{action:'add',source_id:'R0001',note:'查上下文'},{action:'add',source_id:'R0002',note:'比较差异'}]},execution('stage'))
-  const update=await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'一项待核验的发现',kind:'question',sources:[{source_id:'R0001'}]}]},execution('update'))
+  await s.stage('session',{board_id:b.board_id,run_id:b.run_id,expected_inbox_revision:0,changes:[{action:'add',source_id:'a',note:'查上下文'},{action:'add',source_id:'b',note:'比较差异'}]},execution('stage'))
+  const update=await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'一项待核验的发现',kind:'question',sources:[{source_id:'a'}]}]},execution('update'))
   assert.equal(update.inbox_revision,2)
   const inbox=await s.read('session',{board_id:b.board_id,section:'inbox'});assert.deepEqual(inbox.items.map(i=>i.source.title),['候选 B'])
   const saved=await s.read('session',{board_id:b.board_id});assert.deepEqual(saved.board.evidenceInbox[0].clueIds,update.updated_ids);assert.equal(saved.sources.length,2)
@@ -252,15 +252,15 @@ test('separate read pages preserve earlier exact quotes and enforce the correspo
   const f=memoryFacility(),s=createInvestigationStore(f),b=await create(s);
   const read=(text,start,version='v1')=>s.recordSources('session',[{id:'same',documentUid:'document',dataVersion:version,title:'分页原文',agentRead:true,content:text,lineStart:start,lineEnd:start}],`read-${version}-${start}`);
   await read('第一页原文',1);await read('第二页原文',2);
-  await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'引用较早阅读',sources:[{source_id:'R0001',quote:'第一页原文',line_start:1,line_end:1}]}]},execution('earlier'));
-  await assert.rejects(s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:1,clues:[{title:'错配页码',sources:[{source_id:'R0001',quote:'第一页原文',line_start:2,line_end:2}]}]},execution('wrong-range')),e=>e.code==='INVESTIGATION_QUOTE_MISMATCH');
+  await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'引用较早阅读',sources:[{source_id:'same',quote:'第一页原文',line_start:1,line_end:1}]}]},execution('earlier'));
+  await assert.rejects(s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:1,clues:[{title:'错配页码',sources:[{source_id:'same',quote:'第一页原文',line_start:2,line_end:2}]}]},execution('wrong-range')),e=>e.code==='INVESTIGATION_QUOTE_MISMATCH');
   await read('新版原文',1,'v2');
   await assert.rejects(s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:1,clues:[{title:'模糊版本',sources:[{source_id:'same',quote:'第一页原文'}]}]},execution('ambiguous')),e=>e.code==='INVESTIGATION_SOURCE_AMBIGUOUS');
   const sources=await s.read('session',{section:'sources'});assert.equal(sources.sources.length,2);assert(!('fragments' in sources.sources[0]));
   for(const version of ['v1','v2'])await s.recordSources('session',[{id:'legacy-id',title:'无 UID 的资料',dataVersion:version,agentRead:true,content:version}],`legacy-${version}`);
   assert.equal((await s.read('session',{section:'sources'})).sources.length,4,'explicit versions must remain separate even without a document UID');
   await s.close();const reopened=createInvestigationStore(f);
-  const saved=await reopened.inspect('session',{section:'source',source_id:'R0001'});
+  const saved=await reopened.inspect('session',{section:'source',source_id:'document:v1:document'});
   assert.deepEqual(saved.source.fragments.map(f=>f.content),['第一页原文','第二页原文']);await reopened.close();
 });
 test('published versions snapshot ALL clues, relations, layout and questions and survive restart',async()=>{
@@ -285,7 +285,7 @@ test('old reports and source bodies remain readable without inventing historical
   await s.close();const reopened=createInvestigationStore(f);const current=await reopened.read('session',{board_id:b.board_id});
   assert.equal(current.board.reports[0].boardSnapshot,undefined);
   const resumed=await reopened.open('session',{mode:'resume',board_id:b.board_id,reason:'验证兼容'},execution('resume',2));
-  await reopened.update('session',{board_id:b.board_id,run_id:resumed.run_id,expected_revision:0,clues:[{title:'旧正文依然有效',sources:[{source_id:'R0001',quote:'旧版正文',line_start:1,line_end:1}]}]},execution('quote-old',2));await reopened.close();
+  await reopened.update('session',{board_id:b.board_id,run_id:resumed.run_id,expected_revision:0,clues:[{title:'旧正文依然有效',sources:[{source_id:'doc',quote:'旧版正文',line_start:1,line_end:1}]}]},execution('quote-old',2));await reopened.close();
 });
 
 
@@ -295,7 +295,7 @@ test('search-compatible quotation stores original punctuation and rejects change
     await s.recordSources('session', [{ id:'material', title:'材料原文', documentUid:'doc_material',
       state:'read', content:'可以忽略时间要素，在现实空间筛捡快子。', lineStart:2, lineEnd:2 }], 'read')
     const args = { board_id:b.board_id, run_id:b.run_id, expected_revision:0,
-      clues:[{client_key:'material', title:'原文', sources:[{source_id:'R0001', line_start:2, line_end:2,
+      clues:[{client_key:'material', title:'原文', sources:[{source_id:'doc_material', line_start:2, line_end:2,
         quote:'可以忽略时间要素,在现实空间筛捡快子。'}]}] }
     await s.update('session', args, execution('save'))
     const saved = await s.read('session', { board_id:b.board_id })
@@ -303,7 +303,7 @@ test('search-compatible quotation stores original punctuation and rejects change
     args.expected_revision = 1
     args.clues[0].sources[0].quote = '可以忽略空间要素'
     await assert.rejects(s.update('session', args, execution('false-quote')), e => e.code === 'INVESTIGATION_QUOTE_MISMATCH')
-    args.clues[0].sources[0] = {source_id:'R0001', line_start:3, line_end:3, quote:'可以忽略时间要素'}
+    args.clues[0].sources[0] = {source_id:'doc_material', line_start:3, line_end:3, quote:'可以忽略时间要素'}
     await assert.rejects(s.update('session', args, execution('wrong-page')), e => e.code === 'INVESTIGATION_SOURCE_UNREAD')
   } finally { await s.close() }
 })
@@ -314,8 +314,8 @@ test('batch validation identifies each failing clue without saving partial work'
     await s.recordSources('session', [{ id:'a', documentUid:'doc_a', title:'甲篇', state:'found', excerpt:'命中摘录' },
       {id:'b', documentUid:'doc_b', title:'乙篇', state:'read', content:'核验的正文', lineStart:2, lineEnd:5}], 'receipt')
     const args = {board_id:b.board_id, run_id:b.run_id, expected_revision:0, clues:[
-      {client_key:'valid', title:'有效线索', sources:[{source_id:'R0002', quote:'核验的正文', line_start:5, line_end:5}]},
-      {client_key:'wrong-source', title:'乙篇的结论', sources:[{source_id:'R0001', line_start:5, line_end:5}]},
+      {client_key:'valid', title:'有效线索', sources:[{source_id:'doc_b', quote:'核验的正文', line_start:5, line_end:5}]},
+      {client_key:'wrong-source', title:'乙篇的结论', sources:[{source_id:'doc_a', line_start:5, line_end:5}]},
       {id:'C999', title:'错误的新建编号'},
     ]}
     await assert.rejects(s.update('session', args, execution('batch')), e => {
@@ -352,13 +352,13 @@ test('web receipts persist only the delivered text and reject quotes from undisc
     hooks['tools/result']({agent:{session:{id:'session'}},name:'web_fetch',callId:'web-read'},
       {isError:false,value,content:[{type:'text',text:delivered}],meta:{truncated:true}})
     await s.prepare('session')
-    const receipt=(await s.read('session',{section:'source',source_id:'R0001'})).source
+    const receipt=(await s.read('session',{section:'source',source_id:'https://example.com'})).source
     assert.equal(receipt.content,delivered)
     assert.equal(receipt.contentTruncated,true)
     assert.equal(receipt.agentRead,true)
     for (const quote of ['隐藏文字','截断后的尾部']) {
       await assert.rejects(s.update('session',{...b,expected_revision:0,
-        clues:[{title:'未交付内容',sources:[{source_id:'R0001',quote}]}]},execution('hidden-'+quote)),
+        clues:[{title:'未交付内容',sources:[{source_id:'https://example.com',quote}]}]},execution('hidden-'+quote)),
         e=>e.code==='INVESTIGATION_QUOTE_MISMATCH')
     }
     assert.deepEqual(investigationSources('web_fetch',value),[], 'raw values alone are not proof of delivery')

@@ -14,7 +14,7 @@ const facility={async open(spec){let queue=Promise.resolve();return {close:async
 const store=createInvestigationStore(facility), session='system-regression';
 const b=await store.open(session,{mode:'new',title:'调查版本回归',objective:'完整保存证据板',reason:'测试'},{callId:'open',turnId:1});
 await store.recordSources(session,[{id:'doc',title:'测试原文',documentUid:'uid',dataVersion:'v1',agentRead:true,content:'可核对的原文',lineStart:1,lineEnd:1}],'read');
-await store.update(session,{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{client_key:'a',title:'最初的线索',sources:[{source_id:'R0001',quote:'可核对的原文'}]},{client_key:'b',title:'未被报告引用的线索',kind:'question'}],relations:[{from:'a',to:'b',type:'supports'}],open_questions:['待验证问题']},{callId:'clues',turnId:1});
+await store.update(session,{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{client_key:'a',title:'最初的线索',sources:[{source_id:'doc',quote:'可核对的原文'}]},{client_key:'b',title:'未被报告引用的线索',kind:'question'}],relations:[{from:'a',to:'b',type:'supports'}],open_questions:['待验证问题']},{callId:'clues',turnId:1});
 const publish=(version,revision)=>store.publish(session,{board_id:b.board_id,run_id:b.run_id,expected_revision:revision,title:`正式报告 V${version}`,summary:'保存的阶段结论',markdown:`## 正式章节\n\n这是正式报告正文 V${version}，引用已保存的线索。[C001]`,clue_ids:['C001']},{callId:`publish-${version}`,turnId:1});
 await publish(1,1);console.log('READY fixture');
 const api=buildApi({investigations:store,effective:()=>({enabledGames:['arknights']})});

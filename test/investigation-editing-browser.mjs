@@ -275,7 +275,7 @@ try {
     const session = 'undo-delete', id = await board(session, 'A'); delay = 0;
     await service.recordSources(session, [{ id: 'doc', title: 'source', content: 'citation', agentRead: true, lineStart: 3, lineEnd: 4 }], 'read');
     await service.edit(session, { board_id: id, mutation_id: 'relations', changes: [
-      { id: 'C001', expected_content_revision: 1, kind: 'finding', interpretation: 'inference', sources: [{ source_id: 'R0001', quote: 'citation', line_start: 3, line_end: 4 }] },
+      { id: 'C001', expected_content_revision: 1, kind: 'finding', interpretation: 'inference', sources: [{ source_id: 'doc', quote: 'citation', line_start: 3, line_end: 4 }] },
       { title: 'B clue', kind: 'question' }], relations: [
       { from: 'C001', to: 'C002', type: 'supports', label: 'outgoing' },
       { from: 'C002', to: 'C001', type: 'contradicts', label: 'incoming' }] });
@@ -348,7 +348,7 @@ try {
     const session = 'report-citation', binding = await service.open(session, { mode: 'new', title: 'report', objective: 'test', reason: 'test' }, { callId: 'open', turnId: 1 }); delay = 0;
     await service.recordSources(session, [{ id: 'doc', documentId: 'doc', title: 'source', agentRead: true, state: 'read', content: 'citation', lineStart: 1, lineEnd: 500 }], 'read');
     await service.update(session, { board_id: binding.board_id, run_id: binding.run_id, expected_revision: 0,
-      clues: [{ title: 'clue', kind: 'excerpt', sources: [{ source_id: 'R0001', line_start: 400, line_end: 401, quote: 'citation' }] }] }, { callId: 'update', turnId: 1 });
+      clues: [{ title: 'clue', kind: 'excerpt', sources: [{ source_id: 'doc', line_start: 400, line_end: 401, quote: 'citation' }] }] }, { callId: 'update', turnId: 1 });
     await service.publish(session, { board_id: binding.board_id, run_id: binding.run_id, expected_revision: 1,
       title: 'report', summary: 'report', markdown: '[C001]', clue_ids: ['C001'] }, { callId: 'publish', turnId: 1 });
     const page = await pageFor(session);
