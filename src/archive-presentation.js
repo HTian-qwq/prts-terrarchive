@@ -79,6 +79,20 @@ function safeUrl(value) {
   } catch { return undefined }
 }
 
+/**
+ * The cloud appends its own line range to scene titles ("… 尾声，抑或开始 527-544"). Those lines
+ * count the cloud's copy of the text, not the local one, so the suffix is dropped from the title a
+ * person or model sees; only a suffix that is exactly the item's own range is removed.
+ */
+function withoutCloudRange(title, item) {
+  const start = Number(item?.start_line), end = Number(item?.end_line)
+  if (!Number.isInteger(start) || start < 1) return title
+  const suffixes = [...(Number.isInteger(end) && end > start ? [`${start}-${end}`] : []), `${start}`]
+  for (const suffix of suffixes) {
+    if (title.endsWith(` ${suffix}`)) return title.slice(0, -suffix.length - 1).trimEnd() || title
+  }
+  return title
+}
 /** Only returned anchors and model-visible content belong on the user's desk. */
 export function cloudArchivePresentation(value, { inspect = false, dataVersion } = {}) {
   if (value?.error || value?.status === 'error') return envelope([])
@@ -134,7 +148,7 @@ export function cloudArchivePresentation(value, { inspect = false, dataVersion }
     const identity = item.document_id || item.source_id || item.doc_id || item.story_id
       || item.source_file || url || [item.game, item.source_type, title]
     add({ id: idFor('cloud', remoteVersion, identity),
-      title, kind: text(item.source_type || 'cloud_source', 80), origin: 'cloud',
+      title: withoutCloudRange(title, item), kind: text(item.source_type || 'cloud_source', 80), origin: 'cloud',
       state: inspect && excerpt.trim() ? 'read' : 'found',
       ...(inspect && excerpt.trim() ? { agentRead: true } : {}),
       excerpt: text(excerpt), ...(url ? { url } : {}), ...locations(ranges) })

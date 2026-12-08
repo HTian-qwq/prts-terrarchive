@@ -161,6 +161,16 @@ test('cloud cards expose delivered anchors and content, never raw hidden candida
   assert.equal(summary.sources[0].agentRead, true)
 })
 
+test('cloud scene titles drop the cloud line range appended to them; other trailing numbers stay', () => {
+  const value = { data: { items: [
+    { title: '怒号光明 - END8-1 尾声，抑或开始 527-544', start_line: 527, end_line: 544, content_preview: '甲', source_id: 'a' },
+    { title: '某活动 - 某关 12', start_line: 12, content_preview: '乙', source_id: 'b' },
+    { title: '异卵同生 - 2-10', start_line: 30, end_line: 40, content_preview: '丙', source_id: 'c' },
+  ] } }
+  const titles = cloudArchivePresentation(value, { inspect: true }).sources.map(source => source.title)
+  assert.deepEqual(titles, ['怒号光明 - END8-1 尾声，抑或开始', '某活动 - 某关', '异卵同生 - 2-10'])
+})
+
 test('timeline material records are bounded and retain no invented document locator', () => {
   const value = { status: 'ok', data_version: dataVersion, events: Array.from({ length: 140 }, (_, i) => ({
     activity_name: '孤星', time: '1099', event: `事件 ${i}`, source_marker: `年表出处:tle_${i}`,
