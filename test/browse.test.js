@@ -129,3 +129,27 @@ test('browse and locate routes respect enabled games and release versions', asyn
   assert.equal(disabled.status, 403)
   assert.match(JSON.stringify(disabled.json), /未启用/)
 })
+
+test('official text comes before compiled material; the wikis mirror the official sections', () => {
+  const memoryStory = story('obt/memory/story_absin_set_1_1', { collection_id: 'memory:story_absin_set_1', document_category: 'memory', char_id: 'char_405_absin', character_name: '苦艾', story_name: '向死寻生', part_label: '正文', sequence_index: 1 })
+  const wiki = (id, fields) => ({ document_id: `client:reviewed_wiki:${id}`, document_type: 'knowledge', document_kind: 'wiki', line_count: 20, ...fields })
+  const documents = [...DOCUMENTS, memoryStory,
+    wiki('s0', { document_category: 'stories', activity_id: 'main_0', activity_name: '黑暗时代·上', display_title: '黑暗时代·上' }),
+    wiki('s1', { document_category: 'stories', activity_id: '1stact', activity_name: '骑兵与猎人', display_title: '骑兵与猎人' }),
+    wiki('s2', { document_category: 'stories', activity_id: 'story_absin_set_1', activity_name: '向死寻生', display_title: '向死寻生' }),
+    wiki('c0', { document_category: 'char_v3', char_id: 'char_002_amiya', character_name: '阿米娅', display_title: '阿米娅', path: 'char_v3/char_002_amiya.txt' }),
+    wiki('c1', { document_category: 'char_v3', character_name: '阿米娅', display_title: '阿米娅', path: 'char_v3/prompt_char_002_amiya.txt', line_count: 2 }),
+    wiki('c2', { document_category: 'char_v3', character_name: '阿米娅', activity_name: '骑兵与猎人', display_title: '阿米娅 × 骑兵与猎人', path: 'char_v3/prompt_char_002_amiya.txt#activity=x' }),
+    wiki('c3', { document_category: 'char_v3', char_id: 'extended_char_a_er_wa', character_name: '阿尔瓦', display_title: '阿尔瓦', path: 'char_v3/extended_char_a_er_wa.txt' }),
+  ]
+  const store = makeStore('v-sections', documents)
+  const root = browseNode(store, { node: 'ak' }, options)
+  const sections = root.items.map(item => item.section)
+  assert.ok(sections.every(Boolean), 'every top-level group names its section')
+  assert.equal(sections.lastIndexOf('official') < sections.indexOf('compiled'), true, 'official sections first')
+  assert.deepEqual(titles(browseNode(store, { node: 'ak/wiki-stories' }, options)), ['主线', 'SideStory', '干员密录'])
+  assert.deepEqual(titles(browseNode(store, { node: 'ak/wiki-stories/memory' }, options)), ['苦艾'], 'operator-record wikis are grouped by operator')
+  assert.deepEqual(titles(browseNode(store, { node: 'ak/wiki-characters' }, options)), ['干员', '其他角色'])
+  assert.deepEqual(titles(browseNode(store, { node: 'ak/wiki-characters/operators/char_002_amiya' }, options)), ['角色总览', '名称与别名', '活动 · 骑兵与猎人'],
+    'a character\'s notes are named by what they are, not told apart by ids')
+})

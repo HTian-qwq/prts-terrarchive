@@ -6,6 +6,8 @@
  * Order sources, surfaced per node as `order`:
  * - official: the corpus' own sequence_index from game tables (storySort, character manifest…)
  * - release: Arknights story_review_table start times (resources/arknights-story-review.json)
+ * Top-level groups carry `section`: 'official' (game text, official publications) or 'compiled' (wiki and
+ * reference material compiled by PRTS.chat); official sections come first.
  * - community: Endfield mainline catalog (resources/endfield-mainline.json)
  * - inferred: id / natural-title order where no source exists
  * - alphabetical: name lists (operators, entities…)
@@ -109,20 +111,35 @@ const releaseLabel = (seconds) => {
 
 function buildArknights(tree, root, documents, { storyReview }) {
   const review = storyReview.entries || {}
-  const main = tree.group(root, 'main', '主线', { order: 'official', sequence: true })
-  const side = tree.group(root, 'side', 'SideStory', { order: 'release', sequence: true, sort: 'release' })
-  const mini = tree.group(root, 'mini', '故事集', { order: 'release', sequence: true, sort: 'release' })
-  const otherActs = tree.group(root, 'other', '其他活动', { order: 'release', sequence: true, sort: 'release' })
-  const memory = tree.group(root, 'memory', '干员密录', { order: 'alphabetical', sequence: true, sort: 'name' })
-  const operators = tree.group(root, 'operators', '干员资料', { order: 'alphabetical', sort: 'name' })
-  const rogue = tree.group(root, 'rogue', '集成战略', { order: 'inferred', sequence: true })
-  const system = tree.group(root, 'system', '系统文本', { order: 'inferred', sequence: true })
-  const guide = tree.group(root, 'guide', '教程', { order: 'inferred', sequence: true })
-  const wikiStories = tree.group(root, 'wiki-stories', '活动 Wiki', { order: 'release', sort: 'release' })
-  const wikiChars = tree.group(root, 'wiki-characters', '角色 Wiki', { order: 'alphabetical', sort: 'name' })
-  const entities = tree.group(root, 'entities', '实体资料', { order: 'alphabetical', sort: 'name' })
-  const journey = tree.group(root, 'journey', '大地巡旅', { order: 'official' })
-  const references = tree.group(root, 'references', '参考资料', { order: 'official' })
+  // Two sections: the game's own text (and its official publications), then material compiled by PRTS.chat.
+  const official = { section: 'official' }, compiled = { section: 'compiled' }
+  const main = tree.group(root, 'main', '主线', { order: 'official', sequence: true, ...official })
+  const side = tree.group(root, 'side', 'SideStory', { order: 'release', sequence: true, sort: 'release', ...official })
+  const mini = tree.group(root, 'mini', '故事集', { order: 'release', sequence: true, sort: 'release', ...official })
+  const otherActs = tree.group(root, 'other', '其他活动', { order: 'release', sequence: true, sort: 'release', ...official })
+  const memory = tree.group(root, 'memory', '干员密录', { order: 'alphabetical', sequence: true, sort: 'name', ...official })
+  const operators = tree.group(root, 'operators', '干员资料', { order: 'alphabetical', sort: 'name', ...official })
+  const rogue = tree.group(root, 'rogue', '集成战略', { order: 'inferred', sequence: true, ...official })
+  const system = tree.group(root, 'system', '系统文本', { order: 'inferred', sequence: true, ...official })
+  const guide = tree.group(root, 'guide', '教程', { order: 'inferred', sequence: true, ...official })
+  const journey = tree.group(root, 'journey', '大地巡旅', { order: 'official', subtitle: '官方出版物', ...official })
+  const synopsesRoot = () => tree.group(root, 'synopses', '关卡简介', { order: 'inferred', ...official })
+  const wikiStories = tree.group(root, 'wiki-stories', '剧情 Wiki', { order: 'release', sort: 'given', ...compiled })
+  const wikiChars = tree.group(root, 'wiki-characters', '角色 Wiki', { order: 'alphabetical', sort: 'given', ...compiled })
+  const entities = tree.group(root, 'entities', '实体资料', { order: 'alphabetical', sort: 'name', ...compiled })
+  const references = tree.group(root, 'references', '参考资料', { order: 'official', ...compiled })
+  // The story wiki mirrors the official story sections; the character wiki splits operators from other characters.
+  const wikiSections = {
+    main: tree.group(wikiStories, 'main', '主线', { order: 'official' }),
+    side: tree.group(wikiStories, 'side', 'SideStory', { order: 'release', sort: 'release' }),
+    mini: tree.group(wikiStories, 'mini', '故事集', { order: 'release', sort: 'release' }),
+    memory: tree.group(wikiStories, 'memory', '干员密录', { order: 'alphabetical', sort: 'name' }),
+    other: tree.group(wikiStories, 'other', '其他活动', { order: 'release', sort: 'release' }),
+  }
+  const wikiCharSections = {
+    operators: tree.group(wikiChars, 'operators', '干员', { order: 'alphabetical', sort: 'name' }),
+    others: tree.group(wikiChars, 'others', '其他角色', { order: 'alphabetical', sort: 'name' }),
+  }
 
   const releaseByName = new Map()
   for (const entry of Object.values(review)) if (entry.name && entry.start && !releaseByName.has(entry.name)) releaseByName.set(entry.name, entry.start)
@@ -133,6 +150,9 @@ function buildArknights(tree, root, documents, { storyReview }) {
     else if (document.document_kind === 'archive_text') archives.push(document)
     else stories.push(document)
   }
+  // Operator records: story set id → operator, for the story wiki's 干员密录 section.
+  const operatorOfSet = new Map()
+  for (const d of stories) if (d.document_category === 'memory') operatorOfSet.set(clean(d.collection_id).replace(/^memory:/u, ''), { id: clean(d.char_id), name: clean(d.character_name) })
   const storyBySource = new Map(stories.filter(d => d.document_type === 'story').map(d => [clean(d.source_story_id), d]))
   const synopsisOf = new Map()
   const orphanSynopses = []
@@ -199,11 +219,25 @@ function buildArknights(tree, root, documents, { storyReview }) {
       const group = tree.group(parent, document.collection_id, label)
       tree.leaf(group, document, trimmedTitle(document, '集成战略文本', `游戏系统文本 · ${label}`), extra)
     } else if (document.document_type === 'knowledge' && document.document_category === 'stories') {
-      tree.leaf(wikiStories, document, clean(document.display_title) || naturalDocumentTitle(document),
-        { release: releaseByName.get(clean(document.activity_name) || clean(document.display_title)) })
+      const id = clean(document.activity_id), entry = review[id]
+      const kind = /^main_\d+$/u.test(id) ? 'main' : /^story_.+_set_\d+$/u.test(id) ? 'memory' : entry?.type === 'side' ? 'side' : entry?.type === 'mini' ? 'mini' : 'other'
+      const chapter = kind === 'main' ? Number(id.slice(5)) : undefined
+      const operator = kind === 'memory' ? operatorOfSet.get(id) : null
+      const parent = operator?.name ? tree.group(wikiSections.memory, operator.id || operator.name, operator.name) : wikiSections[kind]
+      tree.leaf(parent, document, clean(document.display_title) || naturalDocumentTitle(document), {
+        release: entry?.start ?? releaseByName.get(clean(document.activity_name) || clean(document.display_title)),
+        ...(Number.isFinite(chapter) ? { seq: chapter, subtitle: `第 ${chapter} 章` } : {}),
+      })
     } else if (document.document_type === 'knowledge' && document.document_kind === 'wiki') {
-      const character = tree.group(wikiChars, document.character_name || document.char_id, clean(document.character_name) || clean(document.char_id) || '其他')
-      tree.leaf(character, document, trimmedTitle(document, clean(document.character_name)))
+      // One character: an overview (char_v3/<id>.txt), a names stub and per-activity notes (prompt_<id>.txt[#activity=…]).
+      const path = clean(document.path)
+      const charId = clean(document.char_id) || (/prompt_(.+?)\.txt/u.exec(path)?.[1] ?? '')
+      const name = clean(document.character_name) || charId || '其他'
+      const section = /^char_/u.test(charId) ? wikiCharSections.operators : wikiCharSections.others
+      const character = tree.group(section, charId || name, name, { sort: 'given' })
+      const activity = clean(document.activity_name)
+      const [title, seq] = activity ? [`活动 · ${activity}`, 2] : /prompt_/u.test(path) ? ['名称与别名', 1] : ['角色总览', 0]
+      tree.leaf(character, document, title, { seq })
     } else if (document.document_type === 'entity') {
       const group = tree.group(entities, document.document_category, clean(document.document_category) || '其他', { sort: 'name' })
       tree.leaf(group, document, clean(document.display_title) || naturalDocumentTitle(document))
@@ -223,8 +257,14 @@ function buildArknights(tree, root, documents, { storyReview }) {
     const group = tree.group(activity, 'archive', '活动档案', { order: 'official', seq: Number.MAX_SAFE_INTEGER, aside: true })
     tree.leaf(group, document, clean(document.story_name) || trimmedTitle(document, clean(document.activity_name)), { subtitle: clean(document.part_label) })
   }
+  // Characters' notes: overview, names, then activities in release order of their names.
+  for (const section of Object.values(wikiCharSections)) for (const character of section.items) {
+    character.items.sort((a, b) => (a.seq ?? 9) - (b.seq ?? 9)
+      || (releaseByName.get(a.title.replace(/^活动 · /u, '')) ?? Infinity) - (releaseByName.get(b.title.replace(/^活动 · /u, '')) ?? Infinity)
+      || naturalCompare(a.title, b.title))
+  }
   if (orphanSynopses.length) {
-    const group = tree.group(root, 'synopses', '关卡简介', { order: 'inferred' })
+    const group = synopsesRoot()
     for (const document of orphanSynopses) {
       const collection = tree.group(group, document.collection_id, clean(document.activity_name) || clean(document.collection_id))
       tree.leaf(collection, document, `${clean(document.source_story_id).split('/').pop()} · ${partTitle(document)}`)
@@ -262,11 +302,11 @@ function fragmentId(document) {
 }
 
 function buildEndfield(tree, root, documents, { mainline }) {
-  const main = tree.group(root, 'main', '主线', { order: 'community', sequence: true, sort: 'given' })
-  const missionRoot = tree.group(root, 'missions', '任务', { order: 'inferred', sort: 'given' })
-  const archive = tree.group(root, 'archive', '官方档案', { order: 'official' })
-  const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name' })
-  const knowledge = tree.group(root, 'knowledge', '审校知识库', { order: 'alphabetical' })
+  const main = tree.group(root, 'main', '主线', { order: 'community', sequence: true, sort: 'given', section: 'official' })
+  const missionRoot = tree.group(root, 'missions', '任务', { order: 'inferred', sort: 'given', section: 'official' })
+  const archive = tree.group(root, 'archive', '官方档案', { order: 'official', section: 'official' })
+  const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name', section: 'official' })
+  const knowledge = tree.group(root, 'knowledge', '审校知识库', { order: 'alphabetical', section: 'compiled' })
 
   const missions = new Map()
   for (const document of documents) {
@@ -341,6 +381,11 @@ export function buildBrowseTree(store, resourceOverride = null) {
   // Drop empty sections so every listed group leads to at least one document.
   const prune = (node) => { node.items = node.items.filter(item => !item.items || (prune(item), item.items.length)) }
   prune(tree.root)
+  // Each game lists its official sections before the compiled ones (groups created late, like 关卡简介, move up).
+  for (const game of tree.root.items) {
+    const rank = (item) => item.section === 'compiled' ? 1 : 0
+    game.items = game.items.map((item, index) => [item, index]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([item]) => item)
+  }
   finalize(tree.root)
   tree.sequences = new Map()
   const collect = (node, sequence) => {
@@ -372,7 +417,8 @@ const pathOf = (node) => {
 const gameOf = (node) => { let current = node; while (current?.parent?.id) current = current.parent; return current?.game }
 const normalize = (value) => String(value ?? '').normalize('NFKC').toLowerCase()
 
-const groupView = (node) => ({ type: 'group', id: node.id, title: node.title, ...(node.subtitle ? { subtitle: node.subtitle } : {}), count: node.count, ...(node.order ? { order: node.order } : {}) })
+const groupView = (node) => ({ type: 'group', id: node.id, title: node.title, ...(node.subtitle ? { subtitle: node.subtitle } : {}), count: node.count,
+  ...(node.order ? { order: node.order } : {}), ...(node.section ? { section: node.section } : {}) })
 const leafView = (leaf) => ({ type: 'document', id: `doc:${leaf.documentId}`, document_id: leaf.documentId, title: leaf.title,
   ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
 
