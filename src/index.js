@@ -1527,7 +1527,14 @@ export async function apply(ctx, config = {}) {
       ctx.effect(() => () => { void pool.close() }, 'prts-corpus: API workers')
       ctx.logger?.info?.(`prts-corpus: ${pool.size} API workers for catalog, read and search`)
     }
-    ctx.provide('prtsCorpusApi', { call: (method, pathname, body, options) =>
-      pool?.handles(method, pathname) ? pool.call(method, pathname, body, options) : api.call(method, pathname, body, options) })
+    ctx.provide('prtsCorpusApi', {
+      call: (method, pathname, body, options) =>
+        pool?.handles(method, pathname) ? pool.call(method, pathname, body, options) : api.call(method, pathname, body, options),
+      /** Scoped board libraries: fold one scope's boards into another's (see investigation-store mergeScopes). */
+      mergeBoardScopes: async (fromScope, toScope) => {
+        if (!shared.investigations) throw Object.assign(new Error('调查板存储尚未就绪'), { code: 'NOT_READY' })
+        return shared.investigations.mergeScopes(fromScope, toScope)
+      },
+    })
   }
 }

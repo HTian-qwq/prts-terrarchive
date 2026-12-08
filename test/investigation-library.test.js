@@ -613,3 +613,22 @@ test('a reopened store lists the library to a session that has not read any boar
   assert.deepEqual((await reopened.inspect('agent', {})).boards.map(row => row.id), [made.board_id])
   await reopened.close()
 })
+
+test('mergeScopes folds one scope\'s boards into another\'s, for open sessions too', async t => {
+  const owners = new Map([['guest-1', 'guest'], ['acct-1', 'acct']])
+  const store = createInvestigationStore(memoryFacility(), { sessionScope: ownerScope(owners) })
+  t.after(() => store.close())
+  const guestBoard = await store.createUserBoard('guest-1', { mutation_id: 'g', title: '访客板' })
+  const accountBoard = await store.createUserBoard('acct-1', { mutation_id: 'a', title: '账号板' })
+  // The host reassigns the guest's session first, then folds the library.
+  owners.set('guest-1', 'acct')
+  assert.deepEqual(await store.mergeScopes('guest', 'acct'), { moved: 1 })
+  const listed = (await store.read('acct-1')).boards.map(row => row.id).sort()
+  assert.deepEqual(listed, [guestBoard.board_id, accountBoard.board_id].sort())
+  // The guest's open session now sees the account's library, and can still edit its board.
+  assert.equal((await store.read('guest-1')).boards.length, 2)
+  assert.equal((await store.read('guest-1', { board_id: guestBoard.board_id })).title, '访客板')
+  // A second merge moves nothing; merging a scope into itself is a no-op.
+  assert.deepEqual(await store.mergeScopes('guest', 'acct'), { moved: 0 })
+  assert.deepEqual(await store.mergeScopes('acct', 'acct'), { moved: 0 })
+})

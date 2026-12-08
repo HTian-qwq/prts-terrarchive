@@ -1482,6 +1482,46 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         return { status: outcome }
       })
     },
+    /**
+     * Moves every board of one scope's library into another's (scoped libraries only), for a host that
+     * folds one end user into another (an anonymous visitor signing in to an account). The host first
+     * makes `sessionScope` answer `toScope` for the moved user's sessions. Boards keep their records;
+     * only the index rows move. Returns the number of boards moved.
+     */
+    async mergeScopes(fromScope, toScope) {
+      requireValue(sessionScope, '只有按归属分库时才能合并调查板库', 'INVESTIGATION_SCOPE_MISSING')
+      const keyFor = scope => {
+        requireValue(typeof scope === 'string' && scope.trim() && scope.length <= 512, '归属标识无效', 'INVESTIGATION_SCOPE_MISSING')
+        return hash(`scope:${scope.trim()}`).slice(0, 32)
+      }
+      const from = keyFor(fromScope), to = keyFor(toScope)
+      if (from === to) return { moved: 0 }
+      return withLock(`library-merge:${to}`, async () => {
+        const { table: fromLib } = await ensureLibrary(from)
+        const { table: toLib } = await ensureLibrary(to)
+        const moving = librarySchema.parse(clone(fromLib.get('state'))).boards
+        let moved = 0
+        if (moving.length) {
+          const next = await toLib.update('state', current => {
+            const state = librarySchema.parse(clone(current))
+            const present = new Set(state.boards.map(row => row.id))
+            const added = moving.filter(row => !present.has(row.id))
+            requireValue(state.boards.length + added.length <= 4096, '合并后调查板超过 4096 块', 'INVESTIGATION_CAPACITY')
+            moved = added.length
+            state.boards = [...state.boards, ...added]
+            state.commitSeq++
+            return state
+          })
+          libraryEntry(to).state = librarySchema.parse(clone(next))
+          const emptied = await fromLib.update('state', current => ({ ...librarySchema.parse(clone(current)), boards: [], commitSeq: (current?.commitSeq || 0) + 1 }))
+          libraryEntry(from).state = librarySchema.parse(clone(emptied))
+        }
+        // Open sessions of the folded scope now belong to the other library.
+        for (const [sessionId, key] of sessionKeys) if (key === from) sessionKeys.set(sessionId, to)
+        notifyAll(to)
+        return { moved }
+      })
+    },
     /** Long-poll over the session and the shared library: boards written from other sessions also wake it. */
     async watch(sessionId, after, signal) {
       await ensure(sessionId); await ensureLibrary(keyOf(sessionId)); abort(signal)
