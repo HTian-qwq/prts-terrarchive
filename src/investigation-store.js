@@ -538,13 +538,14 @@ function* boardSourceCards(board) {
   for (const report of board.reports || []) { yield* report.sources || []; yield* report.boardSnapshot?.sources || [] }
 }
 /**
- * The sources a board keeps after a write: everything it already held, plus this session's
- * record of each source the board refers to. A source both hold gains the session's reading.
+ * The sources a board keeps after a write: those its clues, evidence box and reports still refer
+ * to, from what it held and this session's records. A source both hold gains the session's reading;
+ * a source nothing on the board refers to any more is dropped, so the record does not only grow.
  */
 function boardSources(board, sessionSources, held) {
-  const next = new Map(held.map(source => [source.id, source]))
-  const mine = new Map(sessionSources.map(source => [source.id, source]))
   const cited = new Set([...[...boardReferences(board)].map(ref => ref.source_id), ...[...boardSourceCards(board)].map(card => card.id)])
+  const next = new Map(held.filter(source => cited.has(source.id)).map(source => [source.id, source]))
+  const mine = new Map(sessionSources.map(source => [source.id, source]))
   for (const sourceId of cited) {
     const source = mine.get(sourceId), copy = next.get(sourceId)
     if (!source) continue
@@ -552,6 +553,25 @@ function boardSources(board, sessionSources, held) {
     else if (source.agentRead && source.updatedAt !== copy.updatedAt) next.set(sourceId, mergeSource(copy, source))
   }
   return [...next.values()]
+}
+const BOARD_BYTES = 32 * 1024 * 1024
+/**
+ * Board sources without the saved reading no citation needs: fragments are kept when they hold a
+ * line range or a quote cited by a clue still on the board, and the rest of the text goes. Read
+ * ranges stay, so verified lines remain citable by number; quoting them needs a fresh read.
+ */
+function compactBoardSources(board, sources) {
+  const live = board.clues.filter(clue => !['retracted', 'superseded'].includes(clue.status))
+  const refs = new Map()
+  for (const ref of live.flatMap(clue => clue.sources)) refs.set(ref.source_id, [...(refs.get(ref.source_id) || []), ref])
+  return sources.map(source => {
+    const wanted = refs.get(source.id) || []
+    const needed = fragment => wanted.some(ref => (ref.line_start && fragment.ranges.some(r => r.start <= ref.line_end && r.end >= ref.line_start))
+      || (ref.quote && originalQuotation(fragment.content, ref.quote) !== null))
+    const fragments = (source.fragments || []).filter(needed)
+    const { content, ...rest } = source
+    return { ...rest, fragments, ...(fragments.length || !content ? {} : wanted.some(ref => ref.quote) ? { content } : {}) }
+  })
 }
 /** Renames source ids across one board; references that collapse onto one source are joined. */
 function renameBoardSources(board, rename) {
@@ -636,7 +656,22 @@ function libraryRow(doc) {
 function rowSummary(row, portfolio) {
   const run = [...(portfolio?.runs || [])].reverse().find(item => item.boardId === row.id)
   const { sessions, ...summary } = row
-  return { ...summary, run: run ? clone(run) : null, sessionCount: sessions.length, inThisSession: sessions.includes(portfolio?.sessionId) }
+  return { ...summary, run: run ? clone(run) : null, sessionCount: sessions.length, inThisSession: usedBy(row, portfolio) }
+}
+/** A board this session worked on: listed on the board, or (past the 64 sessions a board lists) in its runs. */
+function usedBy(row, portfolio) {
+  return Boolean(portfolio && (row.sessions.includes(portfolio.sessionId) || portfolio.runs?.some(run => run.boardId === row.id)))
+}
+/** Evidence-box notices that name board-numbered sources (S…), from a build whose numbers were never kept. */
+const staleNotice = item => item.area === 'inbox' && /^S[0-9a-f]{12}$/.test(String(item.item_id || ''))
+/**
+ * A library index rebuilt from a damaged record: rows that still read are kept, the legacy scan
+ * runs again (it only adds boards the index lacks), and retry records start empty.
+ */
+function salvageLibrary(raw) {
+  const rows = Array.isArray(raw?.boards) ? raw.boards.map(row => libraryRowSchema.safeParse(row)).filter(row => row.success).map(row => row.data) : []
+  const seq = Number.isSafeInteger(raw?.commitSeq) && raw.commitSeq >= 0 ? raw.commitSeq + 1 : 1
+  return librarySchema.parse({ schemaVersion: 1, commitSeq: seq, boards: [...new Map(rows.map(row => [row.id, row])).values()].slice(-4096), legacyScanned: false, created: {} })
 }
 
 /**
@@ -660,37 +695,73 @@ export async function legacySessionsFromStorageDir(directory) {
 }
 
 /** One instance per storageDomain service, not one per agent plugin instance. */
-export function createInvestigationStore(storageDomain, { legacySessions } = {}) {
+export function createInvestigationStore(storageDomain, { legacySessions, logger, boardBytes = BOARD_BYTES } = {}) {
   const domains = new Map(), snapshots = new Map(), listeners = new Map(), pendingReceipts = new Map()
-  const boardTables = new Map(), locks = new Map()
+  const boardTables = new Map(), locks = new Map(), boardUsers = new Map(), closingBoards = new Map(), closingSessions = new Map()
   let disposed = false, library = null, libraryState = { schemaVersion: 1, commitSeq: 0, boards: [], legacyScanned: false, created: {} }
+  const warn = message => { try { logger?.warn?.(`prts-investigation: ${message}`) } catch { /* logging never fails a write */ } }
   async function ensureLibrary() {
     requireValue(!disposed, '调查服务已关闭', 'INVESTIGATION_CLOSED')
     library ??= (async () => {
       // Every investigation domain names its one table `portfolios`; the domain name tells them apart.
-      const domain = await storageDomain.open({ name: 'prts_inv_library', version: 1, layout: 'single', tables: { portfolios: { valueSchema: librarySchema } } })
+      // The index is opened without a strict schema: one damaged row must not lock every session
+      // out of every board. It is checked here, and a damaged index is repaired (see salvageLibrary).
+      const domain = await storageDomain.open({ name: 'prts_inv_library', version: 1, layout: 'single', tables: { portfolios: { valueSchema: z.any() } } })
       const table = domain.table('portfolios')
-      if (!table.get('state')) await table.put('state', { schemaVersion: 1, commitSeq: 0, boards: [] })
+      if (!table.get('state')) await table.put('state', librarySchema.parse({ schemaVersion: 1, commitSeq: 0, boards: [] }))
+      const checked = librarySchema.safeParse(table.get('state'))
+      if (!checked.success) {
+        const raw = clone(table.get('state'))
+        await table.put(`damaged-${Date.now()}`, raw)
+        await table.put('state', salvageLibrary(raw))
+        warn(`调查板库索引损坏，已保留原记录并按可读的条目重建：${checked.error.message.slice(0, 300)}`)
+      }
       libraryState = librarySchema.parse(clone(table.get('state')))
       return { domain, table }
     })()
     library.catch(() => { library = null })
     return library
   }
+  /** Board records stay open while used, and the least recently used beyond this many are closed. */
+  const OPEN_BOARDS = 32
   async function boardTable(boardId) {
+    await closingBoards.get(boardId)
     if (!boardTables.has(boardId)) {
       const loading = storageDomain.open({ name: `prts_board_${hash(boardId).slice(0, 32)}`, version: 1, layout: 'single',
         tables: { portfolios: { valueSchema: boardDocSchema } } }).then(domain => ({ domain, table: domain.table('portfolios') }))
       boardTables.set(boardId, loading)
-      loading.catch(() => boardTables.delete(boardId))
+      loading.catch(() => { if (boardTables.get(boardId) === loading) boardTables.delete(boardId) })
+    } else {
+      // Most recently used last.
+      const loading = boardTables.get(boardId); boardTables.delete(boardId); boardTables.set(boardId, loading)
     }
     return boardTables.get(boardId)
+  }
+  /** Runs `task` with a board's open table; the table is not closed while any task holds it. */
+  async function useBoard(boardId, task) {
+    boardUsers.set(boardId, (boardUsers.get(boardId) || 0) + 1)
+    try { return await task(await boardTable(boardId)) }
+    finally {
+      const left = boardUsers.get(boardId) - 1
+      if (left) boardUsers.set(boardId, left); else boardUsers.delete(boardId)
+      closeIdleBoards()
+    }
+  }
+  function closeIdleBoards() {
+    for (const [boardId, loading] of boardTables) {
+      if (boardTables.size <= OPEN_BOARDS) return
+      if (boardUsers.has(boardId) || locks.has(`board:${boardId}`)) continue
+      boardTables.delete(boardId)
+      const closing = loading.then(({ domain }) => domain.close()).catch(() => {})
+        .finally(() => { if (closingBoards.get(boardId) === closing) closingBoards.delete(boardId) })
+      closingBoards.set(boardId, closing)
+    }
   }
   /** A board record, or null; boards absent from the index are never opened (no empty records). */
   async function readBoard(boardId) {
     await ensureLibrary()
     if (!libraryState.boards.some(row => row.id === boardId)) return null
-    const value = (await boardTable(boardId)).table.get('state')
+    const value = await useBoard(boardId, ({ table }) => table.get('state'))
     if (!value) return null
     const doc = boardDocSchema.parse(clone(value))
     // A record whose sources carry other ids is renamed in memory; the next write saves it.
@@ -713,12 +784,22 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     legacyScan ??= (async () => {
       const { table } = await ensureLibrary()
       if (libraryState.legacyScanned || !legacySessions) return
-      for (const sessionId of await legacySessions()) { try { await ensure(sessionId) } catch { /* that session migrates when it next opens */ } }
+      let complete = true
+      for (const sessionId of await legacySessions()) {
+        const wasOpen = domains.has(sessionId)
+        try {
+          await ensure(sessionId)
+          if (snapshots.get(sessionId)?.boards.length) complete = false
+        } catch { complete = false /* that session migrates when it next opens */ }
+        // Sessions opened only to migrate them are not kept in memory.
+        if (!wasOpen) await releaseSession(sessionId)
+      }
+      if (!complete) return
       const next = await table.update('state', current => ({ ...librarySchema.parse(clone(current)), legacyScanned: true }))
       libraryState = librarySchema.parse(clone(next))
     })()
-    legacyScan.catch(() => { legacyScan = null })
-    return legacyScan
+    // Best effort: a failed scan is retried by the next listing and never fails the caller.
+    return legacyScan.catch(error => { legacyScan = null; warn(`旧会话调查板迁移未完成：${error?.message ?? error}`) })
   }
   const combinedSeq = sessionId => (snapshots.get(sessionId)?.commitSeq || 0) + libraryState.commitSeq
   function notifyAll() {
@@ -731,34 +812,37 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     const doc = boardDocSchema.parse({ schemaVersion: 1, boardId: split.board.id, commitSeq: (previous?.commitSeq || 0) + 1, board: split.board, sources: split.sources,
       sessions: [...(previous?.sessions || []).filter(row => row.sessionId !== sessionId), { sessionId, at: now() }].slice(-64),
       applied: newest(applied, APPLIED_LIMIT) })
-    requireValue(Buffer.byteLength(JSON.stringify(doc)) <= 32 * 1024 * 1024, '这块调查板的数据已达 32 MiB，本次变更尚未保存', 'INVESTIGATION_CAPACITY')
+    // Over the limit, saved reading not needed by any citation on the board is shed before giving up.
+    if (Buffer.byteLength(JSON.stringify(doc)) > boardBytes) doc.sources = compactBoardSources(doc.board, doc.sources)
+    requireValue(Buffer.byteLength(JSON.stringify(doc)) <= boardBytes, '这块调查板的数据已达 32 MiB，本次变更尚未保存', 'INVESTIGATION_CAPACITY')
     const { table: lib } = await ensureLibrary()
     if (!previous) requireValue(libraryState.boards.length < 4096, '调查板库已达 4096 块，已有调查板仍可继续使用', 'INVESTIGATION_CAPACITY')
-    const { table: boards } = await boardTable(doc.boardId)
-    await boards.put('state', doc)
-    let next
-    try {
-      next = await lib.update('state', current => {
-        const state = librarySchema.parse(clone(current))
-        state.boards = [...state.boards.filter(row => row.id !== doc.boardId), libraryRow(doc)]
-        if (operation?.created) { delete state.created[operation.key]; state.created = newest({ ...state.created, [operation.key]: doc.boardId }, CREATED_LIMIT) }
-        state.commitSeq++
-        return state
-      })
-    } catch (error) {
-      // The index did not take the write: put the earlier record back so both agree. A new
-      // board's record stays unlisted, and unlisted records are never opened.
-      if (previous) await boards.put('state', boardDocSchema.parse(previous)).catch(() => {})
-      throw error
-    }
-    libraryState = librarySchema.parse(clone(next))
-    notifyAll()
-    return doc
+    return useBoard(doc.boardId, async ({ table: boards }) => {
+      await boards.put('state', doc)
+      let next
+      try {
+        next = await lib.update('state', current => {
+          const state = librarySchema.parse(clone(current))
+          state.boards = [...state.boards.filter(row => row.id !== doc.boardId), libraryRow(doc)]
+          if (operation?.created) { delete state.created[operation.key]; state.created = newest({ ...state.created, [operation.key]: doc.boardId }, CREATED_LIMIT) }
+          state.commitSeq++
+          return state
+        })
+      } catch (error) {
+        // The index did not take the write: put the earlier record back so both agree. A new
+        // board's record is removed where the backend allows; unlisted records are never opened.
+        try { if (previous) await boards.put('state', boardDocSchema.parse(previous)); else await boards.delete?.('state') } catch { /* the original error is what the caller needs */ }
+        throw error
+      }
+      libraryState = librarySchema.parse(clone(next))
+      notifyAll()
+      return doc
+    })
   }
   /** Takes back a board write whose session commit failed, so a retry starts from the same state. */
   async function restoreBoard(previous, boardId, operationId) {
     const { table: lib } = await ensureLibrary()
-    if (previous) await (await boardTable(boardId)).table.put('state', boardDocSchema.parse(previous))
+    if (previous) await useBoard(boardId, ({ table }) => table.put('state', boardDocSchema.parse(previous)))
     const next = await lib.update('state', current => {
       const state = librarySchema.parse(clone(current))
       state.boards = [...state.boards.filter(row => row.id !== boardId), ...(previous ? [libraryRow(previous)] : [])]
@@ -768,6 +852,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     })
     libraryState = librarySchema.parse(clone(next))
     notifyAll()
+    if (!previous) await useBoard(boardId, ({ table }) => table.delete?.('state')).catch(() => {})
   }
   /**
    * One board write from one session. The apply callback sees the classic portfolio shape: this
@@ -800,6 +885,8 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       const previous = boardId ? landed : null
       if (boardId) requireValue(previous, '该调查板不存在；用 investigation_get 查看已有调查板', 'INVESTIGATION_NOT_FOUND')
       const portfolio = portfolioSchema.parse(clone(saved))
+      // Boards a failed migration left in the session stay there until they move.
+      const unmigrated = portfolio.boards
       const own = new Set(portfolio.sources.map(source => source.id))
       const copies = new Map((previous?.sources || []).map(source => [source.id, clone(source)]))
       portfolio.boards = previous ? [clone(previous.board)] : []
@@ -809,7 +896,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       const board = previous ? portfolio.boards.find(row => row.id === previous.board.id) : portfolio.boards[0]
       // The session keeps its own records and what this write added; board-only copies leave again.
       portfolio.sources = portfolio.sources.filter(source => own.has(source.id) || !copies.has(source.id))
-      portfolio.boards = []
+      portfolio.boards = unmigrated
       boardCopies.delete(portfolio)
       const next = sealMutation(portfolio, mutationKey, requestHash, result)
       abort(signal)
@@ -826,28 +913,75 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         if (written) await restoreBoard(previous, board.id, operationId).catch(() => {})
         throw error
       }
+      if (written && previous) {
+        // The user's changes reach every session working on this shared board, not only this one.
+        const seen = new Set((saved.attention || []).map(item => `${item.key}#${item.revision}`))
+        const fresh = next.attention.filter(item => item.board_id === board.id && !seen.has(`${item.key}#${item.revision}`))
+        const others = previous.sessions.map(row => row.sessionId).filter(other => other !== sessionId)
+        if (fresh.length && others.length) shareNotices(others, fresh, operationId)
+      }
       return clone(result)
     }))
   }
-  /** Boards written before the shared library move there the first time their session loads. */
+  const sharing = new Set()
+  /** Best effort, after the write: a session that misses a notice still sees the change when it reads the board. */
+  function shareNotices(sessionIds, notices, operationId) {
+    const task = (async () => {
+      for (const other of sessionIds) {
+        if (disposed) return
+        const wasOpen = domains.has(other)
+        try {
+          await mutate(other, `notice:${operationId}`, notices.map(item => [item.key, item.revision]), p => {
+            for (const { key, revision, updated_at, ...change } of notices) noteUserChange(p, change)
+            return { pending_count: p.attention.length }
+          })
+        } catch (error) { if (!disposed) warn(`未能把调查板修改提示同步到会话 ${other}：${error?.message ?? error}`) }
+        if (!wasOpen && !disposed) await releaseSession(other).catch(() => {})
+      }
+    })()
+    sharing.add(task); task.finally(() => sharing.delete(task))
+  }
+  /**
+   * Boards written before the shared library move there the first time their session loads. A
+   * board that cannot move (full library, damaged record) stays in the session and is tried again
+   * next load; it never keeps the session from loading.
+   */
   async function migrateBoards(sessionId, table) {
     const saved = portfolioSchema.parse(clone(table.get('state')))
     if (!saved.boards.length) return
-    await ensureLibrary()
-    for (const board of saved.boards) await withLock(`board:${board.id}`, async () => {
-      if (libraryState.boards.some(row => row.id === board.id)) return
-      await writeBoard({ board: clone(board), sources: boardSources(board, saved.sources, []) }, null, sessionId)
-    })
+    const moved = new Set()
+    try { await ensureLibrary() } catch (error) { warn(`调查板库不可用，会话 ${sessionId} 的旧调查板暂留会话中：${error?.message ?? error}`); return }
+    for (const board of saved.boards) {
+      try {
+        await withLock(`board:${board.id}`, async () => {
+          if (!libraryState.boards.some(row => row.id === board.id)) await writeBoard({ board: clone(board), sources: boardSources(board, saved.sources, []) }, null, sessionId)
+        })
+        moved.add(board.id)
+      } catch (error) { warn(`调查板 ${board.id} 迁入板库失败，暂留会话中：${error?.message ?? error}`) }
+    }
+    if (!moved.size) return
     await table.update('state', current => {
       const next = portfolioSchema.parse(clone(current))
-      next.boards = []
-      if (!next.migrations.includes(LIBRARY_MIGRATION)) next.migrations.push(LIBRARY_MIGRATION)
+      next.boards = next.boards.filter(board => !moved.has(board.id))
+      if (!next.boards.length && !next.migrations.includes(LIBRARY_MIGRATION)) next.migrations.push(LIBRARY_MIGRATION)
       next.commitSeq++
       return next
     })
   }
+  /** Closes a session nobody is using (no watcher, write or pending receipt); a later ensure reopens it. */
+  async function releaseSession(sessionId) {
+    if (listeners.get(sessionId)?.size || locks.has(`session:${sessionId}`) || pendingReceipts.has(sessionId)) return
+    const loading = domains.get(sessionId)
+    if (!loading) return
+    domains.delete(sessionId); snapshots.delete(sessionId)
+    const closing = loading.then(({ domain }) => domain.close()).catch(() => {})
+      .finally(() => { if (closingSessions.get(sessionId) === closing) closingSessions.delete(sessionId) })
+    closingSessions.set(sessionId, closing)
+    await closing
+  }
   async function ensure(sessionId) {
     validateSession(sessionId); requireValue(!disposed, '调查服务已关闭', 'INVESTIGATION_CLOSED')
+    if (closingSessions.has(sessionId)) await closingSessions.get(sessionId)
     if (!domains.has(sessionId)) {
       const loading = (async () => {
         // A genuine Zod schema, with no static dependency on a particular DSH build.
@@ -871,9 +1005,10 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
           for (const run of next.runs) if (run.status === 'running') { run.status = 'interrupted'; run.endedAt = now() }
           next.commitSeq++; return next
         })
-        if (table.get('state').sources.some(source => source.id !== sourceKey(source))) await table.update('state', current => {
+        if (table.get('state').sources.some(source => source.id !== sourceKey(source)) || table.get('state').attention?.some(staleNotice)) await table.update('state', current => {
           const next = portfolioSchema.parse(clone(current))
           if (rekeyPortfolio(next)) { next.rackRevision++; next.commitSeq++ }
+          if (next.attention.some(staleNotice)) { next.attention = next.attention.filter(item => !staleNotice(item)); next.commitSeq++ }
           return next
         })
         await migrateBoards(sessionId, table)
@@ -939,7 +1074,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         return { commitSeq: combinedSeq(sessionId), rackRevision: p.rackRevision, workingBoardId: working?.boardId || null, boards: rows.slice(offset, offset + count).map(row => rowSummary(row, p)), nextCursor: rows.length > offset + count ? offset + count : null,
           citations: citationView(p, p.citations.slice(-16)) }
       }
-      if (section === 'sources') return { commitSeq: p.commitSeq, sources: p.sources.slice(-Math.min(128, Number(limit) || 40)).map(sourceMetadata) }
+      if (section === 'sources') return { commitSeq: combinedSeq(sessionId), sources: p.sources.slice(-Math.min(128, Number(limit) || 40)).map(sourceMetadata) }
       const doc = await readBoard(board_id)
       requireValue(doc, '该调查板不存在', 'INVESTIGATION_NOT_FOUND')
       const board = doc.board
@@ -957,7 +1092,8 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     peek(sessionId) {
       const snapshot = snapshots.get(sessionId)
       if (!snapshot) return snapshot
-      return { ...snapshot, boards: libraryState.boards.filter(row => row.sessions.includes(sessionId))
+      // Boards not yet moved to the library stay listed from the session itself.
+      return { ...snapshot, boards: [...snapshot.boards, ...libraryState.boards.filter(row => usedBy(row, snapshot) && !snapshot.boards.some(board => board.id === row.id))]
         .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)) }
     },
     async prepare(sessionId) { await store.flushReceipts(sessionId); await ensure(sessionId); await scanLegacy() },
@@ -984,10 +1120,11 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         const mine = pickSource(p, args.source_id)
         let source = mine
         if (!mine?.agentRead) {
-          const boards = args.board_id ? [args.board_id] : libraryState.boards.filter(row => row.sessions.includes(sessionId))
+          const boards = args.board_id ? [args.board_id] : libraryState.boards.filter(row => usedBy(row, p))
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8).map(row => row.id)
           for (const boardId of boards) {
-            const doc = await readBoard(boardId)
+            // A board that cannot be read is skipped; the others may still hold the body.
+            const doc = await readBoard(boardId).catch(error => { if (args.board_id) throw error; return null })
             const copy = doc && pickSource({ sources: doc.sources }, mine?.id || args.source_id)
             if (copy && (copy.agentRead || !source)) source = mine ? mergeSource(copy, mine) : copy
             if (source?.agentRead) break
@@ -1307,7 +1444,15 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         else if (combinedSeq(sessionId) > after) changed(combinedSeq(sessionId))
       })
     },
-    async close() { disposed = true; for (const rows of listeners.values()) for (const listener of [...rows]) listener(-1); listeners.clear(); await Promise.allSettled([...domains.values(), ...boardTables.values(), ...(library ? [library] : [])].map(async loading => (await loading).domain.close())); domains.clear(); boardTables.clear(); library = null; snapshots.clear() },
+    async close() {
+      disposed = true
+      for (const rows of listeners.values()) for (const listener of [...rows]) listener(-1)
+      listeners.clear()
+      await Promise.allSettled([...sharing])
+      await Promise.allSettled([...domains.values(), ...boardTables.values(), ...(library ? [library] : [])].map(async loading => (await loading).domain.close()))
+      await Promise.allSettled([...closingBoards.values(), ...closingSessions.values()])
+      domains.clear(); boardTables.clear(); library = null; snapshots.clear()
+    },
   }
   return store
 }

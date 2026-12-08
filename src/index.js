@@ -1449,7 +1449,7 @@ export async function apply(ctx, config = {}) {
   // 不 await 会形成“Skill 已可见、工具仍缺席”的半挂载会话，且子 fiber 的
   // schema/注册异常也无法阻止该会话创建。
   await ctx.inject(['storageDomain'], async investigationCtx => {
-    const handle = acquireInvestigationStore(investigationCtx.storageDomain, { legacySessions: () => legacySessionsFromStorageDir(join(dshHome, 'storages')) })
+    const handle = acquireInvestigationStore(investigationCtx.storageDomain, { legacySessions: () => legacySessionsFromStorageDir(join(dshHome, 'storages')), logger: investigationCtx.logger })
     shared.investigations = handle.service
     investigationCtx.effect(() => () => { if (shared.investigations === handle.service) shared.investigations = null; return handle.release() }, 'prts: investigations')
     if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => mountInvestigationTools(toolCtx, handle.service))
