@@ -69,12 +69,16 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
 
   let active: View = 'turn', snapshot: InvestigationSnapshot | undefined = options.snapshot, disposed = false;
   let rendered = '', rackFilter = '', expandedFound = false;
-  let boards: BoardSummary[] = [], boardsLoaded = false, boardsError = '', openBoard: string | null = null;
+  let boards: BoardSummary[] = [], boardsLoaded = false, boardsError = '', openBoard: string | null = null, boardsTruncated = false;
   let citations: Citation[] = [];
   let boardDetail: { overview: any; clues: Clue[]; relations: Relation[]; sources: Map<string, ClueSource>; report?: any } | null = null;
   let boardController: AbortController | undefined, watchController: AbortController | undefined, commitSeq = 0;
   /** The store revision the loaded listing reflects; -1 until a listing has loaded. */
   let cursor = -1;
+  /** The listing on screen missed a change because its last load failed; the watch retries it. */
+  let listingStale = false;
+  /** Cut by code point, so an emoji on the boundary is never split into a lone surrogate. */
+  const clip = (text: string, max: number) => { const chars = Array.from(text); return chars.length > max ? `${chars.slice(0, max).join('')}…` : text; };
 
   const sourceRow = (source: ArchiveSource, tier?: string) => {
     const readable = hasLocator(source) || !!source.url;
@@ -218,6 +222,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
       return [empty];
     }
     const list = node('div', 'prts-board-list');
+    if (boardsTruncated) list.append(node('p', 'prts-wb-more', `仅列出最近更新的 ${boards.length} 块调查板`));
     for (const board of boards) {
       const card = node('button', 'prts-board-card');
       card.type = 'button';
@@ -311,7 +316,7 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     return blocks;
   }
 
-  const signature = () => JSON.stringify([active, rackFilter, expandedFound, openBoard, boardsLoaded, boardsError, boards, citations, boardDetail ? commitSeq : 0,
+  const signature = () => JSON.stringify([active, rackFilter, expandedFound, openBoard, boardsLoaded, boardsError, boardsTruncated, boards, citations, boardDetail ? commitSeq : 0,
     active === 'boards' ? 0 : [snapshot?.phase, snapshot?.outcome, snapshot?.question, snapshot?.sources?.length, snapshot?.turnSources?.length, snapshot?.reportSources?.length,
       (snapshot?.operations || []).map(op => [op.id, op.state, op.sourceIds.length]), (snapshot?.toolCalls || []).map(call => [call.id, call.state]),
       active === 'rack' ? (snapshot?.sources || []).map(source => [source.id, source.state]) : 0]]);
@@ -330,9 +335,14 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
       .sort((a, b) => Number(b.run?.status === 'running') - Number(a.run?.status === 'running'))[0] : undefined;
     const asked = (s?.question || '').replace(/\s+/gu, ' ').trim();
     question.replaceChildren();
-    if (working) question.append(node('span', 'prts-wb-goal-label', '调查目标'), node('span', 'prts-wb-goal', working.objective));
-    else if (asked) {
-      const text = node('span', 'prts-wb-goal is-question', asked.length > 160 ? `${asked.slice(0, 160)}…` : asked);
+    // Both lines are clamped in the header; the full text is on hover.
+    const objective = (working?.objective || '').replace(/\s+/gu, ' ').trim();
+    if (working && objective) {
+      const text = node('span', 'prts-wb-goal', clip(objective, 300));
+      text.title = objective;
+      question.append(node('span', 'prts-wb-goal-label', '调查目标'), text);
+    } else if (asked) {
+      const text = node('span', 'prts-wb-goal is-question', clip(asked, 160));
       text.title = asked;
       question.append(node('span', 'prts-wb-goal-label', '本轮问题'), text);
     }
@@ -361,22 +371,28 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     render(true);
   }
 
-  async function loadBoards() {
+  /** Loads the board listing; false only when the load failed (a superseded load counts as handled). */
+  async function loadBoards(): Promise<boolean> {
     boardController?.abort();
     const controller = new AbortController(); boardController = controller;
+    let ok = true;
     try {
       // The library is shared by every session; ask for as many boards as one listing may carry.
       const value = unwrap(await options.api('investigation.get', { session_id: options.sessionId, limit: 128 }, controller.signal));
-      if (disposed || controller !== boardController) return;
+      if (disposed || controller !== boardController) return true;
       boards = value?.boards || []; citations = value?.citations || []; boardsLoaded = true; boardsError = '';
+      boardsTruncated = value?.nextCursor !== null && value?.nextCursor !== undefined;
       cursor = Number(value?.commitSeq) || 0;
+      listingStale = false;
       if (openBoard) await loadBoard(openBoard, true);
     } catch (error) {
-      if (disposed || controller.signal.aborted) return;
+      if (disposed || controller.signal.aborted) return true;
       boardsError = `调查板读取失败：${plainError(error)}`;
+      listingStale = true; ok = false;
     }
     render(true);
     startWatch();
+    return ok;
   }
 
   async function loadBoard(id: string, quiet = false) {
@@ -403,17 +419,22 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
     const controller = new AbortController(); watchController = controller;
     // The watch continues from the revision of the listing on screen, so no change falls between
     // loading and watching, including the very first write of a store that reported revision 0.
+    // The cursor only advances with a listing that loaded; a failed load is retried after a pause.
+    const pause = () => new Promise(resolve => setTimeout(resolve, 5000));
     const loop = async () => {
       while (!disposed && !controller.signal.aborted) {
         try {
+          if (listingStale) {
+            if (!(await loadBoards())) await pause();
+            continue;
+          }
           const value = unwrap(await options.api('investigation.watch', { session_id: options.sessionId, after: Math.max(0, cursor) }, controller.signal));
           if (disposed || controller.signal.aborted) return;
           const next = Number(value?.commitSeq) || 0;
-          if (next > cursor) await loadBoards();
-          cursor = Math.max(cursor, next);
+          if (next > cursor && !(await loadBoards())) await pause();
         } catch {
           if (disposed || controller.signal.aborted) return;
-          await new Promise(resolve => setTimeout(resolve, 5000));
+          await pause();
         }
       }
     };
