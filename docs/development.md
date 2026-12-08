@@ -120,9 +120,12 @@ presets/                 PRTS 模式声明与旧版预设初始化
 
 - 最低运行时：DSH `0.2.0-rc.1`（`package.json` 的 `engines.dsh`），Node.js 22.19。
 - 已对照 DSH `0.2.1-rc.2` 源码核对工具注册、systemPrompt 上下文、连接层 Fetch 路由、技能、preset 与客户端模块协议。
-  0.2.1 起精确 Fetch 路由只放行 owner 主体，桌面端需显式声明；PTC 子调用的 `presentationMeta` 不被客户端读取，证据卡仍由插件回执提供。
+  0.2.1 起精确 Fetch 路由只放行 owner 主体，桌面端需显式声明。
 - 已对照 DSH `0.2.3-alpha.4` 源码核对上述接口，并在该源码上跑通全部依赖 `PRTS_DSH_SOURCE_DIR` 的测试（真实 Loader、Tools、SystemPrompt、Storage、WebServer 认证与宿主组件的四皮肤浏览器回归）；完整 Host 启动尚未在该版本上实机运行：
-  - 0.2.3 起 `ToolExecution.parent` 是 `{ token, environment }`，PTC 回执同时兼容新旧两种形态；
+  - PRTS 工具只在 PRTS 模式（原生工具注册表）下加载，PTC 模式不包含它们。插件不再为 `run_code` 内的子调用写资料回执：
+    自定义模式若把 PRTS 工具与 PTC 注册表组合，检索和阅读照常可用，来源登记（`cite_sources`、调查板引用）也不依赖回执；
+    但由对话记录推导的界面（侧栏工作台的「本轮」资料、莱茵检索阵列）不会显示这些子调用返回的资料。
+    旧版本已写入会话日志的回执仍可读取；
   - WebServer 自己完成路由准入并把 Peer 传给处理函数，旧版资源路径不再重复调用 `connection.admit`（0.2.3 中重复调用会抛错并返回 400）；
   - 「设置 → 内置插件」及 `@deepseek-ai/dsh-client-ui-settings-plugins` 已删除，插件只使用 `settings.section`；
   - DSH 0.2.3 要求 Node.js `^24.22.3 || >=26.13.1`，并改为 React 19；

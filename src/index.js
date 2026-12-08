@@ -59,7 +59,7 @@ import { coveredRead, createEvidenceStateRegistry,
 import { applyEntityRecognition, prepareEntityRecognition } from './entity-recognizer.js'
 import { attachRetravelerRelations } from './entity-routing.js'
 import { WIKI_SECTION_VALUES } from './wiki.js'
-import { archivePresentationMeta, cloudArchivePresentation, installArchivePtcReceipts, localArchivePresentation,
+import { archivePresentationMeta, cloudArchivePresentation, localArchivePresentation,
   rememberArchivePresentation, timelineArchivePresentation } from './archive-presentation.js'
 
 /** Cordis 插件名（Loader 诊断用，与 Node 包名 prts-terrarchive 相互独立）。 */
@@ -1150,7 +1150,6 @@ export async function apply(ctx, config = {}) {
 
   const mountTools = (toolCtx) => {
     const tools = toolCtx.tools
-    installArchivePtcReceipts(toolCtx, readPresentationMeta)
     // Host 的 preset 准入已经完成初始化；工具挂载不再触发下载或全量扫描。
     applyEntityRecognition(toolCtx, store, shared)
     tools.register({
