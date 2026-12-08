@@ -276,3 +276,37 @@ corpusTest('主项目短文件名与同关卡多篇剧情可确定性映射', as
   assert.equal(story[0].mapping_method, 'story_code')
   assert.equal(story[0].line, excerptLine.line_number)
 })
+
+test('云端行号与本地原文漂移时，按摘录把锚点移到原文实际所在行；行号正确时不动', async () => {
+  const id = 'story:obt/main/level_drift_test'
+  // Local copy: 60 lines; the passage the cloud cites as 20-24 sits at 35-39 locally.
+  const texts = Array.from({ length: 60 }, (_, i) => `甲: 第${i + 1}句互不相同的台词内容`)
+  const record = { document: { document_id: id, document_type: 'story', document_kind: 'story',
+    display_title: '漂移测试', line_count: texts.length, source_ref_prefix: 'client_data:story:drift' },
+  speakers: [], lines: texts.map((text, index) => ({ line_number: index + 1, line_type: 'dialogue', text })) }
+  const store = {
+    dataVersion: 'a'.repeat(64),
+    documents: new Map([[id, { document: record.document }]]),
+    naturalTitleIndex: new Map([[naturalDocumentTitle(record.document), [id]]]), titleIndex: new Map(),
+    ready: async () => {},
+    getDocument: async (key) => key === id ? { record } : null,
+    getDocumentBySourceStoryId: async () => null,
+    getDocumentByPath: async () => null,
+  }
+  const passage = (from, to) => texts.slice(from - 1, to).join('\n')
+  // A cut-off first line (the cloud chunk began mid-line) still places the start correctly.
+  const drifted = await resolveCloudSources(store, [{ evidence_id: 'drift', document_id: id,
+    start_line: 20, end_line: 24, excerpt: `第35句互不相同的台词内容\n${passage(36, 39)}` }])
+  assert.equal(drifted.length, 1)
+  assert.equal(drifted[0].line_method, 'excerpt_realigned')
+  assert.equal(drifted[0].line_range, '35-39')
+
+  const aligned = await resolveCloudSources(store, [{ evidence_id: 'aligned', document_id: id,
+    start_line: 20, end_line: 30, excerpt: passage(21, 25) }])
+  assert.equal(aligned[0].line_method, 'cloud_line')
+  assert.equal(aligned[0].line_range, '20-30')
+
+  const summaryOnly = await resolveCloudSources(store, [{ evidence_id: 'summary', document_id: id,
+    start_line: 20, end_line: 24, excerpt: '一段并非原文的概括' }])
+  assert.equal(summaryOnly[0].line_method, 'cloud_line', 'no excerpt evidence, the cloud lines stand')
+})

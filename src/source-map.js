@@ -248,6 +248,40 @@ function locateExcerptLine(record, excerpt) {
   return locateExcerpt(record, excerpt).line
 }
 
+/**
+ * Where a multi-line excerpt sits in a local document: the densest run of local lines that equal
+ * the excerpt's lines, in reading order. `firstIndex` is the excerpt line the run starts with, so
+ * a cut-off first line still yields where the excerpt itself starts. Null without two matches.
+ */
+export function excerptSpan(record, excerpt) {
+  const wanted = String(excerpt || '').split('\n').map(compactText)
+  const byText = new Map()
+  for (const line of record.lines || []) {
+    const text = compactText(line.text)
+    if (text.length < 6) continue
+    if (!byText.has(text)) byText.set(text, [])
+    byText.get(text).push(line.line_number)
+  }
+  const hits = []
+  wanted.forEach((text, index) => {
+    if (text.length >= 6) for (const line of byText.get(text) || []) hits.push({ index, line })
+  })
+  if (hits.length < 2) return null
+  hits.sort((a, b) => a.line - b.line)
+  // An excerpt is contiguous: allow local extras (narration, split lines) up to its own length again.
+  const reach = wanted.length * 2 + 8
+  let best = null
+  for (let i = 0; i < hits.length; i++) {
+    const window = hits.filter(hit => hit.line >= hits[i].line && hit.line <= hits[i].line + reach)
+    const indices = new Set(window.map(hit => hit.index))
+    if (!best || indices.size > best.count) best = { count: indices.size, window }
+  }
+  if (best.count < 2) return null
+  const first = best.window.reduce((a, b) => (b.line < a.line ? b : a))
+  return { lines: best.window.map(hit => hit.line), firstLine: first.line, firstIndex: first.index,
+    lastLine: Math.max(...best.window.map(hit => hit.line)), count: best.count }
+}
+
 function localLineFromSource(document, sourceLine) {
   if (!Number.isInteger(sourceLine) || sourceLine < 1) return 0
   const parentStart = Number(document.parent_line_start || 0)
@@ -290,7 +324,19 @@ export async function resolveCloudSources(store, hints, { signal } = {}) {
       line = locateExcerptLine(record, hint.excerpt)
       lineMethod = line ? 'excerpt_match' : 'document_only'
     }
-    const endLine = localLineFromSource(document, Number(hint.end_line || 0))
+    let endLine = localLineFromSource(document, Number(hint.end_line || 0))
+    // Cloud line numbers count the cloud's own copy of the text, which drifts from the local
+    // document further down long stories. When the excerpt shows the passage elsewhere, follow it.
+    if (lineMethod === 'cloud_line' && hint.excerpt) {
+      const span = excerptSpan(record, hint.excerpt)
+      const end = endLine >= line ? endLine : line
+      if (span && span.lines.filter(n => n >= line && n <= end).length * 2 < span.lines.length) {
+        const start = Math.max(1, span.firstLine - span.firstIndex)
+        endLine = Math.min(record.lines.length, Math.max(span.lastLine, start + (end - line)))
+        line = start
+        lineMethod = 'excerpt_realigned'
+      }
+    }
     const uid = documentUid(document.document_id)
     const title = naturalDocumentTitle(document)
     const titleAmbiguous = (store.naturalTitleIndex.get(title) || []).length > 1
