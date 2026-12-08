@@ -14,7 +14,8 @@ function memoryFacility(seed = {}, fail = () => false) {
     const schema = Object.values(spec.tables)[0].valueSchema
     const refuse = op => { if (fail(spec.name, op)) throw new Error('disk full') }
     const table = { get: () => values.get(spec.name), put: async (_k, v) => { refuse('put'); values.set(spec.name, structuredClone(schema.parse(v))) },
-      update(_k, op) { const p = tail.then(async () => { const v = schema.parse(op(values.get(spec.name))); refuse('update'); values.set(spec.name, structuredClone(v)); return structuredClone(v) }); tail = p.catch(() => {}); return p } }
+      update(_k, op) { const p = tail.then(async () => { const v = schema.parse(op(values.get(spec.name))); refuse('update'); values.set(spec.name, structuredClone(v)); return structuredClone(v) }); tail = p.catch(() => {}); return p },
+      delete: async () => values.delete(spec.name) }
     return { table: () => table, close: async () => {} }
   } }
 }
@@ -631,4 +632,19 @@ test('mergeScopes folds one scope\'s boards into another\'s, for open sessions t
   // A second merge moves nothing; merging a scope into itself is a no-op.
   assert.deepEqual(await store.mergeScopes('guest', 'acct'), { moved: 0 })
   assert.deepEqual(await store.mergeScopes('acct', 'acct'), { moved: 0 })
+})
+
+test('deleteScope erases a scope\'s boards and session records, and leaves other scopes alone', async t => {
+  const owners = new Map([['gone-1', 'gone'], ['kept-1', 'kept']])
+  const facility = memoryFacility()
+  const store = createInvestigationStore(facility, { sessionScope: ownerScope(owners) })
+  t.after(() => store.close())
+  const gone = await store.createUserBoard('gone-1', { mutation_id: 'g', title: '要删除的板' })
+  const kept = await store.createUserBoard('kept-1', { mutation_id: 'k', title: '保留的板' })
+  assert.deepEqual(await store.deleteScope('gone', ['gone-1']), { boards: 1, sessions: 1 })
+  assert.deepEqual((await store.read('gone-1')).boards, [])
+  await assert.rejects(store.read('gone-1', { board_id: gone.board_id }), { code: 'INVESTIGATION_NOT_FOUND' })
+  // The board record itself is empty, not only unlisted.
+  assert.equal([...facility.values.entries()].some(([, value]) => JSON.stringify(value ?? '').includes('要删除的板')), false)
+  assert.equal((await store.read('kept-1', { board_id: kept.board_id })).title, '保留的板')
 })

@@ -1535,6 +1535,11 @@ export async function apply(ctx, config = {}) {
         if (!shared.investigations) throw Object.assign(new Error('调查板存储尚未就绪'), { code: 'NOT_READY' })
         return shared.investigations.mergeScopes(fromScope, toScope)
       },
+      /** Scoped board libraries: erase one scope's boards and the listed sessions' investigation records. */
+      deleteBoardScope: async (scope, sessionIds) => {
+        if (!shared.investigations) throw Object.assign(new Error('调查板存储尚未就绪'), { code: 'NOT_READY' })
+        return shared.investigations.deleteScope(scope, sessionIds)
+      },
     })
   }
 }

@@ -1522,6 +1522,37 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         return { moved }
       })
     },
+    /**
+     * Erases one scope's data (scoped libraries only), for a host that deletes an end user: every board in
+     * its library, the library index, and the investigation records of the listed sessions. Record files
+     * remain as empty tables. Returns the counts erased.
+     */
+    async deleteScope(scope, sessionIds = []) {
+      requireValue(sessionScope, '只有按归属分库时才能删除调查板库', 'INVESTIGATION_SCOPE_MISSING')
+      requireValue(typeof scope === 'string' && scope.trim() && scope.length <= 512, '归属标识无效', 'INVESTIGATION_SCOPE_MISSING')
+      const key = hash(`scope:${scope.trim()}`).slice(0, 32)
+      return withLock(`library-merge:${key}`, async () => {
+        const { table: lib } = await ensureLibrary(key)
+        const rows = librarySchema.parse(clone(lib.get('state'))).boards
+        for (const row of rows) {
+          await withLock(`board:${row.id}`, () => useBoard(row.id, ({ table }) => table.delete('state')))
+        }
+        const next = await lib.update('state', current => ({ ...librarySchema.parse(clone(current)), boards: [], created: {},
+          commitSeq: (current?.commitSeq || 0) + 1 }))
+        libraryEntry(key).state = librarySchema.parse(clone(next))
+        let sessions = 0
+        for (const sessionId of sessionIds) {
+          try {
+            const { table } = await ensure(sessionId)
+            await table.delete('state')
+            sessions += 1
+          } catch (error) { warn(`删除会话调查记录失败：${error?.message ?? error}`) }
+          await releaseSession(sessionId)
+        }
+        notifyAll(key)
+        return { boards: rows.length, sessions }
+      })
+    },
     /** Long-poll over the session and the shared library: boards written from other sessions also wake it. */
     async watch(sessionId, after, signal) {
       await ensure(sessionId); await ensureLibrary(keyOf(sessionId)); abort(signal)
