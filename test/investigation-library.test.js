@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createInvestigationStore, LIBRARY_MIGRATION, legacySessionsFromStorageDir, portfolioSchema } from '../src/investigation-store.js'
+import { acquireInvestigationStore, createInvestigationStore, LIBRARY_MIGRATION, legacySessionsFromStorageDir, portfolioSchema } from '../src/investigation-store.js'
 
 /** `fail(name, op)` returning true makes that write reject, as a full disk would. */
 function memoryFacility(seed = {}, fail = () => false) {
@@ -513,4 +513,88 @@ test('evidence notices naming board-numbered sources of an earlier build are dro
   t.after(() => store.close())
   await store.prepare('old')
   assert.equal(store.reviewSummary('old').pending_count, 0)
+})
+
+
+/** Sessions named `<owner>:<n>`; the host-side scope is the owner. Unknown sessions have none. */
+const ownerScope = owners => sessionId => owners.get(sessionId)
+
+test('scoped libraries: sessions of one scope share boards; another scope can neither list, read nor write them', async t => {
+  const owners = new Map([['alice-1', 'alice'], ['alice-2', 'alice'], ['bob-1', 'bob']])
+  const facility = memoryFacility()
+  const store = createInvestigationStore(facility, { sessionScope: ownerScope(owners) })
+  t.after(() => store.close())
+  await store.recordSources('alice-1', [read('doc_a', '甲')], 'read-a')
+  const board = await store.update('alice-1', { new_board: { title: '塔露拉', objective: '整理转变' }, clues: [clue('甲证据', 'doc_a')] }, exec('a1'))
+
+  // The same scope shares the library, as the unscoped store does for every session.
+  assert.deepEqual((await store.read('alice-2')).boards.map(row => row.id), [board.board_id])
+  assert.equal((await store.read('alice-2', { board_id: board.board_id })).board.clues.length, 1)
+
+  // Another scope: an empty library, and the board id it learns elsewhere opens nothing.
+  assert.deepEqual((await store.read('bob-1')).boards, [])
+  assert.deepEqual((await store.inspect('bob-1', {})).boards, [])
+  await assert.rejects(store.read('bob-1', { board_id: board.board_id }), { code: 'INVESTIGATION_NOT_FOUND' })
+  await assert.rejects(store.inspect('bob-1', { board_id: board.board_id, section: 'clues' }), { code: 'INVESTIGATION_NOT_FOUND' })
+  await store.recordSources('bob-1', [read('doc_b', '乙')], 'read-b')
+  await assert.rejects(store.update('bob-1', { board_id: board.board_id, expected_revision: 1, clues: [clue('越权', 'doc_b')] }, exec('b1', 3)),
+    { code: 'INVESTIGATION_NOT_FOUND' })
+  await assert.rejects(store.open('bob-1', { mode: 'resume', board_id: board.board_id }, exec('b2', 3)), { code: 'INVESTIGATION_NOT_FOUND' })
+  assert.equal((await store.read('alice-1', { board_id: board.board_id })).board.clues.length, 1, 'the refused writes left the board alone')
+
+  // Bob's own board lives in his library only.
+  const own = await store.update('bob-1', { new_board: { title: '乙话题', objective: '目标' }, clues: [clue('乙证据', 'doc_b')] }, exec('b3', 3))
+  assert.deepEqual((await store.read('alice-1')).boards.map(row => row.id), [board.board_id])
+  assert.deepEqual((await store.read('bob-1')).boards.map(row => row.id), [own.board_id])
+  // Nothing went to the shared library, and each scope has its own index.
+  assert.equal(facility.values.get('prts_inv_library'), undefined)
+  assert.equal([...facility.values.keys()].filter(name => name.startsWith('prts_inv_library_')).length, 2)
+  // Session records keep the scope key, not the host's scope text.
+  const recorded = [...facility.values.values()].find(value => value?.sessionId === 'alice-1')
+  assert.match(recorded.scope, /^[0-9a-f]{32}$/)
+  assert(!JSON.stringify(recorded).includes('"alice"'))
+})
+
+test('scoped libraries: a session without a scope is refused, and a recorded scope cannot change', async t => {
+  const owners = new Map([['alice-1', 'alice']])
+  const facility = memoryFacility()
+  const store = createInvestigationStore(facility, { sessionScope: ownerScope(owners) })
+  t.after(() => store.close())
+  await assert.rejects(store.read('stranger'), { code: 'INVESTIGATION_SCOPE_MISSING' })
+  await assert.rejects(store.recordSources('stranger', [read('doc_a', '甲')], 'r'), { code: 'INVESTIGATION_SCOPE_MISSING' })
+  await store.read('alice-1')
+  owners.set('alice-1', 'mallory')
+  await assert.rejects(store.read('alice-1'), { code: 'INVESTIGATION_SCOPE_MISMATCH' }, 'a live session the host moves is refused')
+  await store.close()
+  // After a restart the recorded scope still decides.
+  const reopened = createInvestigationStore(facility, { sessionScope: ownerScope(owners) })
+  await assert.rejects(reopened.read('alice-1'), { code: 'INVESTIGATION_SCOPE_MISMATCH' })
+  owners.set('alice-1', 'alice')
+  assert.deepEqual((await reopened.read('alice-1')).boards, [])
+  await reopened.close()
+  // A scoped record opened by a store that shares one library is refused as well.
+  const shared = createInvestigationStore(facility)
+  await assert.rejects(shared.read('alice-1'), { code: 'INVESTIGATION_SCOPE_MISMATCH' })
+  await shared.close()
+})
+
+test('scoped libraries: a write wakes the watchers of its scope only', async t => {
+  const owners = new Map([['alice-1', 'alice'], ['alice-2', 'alice'], ['bob-1', 'bob']])
+  const store = createInvestigationStore(memoryFacility(), { sessionScope: ownerScope(owners) })
+  t.after(() => store.close())
+  await store.recordSources('alice-1', [read('doc_a', '甲')], 'read-a')
+  const before = { alice: (await store.watch('alice-2', 0)).commitSeq, bob: (await store.watch('bob-1', 0)).commitSeq }
+  const settle = promise => Promise.race([promise.then(() => 'woke'), new Promise(resolve => setTimeout(() => resolve('quiet'), 300))])
+  const alice = settle(store.watch('alice-2', before.alice)), bob = settle(store.watch('bob-1', before.bob))
+  await store.update('alice-1', { new_board: { title: '话题', objective: '目标' }, clues: [clue('甲证据', 'doc_a')] }, exec('a1'))
+  assert.deepEqual([await alice, await bob], ['woke', 'quiet'])
+})
+
+test('one storage facility serves either one shared library or scoped libraries, never both', async () => {
+  const facility = memoryFacility()
+  const shared = acquireInvestigationStore(facility, {})
+  assert.throws(() => acquireInvestigationStore(facility, { sessionScope: () => 'x' }), { code: 'INVESTIGATION_SCOPE_CONFLICT' })
+  const again = acquireInvestigationStore(facility, {})
+  assert.equal(again.service, shared.service)
+  await again.release(); await shared.release()
 })

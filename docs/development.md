@@ -120,6 +120,11 @@ presets/                 PRTS 模式声明与旧版预设初始化
 
 - **位置**：调查板保存在 DSH storageDomain 中。共享板库索引在 `prts_inv_library`，每块板单独一份记录（`prts_board_<hash>`），
   每个会话一份记录（`prts_inv_<hash>`）。默认 JSON 后端对应 `$DSH_HOME/storages` 下的同名文件。
+- **多用户部署**：行内配置 `boardLibrary: scoped` 时，板库按会话归属分开，`'shared'`（默认）则所有会话共用一个板库。
+  宿主需要提供 Cordis 服务 `prtsSessionScope`，其 `scopeOf(sessionId)` 同步返回会话的归属（如网站用户 ID）；服务出现之前调查工具不挂载。
+  同一归属的会话共享板库，不同归属互相看不到，也不能按 board_id 读写对方的板。没有归属的会话拒绝访问调查记录，不会落进共享板库；
+  会话第一次打开时的归属（只保存哈希）记在它的调查记录里，之后宿主给出的归属不同则拒绝访问。各归属的索引为 `prts_inv_library_<hash>`。
+  同一 storageDomain 上的插件实例必须统一用共享或按归属，混用时启动报错。
 - **单进程写入**：DSH 的存储后端假定每个 `$DSH_HOME` 只有一个进程写入（启动时把记录读进内存，后写覆盖先写）。
   调查板为所有会话共享，同一 `$DSH_HOME` 同时运行两个 DSH（例如 Web 与 CLI）时，一方的调查板修改可能被另一方覆盖。
   需要同时使用时请为它们分配不同的 `DSH_HOME`。

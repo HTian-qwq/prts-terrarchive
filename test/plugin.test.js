@@ -150,6 +150,25 @@ test('Host UI 分别挂载持久化和 connection，无需 webServer', async () 
   for (const dispose of cleanups.reverse()) dispose()
 })
 
+test('boardLibrary: scoped 等待宿主的 prtsSessionScope 服务；非法取值启动即报错', async () => {
+  const plugin = await import('../src/index.js')
+  const host = () => {
+    const injected = [], cleanups = []
+    return { injected, cleanups, ctx: {
+      inject: (required, callback) => { injected.push({ required, callback }) },
+      effect: (fn) => { const dispose = fn(); if (typeof dispose === 'function') cleanups.push(dispose); return dispose ?? (() => {}) },
+      logger: { warn: () => {}, info: () => {} },
+    } }
+  }
+  const scoped = host()
+  await plugin.apply(scoped.ctx, { registerTools: false, registerUi: false, boardLibrary: 'scoped' })
+  assert.deepEqual(scoped.injected.map(row => row.required), [['storageDomain', 'prtsSessionScope']])
+  // A service without scopeOf is a host misconfiguration, reported when the service appears.
+  await assert.rejects(scoped.injected[0].callback({ storageDomain: {}, prtsSessionScope: {}, effect: () => {}, logger: {} }), /scopeOf/)
+  for (const dispose of scoped.cleanups.reverse()) dispose()
+  await assert.rejects(plugin.apply(host().ctx, { registerTools: false, registerUi: false, boardLibrary: 'per-user' }), /boardLibrary/)
+})
+
 test('releasesDir 拒绝 DSH_HOME 等宽目录，避免 UI 删除误伤宿主文件', async () => {
   const plugin = await import('../src/index.js')
   const fixture = makeCtx()

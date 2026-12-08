@@ -22,6 +22,8 @@
  *   cacheShards      分片 LRU 缓存大小（默认 24）
  *   download         { order, siteBaseUrl } 设置页字节源；可信元数据固定来自 PRTS.chat
  *   cloud            { baseUrl, game, userId, token, timeoutMs }；game 默认 all（双游戏）
+ *   boardLibrary     'shared'（默认，所有会话共用一个调查板库）或 'scoped'（按宿主服务
+ *                    prtsSessionScope.scopeOf(sessionId) 返回的归属分开板库，用于多用户部署）
  */
 
 import { isAbsolute, join, parse, resolve } from 'node:path'
@@ -1066,6 +1068,7 @@ function renderCloudInspect(args, value) {
  *   uiSkin?: 'harness' | 'prts-agent' | 'endfield-aic' | 'rhine-lab',
  *   download?: { order?: ('modelscope'|'site')[], siteBaseUrl?: string },
  *   cloud?: { baseUrl?: string, game?: 'arknights' | 'endfield', userId?: string, token?: string, timeoutMs?: number, maxResponseBytes?: number },
+ *   boardLibrary?: 'shared' | 'scoped',
  * }} [config]
  */
 export async function apply(ctx, config = {}) {
@@ -1073,6 +1076,10 @@ export async function apply(ctx, config = {}) {
   config = config ?? {}
   // Host 常驻实例只做资料管理；PRTS 或自定义 Agent 预设按需注册工具。
   const enableTools = config.registerTools !== false
+  const boardLibrary = config.boardLibrary ?? 'shared'
+  if (!['shared', 'scoped'].includes(boardLibrary)) {
+    throw new Error(`prts-corpus: boardLibrary 只能是 'shared' 或 'scoped'，收到 ${JSON.stringify(config.boardLibrary)}`)
+  }
   const configuredHome = process.env.DSH_HOME?.trim()
   const dshHome = resolve(configuredHome || join(homedir(), '.dsh'))
   const portableReleasesDir = process.env.PRTS_CORPUS_RELEASES_DIR?.trim()
@@ -1448,8 +1455,14 @@ export async function apply(ctx, config = {}) {
   // Agent preset 的 standing mount 必须等工具子 fiber 完成注册后才能宣告就绪。
   // 不 await 会形成“Skill 已可见、工具仍缺席”的半挂载会话，且子 fiber 的
   // schema/注册异常也无法阻止该会话创建。
-  await ctx.inject(['storageDomain'], async investigationCtx => {
-    const handle = acquireInvestigationStore(investigationCtx.storageDomain, { legacySessions: () => legacySessionsFromStorageDir(join(dshHome, 'storages')), logger: investigationCtx.logger })
+  // 多用户部署（boardLibrary: 'scoped'）：宿主提供 prtsSessionScope 服务，scopeOf(sessionId)
+  // 返回会话归属（如网站用户）。服务出现前调查工具不挂载，不会先落进共享板库。
+  const scoped = boardLibrary === 'scoped'
+  await ctx.inject(scoped ? ['storageDomain', 'prtsSessionScope'] : ['storageDomain'], async investigationCtx => {
+    const scopes = scoped ? investigationCtx.prtsSessionScope : undefined
+    if (scoped && typeof scopes?.scopeOf !== 'function') throw new Error('prts-corpus: prtsSessionScope 服务需要提供 scopeOf(sessionId) 方法')
+    const handle = acquireInvestigationStore(investigationCtx.storageDomain, { legacySessions: () => legacySessionsFromStorageDir(join(dshHome, 'storages')), logger: investigationCtx.logger,
+      ...(scoped ? { sessionScope: sessionId => scopes.scopeOf(sessionId) } : {}) })
     shared.investigations = handle.service
     investigationCtx.effect(() => () => { if (shared.investigations === handle.service) shared.investigations = null; return handle.release() }, 'prts: investigations')
     if (enableTools) await investigationCtx.inject(['tools', 'systemPrompt'], toolCtx => mountInvestigationTools(toolCtx, handle.service))
