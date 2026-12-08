@@ -103,6 +103,12 @@ const newest = (record, limit) => Object.fromEntries(Object.entries(record).slic
 const operationKey = (sessionId, mutationKey) => `op-${hash([sessionId, mutationKey]).slice(0, 40)}`
 /** A board's content apart from when it was last touched, to tell whether a write changed it. */
 const boardContent = board => JSON.stringify({ ...board, updatedAt: '' })
+/**
+ * Board sources apart from bookkeeping a re-delivery refreshes (when and by which call a record
+ * was last received): reading a board or source again must not count as changing it.
+ */
+const sourcesContent = sources => JSON.stringify(sources.map(({ updatedAt, callId, fragments, ...source }) =>
+  ({ ...source, fragments: (fragments || []).map(({ callId: _call, ...fragment }) => fragment) })))
 
 const clone = value => structuredClone(value)
 const hash = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
@@ -904,7 +910,7 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       // A write that leaves the board as it was (a repeated citation, resuming a board this
       // session already works on) does not rewrite it or wake every session watching the library.
       const unchanged = previous && board && boardContent(board) === boardContent(previous.board)
-        && JSON.stringify(sources) === JSON.stringify(previous.sources) && previous.sessions.some(row => row.sessionId === sessionId)
+        && sourcesContent(sources) === sourcesContent(previous.sources) && previous.sessions.some(row => row.sessionId === sessionId)
       const written = board && !unchanged
       if (written) await writeBoard({ board, sources }, previous, sessionId, { key: operationId, hash: requestHash, result, created: !previous })
       try { await commitSession(sessionId, table, next) }
@@ -1408,7 +1414,10 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         if (board) {
           const before = board.inboxRevision
           // Already in the box, already on the board, or taken out by the user: the citation stands, the box is left alone.
-          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !board.evidenceInbox.some(item => documentKey(item.source_id) === documentKey(id)
+          const onBoard = new Set(board.clues.filter(clue => !['retracted', 'superseded'].includes(clue.status))
+            .flatMap(clue => clue.sources.map(ref => documentKey(ref.source_id))))
+          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !onBoard.has(documentKey(id))
+            && !board.evidenceInbox.some(item => documentKey(item.source_id) === documentKey(id)
             && (item.status !== 'removed' || item.removedBy === 'user'))).slice(0, 20)
           if (fresh.length) changeInbox(p, board, fresh.map(id => ({ action: 'add', source_id: id,
             note: refs.find(ref => ref.source_id === id)?.note || '回答用到的资料' })), 'agent')

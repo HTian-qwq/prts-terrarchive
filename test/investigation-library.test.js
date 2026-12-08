@@ -298,12 +298,13 @@ test('one document read in two releases is cited by document_uid, in a session a
   assert.equal(continued.revision, 2)
   const saved = (await store.read('B', { board_id: board.board_id })).board.clues.at(-1)
   assert.equal(saved.sources[0].source_id, 'document:v2:doc_x', 'the latest reading is the one cited')
-  // Citing it during B's board turn does not stage the document a second time.
+  // Clues on the board already cite the document (in both releases), so citing it during B's
+  // board turn, by either id, leaves the evidence box alone.
   const staged = await store.cite('B', { sources: [{ source_id: 'doc_x' }] }, exec('b2', 2))
   const again = await store.cite('B', { sources: [{ source_id: 'document:v1:doc_x' }] }, exec('b3', 2))
-  assert.equal(staged.staged + again.staged, 1)
+  assert.equal(staged.staged + again.staged, 0)
   const inbox = (await store.read('B', { board_id: board.board_id })).board.evidenceInbox
-  assert.equal(inbox.length, 1)
+  assert.equal(inbox.length, 0)
 })
 
 test('a board write whose session record and undo both failed is answered from the board on retry', async t => {
@@ -361,6 +362,48 @@ test('a citation that leaves the board unchanged does not rewrite it or wake oth
   const { commitSeq } = await store.watch('B', 0)
   for (const callId of ['c2', 'c3']) assert.equal((await store.cite('A', { sources: [{ source_id: 'doc_a' }] }, exec(callId, 7))).staged, 0)
   assert.equal((await store.watch('B', 0)).commitSeq, commitSeq, 'the library did not move')
+})
+
+test('a source received again unchanged between two identical citations does not rewrite the board', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  await store.recordSources('A', [read('doc_a', '甲')], 'read-a')
+  await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [] }, exec('a1', 7))
+  await store.cite('A', { sources: [{ source_id: 'doc_a', line_start: 2, line_end: 3 }] }, exec('c1', 7))
+  const { commitSeq } = await store.watch('B', 0)
+  // Reading the board or the source again re-delivers the same record under a new call.
+  await new Promise(resolve => setTimeout(resolve, 5))
+  await store.recordSources('A', [read('doc_a', '甲')], 'read-a-again')
+  await store.cite('A', { sources: [{ source_id: 'doc_a', line_start: 2, line_end: 3 }] }, exec('c2', 7))
+  assert.equal((await store.watch('B', 0)).commitSeq, commitSeq, 'only bookkeeping changed, so the library did not move')
+  // New reading still reaches the board.
+  await store.recordSources('A', [read('doc_a', '甲', 30)], 'read-more')
+  await store.cite('A', { sources: [{ source_id: 'doc_a', line_start: 25, line_end: 26 }] }, exec('c3', 7))
+  assert.ok((await store.watch('B', 0)).commitSeq > commitSeq, 'a wider read range is a real change')
+})
+
+test('citing a source a live clue on the working board already cites leaves the evidence box alone', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  await store.recordSources('A', [read('doc_a', '甲'), read('doc_b', '乙')], 'read')
+  const started = await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [clue('甲证据', 'doc_a')] }, exec('a1', 7))
+  const cited = await store.cite('A', { sources: [{ source_id: 'doc_a', line_start: 2, line_end: 3 }, { source_id: 'doc_b' }] }, exec('c1', 7))
+  assert.equal(cited.staged, 1, 'only the source not yet on the board is staged')
+  const inbox = await store.inspect('A', { board_id: started.board_id, section: 'inbox' })
+  assert.deepEqual(inbox.items.map(item => item.source_id), ['document:v1:doc_b'])
+})
+
+test('a document not on the board, cited under two releases in one board turn, takes one evidence slot', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  const v2 = uid => ({ ...read(uid, '甲'), id: `document:v2:${uid}`, dataVersion: 'v2' })
+  await store.recordSources('A', [read('doc_x', '甲')], 'read-v1')
+  await store.recordSources('A', [v2('doc_x')], 'read-v2')
+  const board = await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [] }, exec('a1', 3))
+  const first = await store.cite('A', { sources: [{ source_id: 'document:v2:doc_x' }] }, exec('c1', 3))
+  const second = await store.cite('A', { sources: [{ source_id: 'document:v1:doc_x' }] }, exec('c2', 3))
+  assert.equal(first.staged + second.staged, 1)
+  assert.equal((await store.read('A', { board_id: board.board_id })).board.evidenceInbox.length, 1)
 })
 
 test('a board that cannot move to the library stays in its session, which still loads, and moves on a later load', async t => {
