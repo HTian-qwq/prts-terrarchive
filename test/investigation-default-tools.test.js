@@ -78,7 +78,7 @@ test('ordinary sessions carry no board prompt; it appears only once a board or u
   assert.doesNotMatch(text, /prts-investigation/, 'the prompt does not order the skill to be loaded')
 })
 
-test('clues cite sources by document_uid or title, preferring read copies; true ambiguity lists each source id', async t => {
+test('clues cite sources by document_uid or title, preferring read copies; one document across releases resolves to one record', async t => {
   const service = createInvestigationStore(memoryFacility())
   t.after(() => service.close())
   const read = (uid, title, version = 'v1') => ({ id: `document:${version}:${uid}`, documentUid: uid, documentId: `story:${uid}`, dataVersion: version, title,
@@ -95,8 +95,14 @@ test('clues cite sources by document_uid or title, preferring read copies; true 
   assert.notEqual(ids['by-title'], ids['by-uid'])
   assert.equal(ids['by-title'], 'document:v1:doc_b', 'a source keeps the id its tool result carried')
   await service.recordSources('s', [read('doc_a', '怒号光明 · R8-5 · 寒冷，来自知觉 · 行动后', 'v2')], 'read-2')
-  await assert.rejects(service.update('s', { board_id: result.board_id, expected_revision: result.revision, clues: [clue('ambiguous', 'doc_a')] }, { callId: 'u2', turnId: 1 }),
-    error => error.code === 'INVESTIGATION_SOURCE_AMBIGUOUS' && /source_id=document:v1:doc_a/.test(error.message) && /source_id=document:v2:doc_a/.test(error.message))
+  // Read in two releases, both holding lines 2–3: the latest reading is the one cited.
+  const again = await service.update('s', { board_id: result.board_id, expected_revision: result.revision, clues: [clue('cross-release', 'doc_a')] }, { callId: 'u2', turnId: 1 })
+  const saved = (await service.read('s', { board_id: result.board_id })).board.clues.find(c => c.id === again.updated_ids[0])
+  assert.equal(saved.sources[0].source_id, 'document:v2:doc_a')
+  // Different documents sharing a title are still ambiguous, and each candidate names its own id.
+  await service.recordSources('s', [read('doc_c', '同名资料'), read('doc_d', '同名资料')], 'read-3')
+  await assert.rejects(service.update('s', { board_id: result.board_id, expected_revision: again.revision, clues: [clue('ambiguous', '同名资料')] }, { callId: 'u3', turnId: 1 }),
+    error => error.code === 'INVESTIGATION_SOURCE_AMBIGUOUS' && /source_id=document:v1:doc_c/.test(error.message) && /source_id=document:v1:doc_d/.test(error.message))
 })
 
 test('update creates a board atomically with new_board, and writes may omit run_id', async t => {

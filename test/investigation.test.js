@@ -255,7 +255,11 @@ test('separate read pages preserve earlier exact quotes and enforce the correspo
   await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'引用较早阅读',sources:[{source_id:'same',quote:'第一页原文',line_start:1,line_end:1}]}]},execution('earlier'));
   await assert.rejects(s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:1,clues:[{title:'错配页码',sources:[{source_id:'same',quote:'第一页原文',line_start:2,line_end:2}]}]},execution('wrong-range')),e=>e.code==='INVESTIGATION_QUOTE_MISMATCH');
   await read('新版原文',1,'v2');
-  await assert.rejects(s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:1,clues:[{title:'模糊版本',sources:[{source_id:'same',quote:'第一页原文'}]}]},execution('ambiguous')),e=>e.code==='INVESTIGATION_SOURCE_AMBIGUOUS');
+  // One document under two releases is one source: the quote picks the release whose text holds it.
+  const picked=await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:1,clues:[{title:'跨版本引文',sources:[{source_id:'same',quote:'第一页原文'}]}]},execution('cross-release'));
+  assert.equal((await s.read('session',{board_id:b.board_id})).board.clues.find(c=>c.id===picked.updated_ids[0]).sources[0].source_id,'document:v1:document');
+  const latest=await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:2,clues:[{title:'新版引文',sources:[{source_id:'same',quote:'新版原文'}]}]},execution('latest'));
+  assert.equal((await s.read('session',{board_id:b.board_id})).board.clues.find(c=>c.id===latest.updated_ids[0]).sources[0].source_id,'document:v2:document');
   const sources=await s.read('session',{section:'sources'});assert.equal(sources.sources.length,2);assert(!('fragments' in sources.sources[0]));
   for(const version of ['v1','v2'])await s.recordSources('session',[{id:'legacy-id',title:'无 UID 的资料',dataVersion:version,agentRead:true,content:version}],`legacy-${version}`);
   assert.equal((await s.read('session',{section:'sources'})).sources.length,4,'explicit versions must remain separate even without a document UID');

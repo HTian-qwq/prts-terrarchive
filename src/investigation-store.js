@@ -80,15 +80,29 @@ export const portfolioSchema = z.object({ schemaVersion: z.literal(1), sessionId
  */
 const boardDocSchema = z.object({ schemaVersion: z.literal(1), boardId: id, commitSeq: z.number().int().nonnegative(),
   board: boardSchema, sources: z.array(sourceSchema).max(8192),
-  sessions: z.array(z.object({ sessionId: id, at: z.string() })).max(64).default([]) })
+  sessions: z.array(z.object({ sessionId: id, at: z.string() })).max(64).default([]),
+  /**
+   * Results of the latest writes, keyed by session and operation. The board is written before the
+   * session, so a retry whose session never recorded the operation finds its result here instead
+   * of applying it a second time.
+   */
+  applied: z.record(z.string(), z.object({ hash: z.string(), result: z.json(), at: z.string() })).default({}) })
 const libraryRowSchema = z.object({ id, title: z.string().max(120), objective: z.string().max(2000), createdAt: z.string(), updatedAt: z.string(),
   knowledgeRevision: z.number().int().nonnegative(), layoutRevision: z.number().int().nonnegative(), inboxRevision: z.number().int().nonnegative(),
   pendingEvidenceCount: z.number().int().nonnegative(), clueCount: z.number().int().nonnegative(),
   reportVersion: z.number().int().nonnegative(), reportStale: z.boolean(), sessions: z.array(id).max(64).default([]) })
 const librarySchema = z.object({ schemaVersion: z.literal(1), commitSeq: z.number().int().nonnegative(), boards: z.array(libraryRowSchema).max(4096),
   /** Set once every pre-library session holding boards has been migrated. */
-  legacyScanned: z.boolean().default(false) })
+  legacyScanned: z.boolean().default(false),
+  /** Boards created by the latest creating writes, keyed like `applied`, so a retried creation finds its board. */
+  created: z.record(z.string(), id).default({}) })
 export const LIBRARY_MIGRATION = 'library-v1'
+const APPLIED_LIMIT = 512, CREATED_LIMIT = 4096
+/** Keeps the newest entries of an insertion-ordered record (keys are never integer-like). */
+const newest = (record, limit) => Object.fromEntries(Object.entries(record).slice(-limit))
+const operationKey = (sessionId, mutationKey) => `op-${hash([sessionId, mutationKey]).slice(0, 40)}`
+/** A board's content apart from when it was last touched, to tell whether a write changed it. */
+const boardContent = board => JSON.stringify({ ...board, updatedAt: '' })
 
 const clone = value => structuredClone(value)
 const hash = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
@@ -143,6 +157,12 @@ function writableBoard(portfolio, args, turnId) {
   return { board, run, created: false }
 }
 const DOCUMENT_SOURCE = /^document:([^:]*):(.+)$/u
+/** The document an id names in any release: `document:<release>:<uid>` → `document:<uid>`; other ids as given. */
+export function documentKey(value) {
+  const named = DOCUMENT_SOURCE.exec(String(value ?? ''))
+  return named ? `document:${named[2]}` : String(value ?? '')
+}
+const recordDocument = row => row.documentUid ? `document:${row.documentUid}` : documentKey(row.id)
 /** Ids minted by the archive presentation already hash the release they belong to. */
 const RELEASE_BOUND_ID = /^(?:local|cloud|web):[0-9a-f]{32}$/u
 /**
@@ -259,7 +279,8 @@ function reading(portfolio, source) {
  * web page's URL, or by its full title, so citing needs no separate source-directory lookup.
  * When several sources match, a citation with lines or a quote prefers those actually read.
  */
-function sourceCandidates(portfolio, key, needsRead) {
+/** `hint` ({ start, end, quote }, all optional) is what the citation asks of the source. */
+function sourceCandidates(portfolio, key, needsRead, hint) {
   const direct = portfolio.sources.find(row => row.id === key)
     || portfolio.sources.find(row => row.id === portfolio.legacySourceIds?.[key])
   if (direct) return [direct]
@@ -270,16 +291,30 @@ function sourceCandidates(portfolio, key, needsRead) {
   if (!matches.length) matches = portfolio.sources.filter(row => row.title === key)
   if (!matches.length && looseTitle(key)) matches = portfolio.sources.filter(row => looseTitle(row.title) === looseTitle(key))
   const cleaned = cleanSourceKey(key)
-  if (!matches.length && cleaned && cleaned !== key) return sourceCandidates(portfolio, cleaned, needsRead)
+  if (!matches.length && cleaned && cleaned !== key) return sourceCandidates(portfolio, cleaned, needsRead, hint)
   if (matches.length > 1 && needsRead) {
     const read = matches.filter(row => reading(portfolio, row).agentRead)
     if (read.length) matches = read
   }
+  // One document kept under several releases (read before and after a corpus update, or a board
+  // copy from another session) is one source to whoever names it: take the record that holds
+  // the quoted text and the cited lines, else one that was read, else the latest.
+  if (matches.length > 1 && new Set(matches.map(recordDocument)).size === 1) matches = [preferredRecord(portfolio, matches, hint)]
   return matches
 }
+function preferredRecord(portfolio, rows, { start, end, quote } = {}) {
+  const score = row => {
+    const seen = reading(portfolio, row)
+    const covers = start && seen.agentRead && seen.ranges.some(r => r.start <= start && r.end >= end)
+    const quoted = quote && [...seen.fragments.map(f => f.content), ...seen.bodies].some(body => originalQuotation(body, quote) !== null)
+    return (quoted ? 4 : 0) + (covers ? 2 : 0) + (seen.agentRead ? 1 : 0)
+  }
+  return [...rows].sort((a, b) => score(b) - score(a) || String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]
+}
+const citeHint = (start, end, quote) => ({ ...(start ? { start, end: end || start } : {}), ...(quote ? { quote } : {}) })
 /** The one source a key names; several matches are an error that lists them. */
-function requireSource(portfolio, key, needsRead, missing) {
-  const matches = sourceCandidates(portfolio, key, needsRead)
+function requireSource(portfolio, key, needsRead, missing, hint) {
+  const matches = sourceCandidates(portfolio, key, needsRead, hint)
   requireValue(matches.length <= 1, `来源 ${key} 对应多份资料（${matches.slice(0, 4).map(s => `《${s.title}》source_id=${s.id}`).join('；')}），请改用其中一份的 source_id`, 'INVESTIGATION_SOURCE_AMBIGUOUS')
   requireValue(matches[0], missing, 'INVESTIGATION_SOURCE_MISSING')
   return matches[0]
@@ -289,7 +324,8 @@ function resolveReferences(portfolio, incoming) {
   return incoming.map(raw => {
     const ref = referenceSchema.parse(raw)
     const source = requireSource(portfolio, ref.source_id, Boolean(ref.line_start || ref.line_end || ref.quote),
-      `来源 ${ref.source_id} 未在当前会话返回；请先用检索或阅读工具取得该资料，或用 investigation_get(section="sources", query=标题) 核对`)
+      `来源 ${ref.source_id} 未在当前会话返回；请先用检索或阅读工具取得该资料，或用 investigation_get(section="sources", query=标题) 核对`,
+      citeHint(ref.line_start, ref.line_end, ref.quote))
     const seen = reading(portfolio, source)
     const recovery = () => sourceRecovery({ ...source, agentRead: seen.agentRead, ranges: seen.ranges }, ref)
     if (ref.line_start || ref.line_end) {
@@ -338,10 +374,10 @@ function citeReferences(portfolio, incoming) {
     if (start && !end) end = start
     if (end && !start) start = end
     if (start && end < start) [start, end] = [end, start]
-    const matches = sourceCandidates(portfolio, key, Boolean(start))
+    const matches = sourceCandidates(portfolio, key, Boolean(start), citeHint(start, end))
     if (matches.length !== 1) {
       unresolved.push(matches.length
-        ? { source_id: key, reason: '对应多份资料，请改用其中一份的 source_id', candidates: matches.slice(0, 4).map(row => ({ source_id: row.documentUid || row.id, title: row.title })) }
+        ? { source_id: key, reason: '对应多份资料，请改用其中一份的 source_id', candidates: matches.slice(0, 4).map(row => ({ source_id: row.id, title: row.title })) }
         : { source_id: key, reason: '本会话的检索或阅读结果中没有这份资料', candidates: closestSources(portfolio, key) })
       continue
     }
@@ -427,7 +463,8 @@ function changeInbox(portfolio, board, changes, actor) {
   let changed = false
   for (const change of changes) {
     const source = requireSource(portfolio, change.source_id, false, '只能暂存本会话实际返回的资料；先用检索或阅读工具取得这份资料')
-    let item = board.evidenceInbox.find(row => row.source_id === source.id)
+    // One slot per document, whichever release it was found in.
+    let item = board.evidenceInbox.find(row => documentKey(row.source_id) === documentKey(source.id))
     requireValue(['add', 'remove'].includes(change.action), '证据盒仅支持 add 或 remove')
     if (change.action === 'remove') {
       requireValue(item?.status === 'pending', '这份资料已经不在待整理盒中', 'INVESTIGATION_INBOX_CONFLICT')
@@ -451,7 +488,7 @@ function changeInbox(portfolio, board, changes, actor) {
 function consumeEvidence(board, clues) {
   let changed = false
   for (const item of pendingEvidence(board)) {
-    const linked = clues.filter(c => !['retracted', 'superseded'].includes(c.status) && c.sources.some(ref => ref.source_id === item.source_id))
+    const linked = clues.filter(c => !['retracted', 'superseded'].includes(c.status) && c.sources.some(ref => documentKey(ref.source_id) === documentKey(item.source_id)))
     if (linked.length) { item.status = 'promoted'; item.clueIds = linked.map(c => c.id); item.updatedAt = now(); changed = true }
   }
   if (changed) board.inboxRevision++
@@ -524,13 +561,26 @@ function renameBoardSources(board, rename) {
       clue.sources = [...new Map((clue.sources || []).map(ref => [JSON.stringify(ref), ref])).values()]
     }
   }
+  // Entries that collapse onto one source keep the one still pending (the user's open material),
+  // else the most recently updated one.
+  let collapsed = false
   const inbox = rows => {
-    for (const item of rows || []) item.source_id = rename(item.source_id)
-    return [...new Map((rows || []).map(item => [item.source_id, item]).reverse()).values()].reverse()
+    const kept = new Map()
+    for (const item of rows || []) {
+      item.source_id = rename(item.source_id)
+      const other = kept.get(item.source_id)
+      if (!other) { kept.set(item.source_id, item); continue }
+      collapsed = true
+      const pending = row => row.status === 'pending' ? 1 : 0
+      const wins = pending(item) !== pending(other) ? pending(item) > pending(other) : String(item.updatedAt) >= String(other.updatedAt)
+      if (wins) kept.set(item.source_id, item)
+    }
+    return [...kept.values()]
   }
   const cards = rows => { for (const card of rows || []) card.id = rename(card.id); return [...new Map((rows || []).map(card => [card.id, card])).values()] }
   clues(board.clues)
   board.evidenceInbox = inbox(board.evidenceInbox)
+  if (collapsed) board.inboxRevision++
   for (const report of board.reports || []) {
     clues(report.clues); report.sources = cards(report.sources)
     if (report.boardSnapshot) {
@@ -613,7 +663,7 @@ export async function legacySessionsFromStorageDir(directory) {
 export function createInvestigationStore(storageDomain, { legacySessions } = {}) {
   const domains = new Map(), snapshots = new Map(), listeners = new Map(), pendingReceipts = new Map()
   const boardTables = new Map(), locks = new Map()
-  let disposed = false, library = null, libraryState = { schemaVersion: 1, commitSeq: 0, boards: [] }
+  let disposed = false, library = null, libraryState = { schemaVersion: 1, commitSeq: 0, boards: [], legacyScanned: false, created: {} }
   async function ensureLibrary() {
     requireValue(!disposed, '调查服务已关闭', 'INVESTIGATION_CLOSED')
     library ??= (async () => {
@@ -674,9 +724,13 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
   function notifyAll() {
     for (const [sessionId, rows] of listeners) for (const listener of [...rows]) { try { listener(combinedSeq(sessionId)) } catch {} }
   }
-  async function writeBoard(split, previous, sessionId) {
+  /** `operation` ({ key, hash, result, created }) records the write for retries (see boardDocSchema.applied). */
+  async function writeBoard(split, previous, sessionId, operation) {
+    const applied = { ...(previous?.applied || {}) }
+    if (operation) { delete applied[operation.key]; applied[operation.key] = { hash: operation.hash, result: JSON.parse(JSON.stringify(operation.result)), at: now() } }
     const doc = boardDocSchema.parse({ schemaVersion: 1, boardId: split.board.id, commitSeq: (previous?.commitSeq || 0) + 1, board: split.board, sources: split.sources,
-      sessions: [...(previous?.sessions || []).filter(row => row.sessionId !== sessionId), { sessionId, at: now() }].slice(-64) })
+      sessions: [...(previous?.sessions || []).filter(row => row.sessionId !== sessionId), { sessionId, at: now() }].slice(-64),
+      applied: newest(applied, APPLIED_LIMIT) })
     requireValue(Buffer.byteLength(JSON.stringify(doc)) <= 32 * 1024 * 1024, '这块调查板的数据已达 32 MiB，本次变更尚未保存', 'INVESTIGATION_CAPACITY')
     const { table: lib } = await ensureLibrary()
     if (!previous) requireValue(libraryState.boards.length < 4096, '调查板库已达 4096 块，已有调查板仍可继续使用', 'INVESTIGATION_CAPACITY')
@@ -687,6 +741,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       next = await lib.update('state', current => {
         const state = librarySchema.parse(clone(current))
         state.boards = [...state.boards.filter(row => row.id !== doc.boardId), libraryRow(doc)]
+        if (operation?.created) { delete state.created[operation.key]; state.created = newest({ ...state.created, [operation.key]: doc.boardId }, CREATED_LIMIT) }
         state.commitSeq++
         return state
       })
@@ -701,12 +756,13 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
     return doc
   }
   /** Takes back a board write whose session commit failed, so a retry starts from the same state. */
-  async function restoreBoard(previous, boardId) {
+  async function restoreBoard(previous, boardId, operationId) {
     const { table: lib } = await ensureLibrary()
     if (previous) await (await boardTable(boardId)).table.put('state', boardDocSchema.parse(previous))
     const next = await lib.update('state', current => {
       const state = librarySchema.parse(clone(current))
       state.boards = [...state.boards.filter(row => row.id !== boardId), ...(previous ? [libraryRow(previous)] : [])]
+      if (!previous && operationId) delete state.created[operationId]
       state.commitSeq++
       return state
     })
@@ -730,7 +786,18 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       const saved = table.get('state'), requestHash = hash(input), mutationKey = hash(key)
       const cached = saved.mutations[mutationKey]
       if (cached) { requireValue(cached.hash === requestHash, '同一个操作 ID 不能用于不同内容', 'INVESTIGATION_IDEMPOTENCY'); return clone(cached.result) }
-      const previous = boardId ? await readBoard(boardId) : null
+      const operationId = operationKey(sessionId, mutationKey)
+      // The board took this operation but the session never recorded it (a crash or a failed
+      // session write whose undo also failed): record the saved result instead of applying again.
+      const landedId = boardId || libraryState.created[operationId]
+      const landed = landedId ? await readBoard(landedId) : null
+      const done = landed?.applied[operationId]
+      if (done) {
+        requireValue(done.hash === requestHash, '同一个操作 ID 不能用于不同内容', 'INVESTIGATION_IDEMPOTENCY')
+        await commitSession(sessionId, table, sealMutation(portfolioSchema.parse(clone(saved)), mutationKey, requestHash, done.result))
+        return clone(done.result)
+      }
+      const previous = boardId ? landed : null
       if (boardId) requireValue(previous, '该调查板不存在；用 investigation_get 查看已有调查板', 'INVESTIGATION_NOT_FOUND')
       const portfolio = portfolioSchema.parse(clone(saved))
       const own = new Set(portfolio.sources.map(source => source.id))
@@ -746,10 +813,17 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
       boardCopies.delete(portfolio)
       const next = sealMutation(portfolio, mutationKey, requestHash, result)
       abort(signal)
-      if (board) await writeBoard({ board, sources: boardSources(board, next.sources, previous?.sources || []) }, previous, sessionId)
+      const sources = board ? boardSources(board, next.sources, previous?.sources || []) : []
+      // A write that leaves the board as it was (a repeated citation, resuming a board this
+      // session already works on) does not rewrite it or wake every session watching the library.
+      const unchanged = previous && board && boardContent(board) === boardContent(previous.board)
+        && JSON.stringify(sources) === JSON.stringify(previous.sources) && previous.sessions.some(row => row.sessionId === sessionId)
+      const written = board && !unchanged
+      if (written) await writeBoard({ board, sources }, previous, sessionId, { key: operationId, hash: requestHash, result, created: !previous })
       try { await commitSession(sessionId, table, next) }
       catch (error) {
-        if (board) await restoreBoard(previous, board.id).catch(() => {})
+        // If this undo fails too, the board keeps the operation's record and a retry is answered from it.
+        if (written) await restoreBoard(previous, board.id, operationId).catch(() => {})
         throw error
       }
       return clone(result)
@@ -1043,7 +1117,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
           if (board.inboxRevision !== before) noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: sourceId, action: args.action, title: sourceTitle })
         }
         else {
-          const item = board.evidenceInbox.find(row => row.source_id === sourceId && row.status === 'pending')
+          const item = board.evidenceInbox.find(row => documentKey(row.source_id) === documentKey(sourceId) && row.status === 'pending')
           requireValue(item, '材料已被处理，请刷新证据盒', 'INVESTIGATION_INBOX_CONFLICT')
           requireValue(typeof args.title === 'string' && args.title.trim() && typeof args.detail === 'string' && args.detail.trim(), '先写下线索标题与摘记，再放上证据板')
           const clue = cluePatch(p, board, { title: args.title.trim(), summary: bounded(args.detail.trim(), 480), detail: args.detail.trim(),
@@ -1197,7 +1271,7 @@ export function createInvestigationStore(storageDomain, { legacySessions } = {})
         if (board) {
           const before = board.inboxRevision
           // Already in the box, already on the board, or taken out by the user: the citation stands, the box is left alone.
-          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !board.evidenceInbox.some(item => item.source_id === id
+          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !board.evidenceInbox.some(item => documentKey(item.source_id) === documentKey(id)
             && (item.status !== 'removed' || item.removedBy === 'user'))).slice(0, 20)
           if (fresh.length) changeInbox(p, board, fresh.map(id => ({ action: 'add', source_id: id,
             note: refs.find(ref => ref.source_id === id)?.note || '回答用到的资料' })), 'agent')

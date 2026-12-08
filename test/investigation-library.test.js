@@ -280,3 +280,85 @@ test('a board record whose sources carry other ids is read under their identity'
   await second.update('A', { board_id: made.board_id, expected_revision: 1, clues: [clue('再一条', 'doc_a')] }, exec('a2'))
   assert.deepEqual(facility.values.get(record).sources.map(source => source.id), ['document:v1:doc_a'])
 })
+
+test('one document read in two releases is cited by document_uid, in a session and on a shared board', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  const v2 = uid => ({ ...read(uid, '甲'), id: `document:v2:${uid}`, dataVersion: 'v2' })
+  // A read v1 before a corpus update and v2 after it.
+  await store.recordSources('A', [read('doc_x', '甲')], 'read-v1')
+  await store.recordSources('A', [v2('doc_x')], 'read-v2')
+  const cited = await store.cite('A', { sources: [{ source_id: 'doc_x', line_start: 2, line_end: 3 }] }, exec('c1'))
+  assert.equal(cited.cited, 1)
+  assert.equal(cited.unresolved, undefined)
+  // B, on the new release, continues A's board that holds the v1 copy.
+  const board = await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [clue('旧版证据', 'document:v1:doc_x')] }, exec('a1'))
+  await store.recordSources('B', [v2('doc_x')], 'read-b')
+  const continued = await store.update('B', { board_id: board.board_id, expected_revision: 1, clues: [clue('新版证据', 'doc_x')] }, exec('b1', 2))
+  assert.equal(continued.revision, 2)
+  const saved = (await store.read('B', { board_id: board.board_id })).board.clues.at(-1)
+  assert.equal(saved.sources[0].source_id, 'document:v2:doc_x', 'the latest reading is the one cited')
+  // Citing it during B's board turn does not stage the document a second time.
+  const staged = await store.cite('B', { sources: [{ source_id: 'doc_x' }] }, exec('b2', 2))
+  const again = await store.cite('B', { sources: [{ source_id: 'document:v1:doc_x' }] }, exec('b3', 2))
+  assert.equal(staged.staged + again.staged, 1)
+  const inbox = (await store.read('B', { board_id: board.board_id })).board.evidenceInbox
+  assert.equal(inbox.length, 1)
+})
+
+test('a board write whose session record and undo both failed is answered from the board on retry', async t => {
+  let armed = false, sessionFailed = false
+  const facility = memoryFacility({}, (name, op) => {
+    if (!armed) return false
+    if (name.startsWith('prts_inv_') && name !== 'prts_inv_library' && op === 'update') { sessionFailed = true; return true }
+    // The undo fails too, as when the process stops between the two writes.
+    return sessionFailed && (name.startsWith('prts_board_') && op === 'put' || name === 'prts_inv_library' && op === 'update')
+  })
+  const store = createInvestigationStore(facility)
+  t.after(() => store.close())
+  const made = await store.createUserBoard('S', { mutation_id: 'make', title: '手动板' })
+  const edit = { board_id: made.board_id, mutation_id: 'edit-1', changes: [{ client_key: 'k', title: '用户线索', summary: '', kind: 'question' }] }
+  armed = true
+  await assert.rejects(store.edit('S', edit), /disk full/)
+  armed = false; sessionFailed = false
+  const retried = await store.edit('S', edit)
+  assert.deepEqual(retried.updated_ids, ['C001'])
+  assert.deepEqual((await store.read('S', { board_id: made.board_id })).board.clues.map(c => c.id), ['C001'], 'the clue is not added twice')
+  assert.deepEqual(await store.edit('S', edit), retried, 'later repeats replay from the session')
+  await assert.rejects(store.edit('S', { ...edit, changes: [] }), { code: 'INVESTIGATION_IDEMPOTENCY' })
+  // A creation whose session record and undo failed is found again, not created twice.
+  armed = true
+  await assert.rejects(store.createUserBoard('S', { mutation_id: 'make-2', title: '第二块' }), /disk full/)
+  armed = false; sessionFailed = false
+  const second = await store.createUserBoard('S', { mutation_id: 'make-2', title: '第二块' })
+  assert.deepEqual((await store.read('S')).boards.map(row => row.title).sort(), ['手动板', '第二块'])
+  assert.equal((await store.read('S', { board_id: second.board_id })).board.title, '第二块')
+})
+
+test('renamed evidence entries that collapse onto one source keep the pending one', async t => {
+  const hash = value => createHash('sha256').update(value).digest('hex')
+  const legacy = legacyPortfolio('old')
+  // The same document entered as a search hit (R0002) and as a reading (R0001).
+  legacy.sources.push({ ...legacy.sources[0], id: 'R0002', sourceId: 'hit', agentRead: false, state: 'found', ranges: [] })
+  legacy.boards[0].evidenceInbox = [
+    { source_id: 'R0002', note: '早先移出', status: 'removed', removedBy: 'agent', addedBy: 'agent', addedAt: 't', updatedAt: '2026-01-02T00:00:00.000Z', clueIds: [] },
+    { source_id: 'R0001', note: '用户待整理', status: 'pending', addedBy: 'user', addedAt: 't', updatedAt: '2026-01-01T00:00:00.000Z', clueIds: [] }]
+  legacy.boards[0].inboxRevision = 4
+  const store = createInvestigationStore(memoryFacility({ [`prts_inv_${hash('old').slice(0, 32)}`]: portfolioSchema.parse(legacy) }))
+  t.after(() => store.close())
+  const board = (await store.read('old', { board_id: 'B-old' })).board
+  assert.deepEqual(board.evidenceInbox.map(item => [item.source_id, item.status, item.note]), [['document:v1:doc_old', 'pending', '用户待整理']])
+  assert.equal(board.inboxRevision, 5, 'the evidence box changed, so its revision moves')
+})
+
+test('a citation that leaves the board unchanged does not rewrite it or wake other sessions', async t => {
+  const store = createInvestigationStore(memoryFacility())
+  t.after(() => store.close())
+  await store.recordSources('A', [read('doc_a', '甲')], 'read-a')
+  await store.update('A', { new_board: { title: '话题', objective: '目标' }, clues: [] }, exec('a1', 7))
+  const first = await store.cite('A', { sources: [{ source_id: 'doc_a' }] }, exec('c1', 7))
+  assert.equal(first.staged, 1)
+  const { commitSeq } = await store.watch('B', 0)
+  for (const callId of ['c2', 'c3']) assert.equal((await store.cite('A', { sources: [{ source_id: 'doc_a' }] }, exec(callId, 7))).staged, 0)
+  assert.equal((await store.watch('B', 0)).commitSeq, commitSeq, 'the library did not move')
+})
