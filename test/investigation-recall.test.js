@@ -103,7 +103,7 @@ test('important evidence recalls notes; old reports and unrelated boards never c
   assert.equal(store.reviewSummary('session').pending_count, 0)
   await store.editInbox('session', { board_id: board.board_id, mutation_id: 'remove', action: 'remove', expected_inbox_revision: 1, source_id: 'a' })
   const removed = await tools.read({ board_id: board.board_id, section: 'inbox' })
-  assert.equal(removed.items[0].status, 'removed'); assert.equal(store.reviewSummary('session').pending_count, 0)
+  assert.equal(removed.items[0].level, null); assert.equal(removed.items[0].levelBy, 'user'); assert.equal(store.reviewSummary('session').pending_count, 0)
   await store.close()
 })
 

@@ -85,11 +85,17 @@ export function inspectPortfolio(p, args, boardSummary) {
       sources: p.sources.filter(s => sourceIds.has(s.id)).map(metadata) },
     item => item.area === 'board' && item.board_id === board.id && ids.has(item.item_id))
   }
+  // The board's material by level: key first, then related, then read; archive lists everything found.
+  const level = args.level || 'box', rank = { key: 0, related: 1, read: 2 }
   const notices = new Set(p.attention.filter(item => item.area === 'inbox' && item.board_id === board.id).map(item => item.item_id))
-  const result = page(board.evidenceInbox.filter(item => item.status === 'pending' || notices.has(item.source_id))
-    .map(item => ({ ...copy(item), source: metadata(p.sources.find(s => s.id === item.source_id)) })).filter(matches))
+  const used = new Map()
+  for (const clue of board.clues.filter(c => !['retracted', 'superseded'].includes(c.status))) for (const ref of clue.sources) used.set(ref.source_id, [...(used.get(ref.source_id) || []), clue.id])
+  const rows = board.evidenceInbox.filter(item => level === 'archive' || notices.has(item.source_id) || (level === 'box' ? item.level : item.level === level))
+    .sort((a, b) => (rank[a.level] ?? 3) - (rank[b.level] ?? 3))
+  const result = page(rows.map(item => ({ ...copy(item), clueIds: [...new Set(used.get(item.source_id) || [])], source: metadata(p.sources.find(s => s.id === item.source_id)) })).filter(matches))
   const ids = new Set(result.items.map(item => item.source_id))
+  const count = name => board.evidenceInbox.filter(item => item.level === name).length
   return respond({ ...identity, ...result, inbox_revision: board.inboxRevision,
-    pending_count: board.evidenceInbox.filter(item => item.status === 'pending').length },
+    counts: { key: count('key'), related: count('related'), read: count('read'), archive: board.evidenceInbox.length } },
   item => item.area === 'inbox' && item.board_id === board.id && ids.has(item.item_id))
 }

@@ -246,7 +246,7 @@ test('numbered sources of an earlier build are renamed everywhere, and their old
   // The notice the user left before the upgrade is answered by reading the evidence box.
   assert.equal(store.reviewSummary('old').pending_count, 1)
   const inbox = await store.inspect('old', { board_id: 'B-old', section: 'inbox' })
-  assert.deepEqual(inbox.items.map(item => item.source_id), [page])
+  assert.ok(inbox.items.map(item => item.source_id).includes(page), "the user's material is in the box (with what the clues use)")
   await store.acknowledge('old', inbox._review, 'ack')
   assert.equal(store.reviewSummary('old').pending_count, 0)
   // A turn that still has the old number in its transcript can keep using it.
@@ -304,8 +304,9 @@ test('one document read in two releases is cited by document_uid, in a session a
   const staged = await store.cite('B', { sources: [{ source_id: 'doc_x' }] }, exec('b2', 2))
   const again = await store.cite('B', { sources: [{ source_id: 'document:v1:doc_x' }] }, exec('b3', 2))
   assert.equal(staged.staged + again.staged, 0)
-  const inbox = (await store.read('B', { board_id: board.board_id })).board.evidenceInbox
-  assert.equal(inbox.length, 0)
+  // The document is one material, already related through the clues; both releases share it.
+  const inbox = (await store.read('B', { board_id: board.board_id })).materials
+  assert.equal(inbox.length, 1); assert.equal(inbox[0].level, 'related'); assert.ok(inbox[0].clueIds.length)
 })
 
 test('a board write whose session record and undo both failed is answered from the board on retry', async t => {
@@ -337,7 +338,7 @@ test('a board write whose session record and undo both failed is answered from t
   assert.equal((await store.read('S', { board_id: second.board_id })).board.title, '第二块')
 })
 
-test('renamed evidence entries that collapse onto one source keep the pending one', async t => {
+test('renamed evidence entries that collapse onto one source keep the pending one (as key material)', async t => {
   const hash = value => createHash('sha256').update(value).digest('hex')
   const legacy = legacyPortfolio('old')
   // The same document entered as a search hit (R0002) and as a reading (R0001).
@@ -349,7 +350,8 @@ test('renamed evidence entries that collapse onto one source keep the pending on
   const store = createInvestigationStore(memoryFacility({ [`prts_inv_${hash('old').slice(0, 32)}`]: portfolioSchema.parse(legacy) }))
   t.after(() => store.close())
   const board = (await store.read('old', { board_id: 'B-old' })).board
-  assert.deepEqual(board.evidenceInbox.map(item => [item.source_id, item.status, item.note]), [['document:v1:doc_old', 'pending', '用户待整理']])
+  // The two old entries collapse into one document; the user's pending material wins and becomes key.
+  assert.deepEqual(board.evidenceInbox.map(item => [item.source_id, item.level, item.note]), [['document:v1:doc_old', 'key', '用户待整理']])
   assert.equal(board.inboxRevision, 5, 'the evidence box changed, so its revision moves')
 })
 
@@ -391,7 +393,7 @@ test('citing a source a live clue on the working board already cites leaves the 
   const cited = await store.cite('A', { sources: [{ source_id: 'doc_a', line_start: 2, line_end: 3 }, { source_id: 'doc_b' }] }, exec('c1', 7))
   assert.equal(cited.staged, 1, 'only the source not yet on the board is staged')
   const inbox = await store.inspect('A', { board_id: started.board_id, section: 'inbox' })
-  assert.deepEqual(inbox.items.map(item => item.source_id), ['document:v1:doc_b'])
+  assert.deepEqual(inbox.items.map(item => [item.source_id, item.clueIds.length > 0]), [['document:v1:doc_a', true], ['document:v1:doc_b', false]])
 })
 
 test('a document not on the board, cited under two releases in one board turn, takes one evidence slot', async t => {
@@ -647,4 +649,22 @@ test('deleteScope erases a scope\'s boards and session records, and leaves other
   // The board record itself is empty, not only unlisted.
   assert.equal([...facility.values.entries()].some(([, value]) => JSON.stringify(value ?? '').includes('要删除的板')), false)
   assert.equal((await store.read('kept-1', { board_id: kept.board_id })).title, '保留的板')
+})
+
+test('a board saved before the material levels opens with its evidence box as levels: pending and promoted stay in, removed stay out, clue sources are related', async t => {
+  const hash = value => createHash('sha256').update(value).digest('hex')
+  const legacy = legacyPortfolio('lv')
+  const extra = id => ({ ...legacy.sources[0], id, sourceId: `document:v1:doc_${id}`, documentUid: `doc_${id}`, documentId: `story:doc_${id}`, title: `资料${id}` })
+  legacy.sources.push(extra('R0002'), extra('R0003'), extra('R0004'))
+  legacy.nextSource = 5
+  const entry = (source_id, status, addedBy, removedBy) => ({ source_id, note: `${status} note`, status, addedBy, addedAt: 't', updatedAt: 't', clueIds: [], ...(removedBy ? { removedBy } : {}) })
+  legacy.boards[0].evidenceInbox = [entry('R0002', 'pending', 'user'), entry('R0003', 'promoted', 'agent'), entry('R0004', 'removed', 'agent', 'user')]
+  const store = createInvestigationStore(memoryFacility({ [`prts_inv_${hash('lv').slice(0, 32)}`]: portfolioSchema.parse(legacy) }))
+  t.after(() => store.close())
+  const view = await store.read('lv', { board_id: 'B-lv' })
+  const title = id => view.sources.find(s => s.id === id)?.title
+  const levels = Object.fromEntries(view.materials.map(m => [title(m.source_id), [m.level, m.levelBy]]))
+  assert.deepEqual(levels, { 资料R0002: ['key', 'user'], 资料R0003: ['related', 'agent'], 资料R0004: [null, 'user'], 旧资料: ['related', 'agent'] })
+  assert.equal(view.board.materialsVersion, 1)
+  assert.ok(view.board.evidenceInbox.every(item => item.status === undefined), 'the old status field is gone after migration')
 })

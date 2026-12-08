@@ -185,7 +185,7 @@ test('legacy migration keeps source identity and is applied only once',async()=>
   assert.equal((await service.read('session')).boards.length,1);await service.close();
 });
 
-test('evidence inbox persists per board, deduplicates, and does not mark a report stale until promotion',async()=>{
+test('evidence inbox persists per board, deduplicates, and does not mark a report stale until promotion; promoted material stays in the box',async()=>{
   const facility=memoryFacility(),s=createInvestigationStore(facility),b=await create(s)
   await s.recordSources('session',[{id:'candidate',title:'重点候选',origin:'web',url:'https://example.com/important',excerpt:'仅是摘要'}],'candidate')
   await s.publish('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,title:'初版报告',summary:'尚待补证',markdown:'## 待核验',clue_ids:[]},execution('report'))
@@ -202,7 +202,7 @@ test('evidence inbox persists per board, deduplicates, and does not mark a repor
   const inbox=await reopened.read('session',{board_id:b.board_id,section:'inbox'})
   assert.equal(inbox.items.length,1);assert.equal(inbox.items[0].note,'核对关键说法的上下文');assert.equal(inbox.items[0].source.content,undefined)
   const result=await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'candidate',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'})
-  const after=await reopened.read('session',{board_id:b.board_id});assert.equal(after.pendingEvidenceCount,0);assert.equal(after.board.clues[0].id,result.clue_id);assert.equal(after.reportStale,true);assert.equal(after.board.evidenceInbox[0].status,'promoted');assert.equal(after.sources[0].id,(await reopened.read('session',{section:'sources'})).sources[0].id,'a board and its sessions name a source by one id');assert.equal(after.sources[0].title,'重点候选')
+  const after=await reopened.read('session',{board_id:b.board_id});assert.equal(after.pendingEvidenceCount,0);assert.equal(after.board.clues[0].id,result.clue_id);assert.equal(after.reportStale,true);assert.equal(after.materials[0].level,'related');assert.deepEqual(after.materials[0].clueIds,[result.clue_id]);assert.equal(after.sources[0].id,(await reopened.read('session',{section:'sources'})).sources[0].id,'a board and its sessions name a source by one id');assert.equal(after.sources[0].title,'重点候选')
   assert.deepEqual(await reopened.editInbox('session',{board_id:b.board_id,mutation_id:'promote',expected_inbox_revision:1,action:'promote',source_id:'candidate',title:'需要继续核对的说法',detail:'当前仅有摘要，等待完整上下文',kind:'question',interpretation:'question'}),result)
   await reopened.close()
 })
@@ -225,14 +225,17 @@ test('inbox changes reject cross-turn, missing sources, stale revisions and unco
   await s.close()
 })
 
-test('agent increments consume only referenced pending evidence and retain unrelated candidates',async()=>{
+test('agent increments mark only referenced material as used; unrelated material stays pending in the box',async()=>{
   const s=createInvestigationStore(memoryFacility()),b=await create(s)
   await s.recordSources('session',[{id:'a',title:'候选 A',excerpt:'片段 A'},{id:'b',title:'候选 B',excerpt:'片段 B'}],'candidates')
   await s.stage('session',{board_id:b.board_id,run_id:b.run_id,expected_inbox_revision:0,changes:[{action:'add',source_id:'a',note:'查上下文'},{action:'add',source_id:'b',note:'比较差异'}]},execution('stage'))
   const update=await s.update('session',{board_id:b.board_id,run_id:b.run_id,expected_revision:0,clues:[{title:'一项待核验的发现',kind:'question',sources:[{source_id:'a'}]}]},execution('update'))
-  assert.equal(update.inbox_revision,2)
-  const inbox=await s.read('session',{board_id:b.board_id,section:'inbox'});assert.deepEqual(inbox.items.map(i=>i.source.title),['候选 B'])
-  const saved=await s.read('session',{board_id:b.board_id});assert.deepEqual(saved.board.evidenceInbox[0].clueIds,update.updated_ids);assert.equal(saved.sources.length,2)
+  // A is already related: using it in a clue changes no level.
+  assert.equal(update.inbox_revision,1)
+  const inbox=await s.read('session',{board_id:b.board_id,section:'inbox'})
+  assert.deepEqual(inbox.items.map(i=>i.source.title),['候选 A','候选 B']);assert.equal(inbox.pending_count,1)
+  assert.deepEqual(inbox.items[0].clueIds,update.updated_ids);assert.deepEqual(inbox.items[1].clueIds,[])
+  const saved=await s.read('session',{board_id:b.board_id});assert.deepEqual(saved.materials[0].clueIds,update.updated_ids);assert.equal(saved.sources.length,2)
   await s.close()
 })
 

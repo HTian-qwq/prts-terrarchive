@@ -11,14 +11,17 @@ const binding = { board_id: str(), run_id: str('可省略：省略时自动将�
 export const investigationDefinitions = [
   { name: 'investigation_get', description: '回看调查板、线索、报告和资料；默认列出调查板库（所有会话共享，标注本会话是否用过），board_id 读该板概览。只有读取对应内容才消除用户变更提醒。',
     parameters: object({ board_id: str(), section: { ...enumeration(['board', 'clues', 'report', 'sources', 'source', 'inbox', 'rack', 'changes']),
-      description: 'clues=线索，sources=来源目录，source=正文，inbox=证据盒，rack=档案架，changes=变更提醒' },
+      description: 'clues=线索，sources=来源目录，source=正文，inbox=这块板的证据盒（level 可筛选），rack=本会话档案架，changes=变更提醒' },
+      level: { ...enumeration(['key', 'related', 'read', 'box', 'archive']), description: 'section=inbox 时：key 关键 / related 相关 / read 已读 / box 证据盒全部（默认）/ archive 这块板检索到的全部资料' },
       source_id: str('source 时必填：document_uid、网页 URL、资料完整标题或列表中的 id；资料只在某块调查板上时同时给 board_id'), clue_id: str('clues 可指定单条线索'), report_version: integer,
       saved_only: { type: 'boolean', description: 'rack 中仅查看用户收藏' }, query: str(), cursor: integer, limit: integer }), method: 'inspect' },
   { name: 'investigation_open', description: '可选：显式将本轮绑定到调查板并取得 revision。写入工具也能直接用 board_id 延续或用 new_board 新建，不必先调用本工具。',
     parameters: object({ mode: enumeration(['new', 'resume']), board_id: str(), title: str('new 时必填'), objective: str('new 时必填，明确可完成的调查目标'), reason: str('为什么延续或新建') }, ['mode', 'reason']), method: 'open' },
-  { name: 'investigation_stage', description: '可选：将少量待核对材料暂存到证据盒，按来源去重；不生成线索。不能自动移除用户放入的材料。',
+  { name: 'investigation_stage', description: '可选：给调查资料定级。本次调查检索到的资料自动进档案架，读过原文的自动进证据盒（已读）；这里把值得细查的资料标为 related（相关）或 key（关键，直接支撑或推翻结论），按文档去重，只升不降；不生成线索。用户定过级或移出的资料不要改动。',
     parameters: object({ board_id: str(), run_id: str(), expected_inbox_revision: { ...integer, description: 'get(section=inbox) 返回的 inbox_revision' },
-      changes: array(object({ action: enumeration(['add', 'remove']), source_id: str('已返回资料的 document_uid、网页 URL 或完整标题'), note: str('add 必填：为什么值得细查、还需核对什么，600 字内') }, ['action', 'source_id'])) },
+      changes: array(object({ action: enumeration(['add', 'remove']), source_id: str('已返回资料的 document_uid、网页 URL 或完整标题'),
+        level: { ...enumeration(['related', 'key']), description: 'add 的等级：related 相关（默认）、key 关键' },
+        note: str('为什么值得细查、还需核对什么，600 字内') }, ['action', 'source_id'])) },
       ['board_id', 'expected_inbox_revision', 'changes']), method: 'stage' },
   { name: 'investigation_update', description: '增量保存重要线索和关系；引用的待整理材料自动上板。新调查省略 board_id 并填写 new_board，同一次调用内建板；延续已有板需 board_id 与 expected_revision。版本冲突时重读合并，不能覆盖用户修改的正文。',
     parameters: object({ ...binding,
@@ -108,7 +111,7 @@ export function mountInvestigationTools(ctx, service) {
     if (exec.name === 'investigation_get' && result.value?._review?.length)
       service.acknowledge(exec.agent.session.id, result.value._review, exec.callId || randomUUID()).catch(warn)
     const sources = investigationSources(exec.name, result.value, result)
-    if (sources.length) service.recordSources(exec.agent.session.id, sources, exec.callId).catch(warn)
+    if (sources.length) service.recordSources(exec.agent.session.id, sources, exec.callId, execution(exec).turnId).catch(warn)
   })
   const registerTool = definition => ctx.tools.register({
     name: definition.name, description: definition.description, parameters: definition.parameters,

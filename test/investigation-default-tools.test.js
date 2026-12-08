@@ -158,8 +158,8 @@ test('cite_sources records the answer sources per turn and stages them into the 
   assert.equal(staged.board_id, board.board_id); assert.equal(staged.staged, 2)
   const again = await service.cite('s', { sources: [{ source_id: 'doc_a' }] }, { callId: 'c5', turnId: 2 })
   assert.equal(again.staged, 0, 'a source already in the box is not added twice')
-  const inbox = (await service.read('s', { board_id: board.board_id })).board.evidenceInbox
-  assert.deepEqual(inbox.map(item => [item.status, item.addedBy, item.note]), [['pending', 'agent', '关键证据'], ['pending', 'agent', '回答用到的资料']])
+  const inbox = (await service.read('s', { board_id: board.board_id })).materials
+  assert.deepEqual(inbox.map(item => [item.level, item.addedBy, item.note]), [['related', 'agent', '关键证据'], ['related', 'agent', '回答用到的资料']])
   listing = await service.read('s')
   assert.deepEqual(listing.citations.map(row => row.turn), ['1', '2'])
 })
@@ -194,9 +194,9 @@ test('cite_sources records the answer sources even when the user took one of the
   await service.open('s', { mode: 'resume', board_id: board.board_id, reason: '延续' }, { callId: 'o', turnId: 2 })
   const cited = await service.cite('s', { sources: [{ source_id: 'doc_a' }, { source_id: 'doc_b' }, { source_id: 'doc_c' }] }, { callId: 'c', turnId: 2 })
   assert.deepEqual(cited, { turn: '2', cited: 3, board_id: board.board_id, staged: 2 })
-  const inbox = (await service.read('s', { board_id: board.board_id })).board.evidenceInbox
-  assert.deepEqual(inbox.map(item => [item.source_id, item.status]), [['document:v1:doc_b', 'removed'], ['document:v1:doc_a', 'pending'], ['document:v1:doc_c', 'pending']],
-    'what the user removed stays removed')
+  const inbox = (await service.read('s', { board_id: board.board_id })).materials
+  assert.deepEqual(inbox.map(item => [item.source_id, item.level, item.levelBy]), [['document:v1:doc_b', null, 'user'], ['document:v1:doc_a', 'related', 'agent'], ['document:v1:doc_c', 'related', 'agent']],
+    'what the user removed stays on the archive rack, out of the box')
   assert.equal((await service.read('s')).citations.at(-1).sources.length, 3)
 })
 

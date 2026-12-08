@@ -37,13 +37,23 @@ export const clueSchema = z.object({
   userLayoutLocked: z.boolean(), mergedInto: id.optional(),
 })
 const relationSchema = z.object({ id, from: id, to: id, type: z.enum(['supports', 'contradicts', 'precedes', 'relates']), label: z.string().max(100) })
-const inboxEntrySchema = z.object({ source_id: id, note: z.string().max(600),
-  status: z.enum(['pending', 'promoted', 'removed']), addedBy: z.enum(['agent', 'user']),
-  addedAt: z.string(), updatedAt: z.string(), removedBy: z.enum(['agent', 'user']).optional(), clueIds: z.array(id).max(128) })
+/**
+ * One document of a board's material (see docs/rhine-interaction-flow.md, 资料层级):
+ * every entry is on the board's archive rack (档案架, what its investigation found); an entry with a
+ * level is also in its evidence box (证据盒): read (PRTS read the text), related, or key. Clues on the
+ * board say which material they use; being on the board does not take material out of the box.
+ * Entries written before the levels had `status` (pending / promoted / removed); they migrate on load.
+ */
+export const MATERIAL_LEVELS = ['read', 'related', 'key']
+const inboxEntrySchema = z.object({ source_id: id, note: z.string().max(600).default(''),
+  level: z.enum(MATERIAL_LEVELS).nullable().default(null), levelBy: z.enum(['agent', 'user']).optional(),
+  addedBy: z.enum(['agent', 'user']), addedAt: z.string(), updatedAt: z.string(), removedBy: z.enum(['agent', 'user']).optional(),
+  status: z.enum(['pending', 'promoted', 'removed']).optional(), clueIds: z.array(id).max(128).optional() })
 const boardStateSchema = z.object({ id, title: z.string().min(1).max(120), objective: z.string().min(1).max(2000),
   createdAt: z.string(), updatedAt: z.string(), knowledgeRevision: z.number().int().nonnegative(), layoutRevision: z.number().int().nonnegative(),
   clues: z.array(clueSchema).max(512), relations: z.array(relationSchema).max(1024),
-  evidenceInbox: z.array(inboxEntrySchema).max(512).default([]), inboxRevision: z.number().int().nonnegative().default(0),
+  evidenceInbox: z.array(inboxEntrySchema).max(2048).default([]), inboxRevision: z.number().int().nonnegative().default(0),
+  materialsVersion: z.number().int().nonnegative().default(0),
   openQuestions: z.array(z.string().max(500)).max(32), nextClue: z.number().int().positive(),
 })
 const reportSchema = z.object({ id, version: z.number().int().positive(), title: z.string().min(1).max(180),
@@ -58,6 +68,8 @@ export const portfolioSchema = z.object({ schemaVersion: z.literal(1), sessionId
   nextSource: z.number().int().positive(), mutations: z.record(z.string(), z.object({ hash: z.string(), result: z.json() })),
   migrations: z.array(z.string().max(512)).max(128),
   rack: z.array(z.object({ source_id: id, addedAt: z.string() })).max(512).default([]),
+  /** Sources each recent turn received, so the board the turn works on files them as its material. */
+  turnFinds: z.array(z.object({ turn: short, ids: z.array(id).max(1024) })).max(32).default([]),
   rackRevision: z.number().int().nonnegative().default(0),
   attention: z.array(z.object({ key: z.string().max(2048), area: z.enum(['rack', 'board', 'inbox']),
     board_id: id.optional(), item_id: id.optional(), title: short, action: z.string().max(32),
@@ -92,6 +104,7 @@ const boardDocSchema = z.object({ schemaVersion: z.literal(1), boardId: id, comm
 const libraryRowSchema = z.object({ id, title: z.string().max(120), objective: z.string().max(2000), createdAt: z.string(), updatedAt: z.string(),
   knowledgeRevision: z.number().int().nonnegative(), layoutRevision: z.number().int().nonnegative(), inboxRevision: z.number().int().nonnegative(),
   pendingEvidenceCount: z.number().int().nonnegative(), clueCount: z.number().int().nonnegative(),
+  boxCount: z.number().int().nonnegative().default(0), materialCount: z.number().int().nonnegative().default(0),
   reportVersion: z.number().int().nonnegative(), reportStale: z.boolean(), sessions: z.array(id).max(64).default([]) })
 const librarySchema = z.object({ schemaVersion: z.literal(1), commitSeq: z.number().int().nonnegative(), boards: z.array(libraryRowSchema).max(4096),
   /** Set once every pre-library session holding boards has been migrated. */
@@ -125,7 +138,7 @@ function safeUrl(value) {
 }
 function validateSession(value) { requireValue(typeof value === 'string' && value.trim().length > 0 && value.length <= 512, '需要有效的会话 ID'); return value }
 function freshPortfolio(sessionId) { return { schemaVersion: 1, sessionId, commitSeq: 0, boards: [], runs: [], sources: [], nextSource: 1, mutations: {}, migrations: [] } }
-function boardOf(portfolio, boardId) { const board = portfolio.boards.find(row => row.id === boardId); requireValue(board, '该调查板不存在于当前会话', 'INVESTIGATION_NOT_FOUND'); return board }
+function boardOf(portfolio, boardId) { const board = portfolio.boards.find(row => row.id === boardId); requireValue(board, '该调查板不存在于当前会话', 'INVESTIGATION_NOT_FOUND'); return migrateMaterials(board) }
 function requireRun(portfolio, boardId, runId, turnId) {
   const run = portfolio.runs.find(row => row.id === runId)
   requireValue(run?.boardId === boardId && run.status === 'running' && run.turnId === String(turnId ?? ''), '本次运行未绑定到这块调查板，或已经结束；请重新选择调查', 'INVESTIGATION_RUN_MISMATCH')
@@ -134,7 +147,7 @@ function requireRun(portfolio, boardId, runId, turnId) {
 function newBoard(portfolio, title, objective) {
   requireValue(portfolio.boards.length < 128, '当前会话最多 128 块调查板，已有板仍可继续使用', 'INVESTIGATION_CAPACITY')
   const board = boardSchema.parse({ id: `B-${randomUUID()}`, title, objective,
-    createdAt: now(), updatedAt: now(), knowledgeRevision: 0, layoutRevision: 0, clues: [], relations: [], reports: [], openQuestions: [], nextClue: 1 })
+    createdAt: now(), updatedAt: now(), knowledgeRevision: 0, layoutRevision: 0, clues: [], relations: [], reports: [], openQuestions: [], nextClue: 1, materialsVersion: 1 })
   portfolio.boards.push(board)
   return board
 }
@@ -463,7 +476,78 @@ function cluePatch(portfolio, board, change, actor, mapping) {
   if (change.client_key) mapping[change.client_key] = clueId
   return checked
 }
-function pendingEvidence(board) { return board.evidenceInbox.filter(item => item.status === 'pending') }
+const levelRank = level => level ? MATERIAL_LEVELS.indexOf(level) + 1 : 0
+const liveClues = board => board.clues.filter(c => !['retracted', 'superseded'].includes(c.status))
+/** Material in the evidence box (any level). */
+function boxed(board) { return board.evidenceInbox.filter(item => item.level) }
+/** Boxed material no clue on the board uses yet: what is left to organise. */
+function pendingEvidence(board) {
+  const used = new Set(liveClues(board).flatMap(c => c.sources.map(ref => documentKey(ref.source_id))))
+  return boxed(board).filter(item => !used.has(documentKey(item.source_id)))
+}
+/** The live clues using each material document. */
+function materialClues(board) {
+  const map = new Map()
+  for (const clue of liveClues(board)) for (const ref of clue.sources) {
+    const key = documentKey(ref.source_id)
+    if (!map.get(key)?.includes(clue.id)) map.set(key, [...(map.get(key) || []), clue.id])
+  }
+  return map
+}
+/**
+ * Files a document as the board's material and, with `level` (null = back to the archive rack only),
+ * sets its place in the evidence box. The user's choice stands: PRTS never changes a level the user
+ * set. PRTS raises levels and never lowers them, except taking its own material out of the box; an
+ * automatic placement (`auto`, e.g. "PRTS read this") never brings back material taken out.
+ * Returns whether anything changed.
+ */
+function placeMaterial(board, sourceId, { level, actor, note, defaultNote, auto = false } = {}) {
+  const key = documentKey(sourceId)
+  let item = board.evidenceInbox.find(row => documentKey(row.source_id) === key), changed = false, fresh = false
+  if (!item) {
+    fresh = true
+    requireValue(board.evidenceInbox.length < 2048, '这块板的资料已达 2048 份上限，已有资料仍保留', 'INVESTIGATION_CAPACITY')
+    item = { source_id: sourceId, note: '', level: null, addedBy: actor, addedAt: now(), updatedAt: now() }
+    board.evidenceInbox.push(item); changed = true
+  }
+  if (typeof note === 'string' && note && note !== item.note && (actor === 'user' || item.levelBy !== 'user' || !item.note)) {
+    item.note = bounded(note, 600); changed = true
+  }
+  const before = item.level
+  if (level !== undefined) {
+    if (actor === 'user') {
+      if (item.level !== level || item.levelBy !== 'user') {
+        item.level = level; item.levelBy = 'user'; changed = true
+        if (level === null) item.removedBy = 'user'; else delete item.removedBy
+      }
+    } else if (item.levelBy !== 'user') {
+      if (level === null) {
+        if (item.level !== null) { item.level = null; item.levelBy = 'agent'; item.removedBy = 'agent'; changed = true }
+      } else if (!(auto && item.removedBy) && levelRank(level) > levelRank(item.level)) {
+        item.level = level; item.levelBy = 'agent'; delete item.removedBy; changed = true
+      }
+    }
+  }
+  // A default note labels material this call brought in or raised, never material already in place.
+  if (defaultNote && !item.note && (fresh || levelRank(item.level) > levelRank(before))) { item.note = bounded(defaultNote, 600); changed = true }
+  if (changed) item.updatedAt = now()
+  return changed
+}
+/** Entries written before the levels, and boards that had none, become the board's material. */
+function migrateMaterials(board, sources = []) {
+  if (board.materialsVersion >= 1) return board
+  for (const item of board.evidenceInbox) {
+    if (!item.status) continue
+    if (item.status === 'removed') { item.level = null; item.levelBy = item.removedBy || item.addedBy; item.removedBy = item.levelBy }
+    else { item.level = item.addedBy === 'user' ? 'key' : 'related'; item.levelBy = item.addedBy; delete item.removedBy }
+    delete item.status; delete item.clueIds
+  }
+  // What the clues use, and what PRTS read for the board, were part of the investigation all along.
+  for (const ref of liveClues(board).flatMap(c => c.sources)) placeMaterial(board, ref.source_id, { level: 'related', actor: 'agent', auto: true })
+  for (const source of sources) if (source.agentRead) placeMaterial(board, source.id, { level: 'read', actor: 'agent', auto: true })
+  board.materialsVersion = 1
+  return board
+}
 function checkInboxRevision(board, revision) {
   requireValue(Number.isSafeInteger(revision) && revision === board.inboxRevision, '证据盒已经更新，请刷新后重试', 'INVESTIGATION_INBOX_CONFLICT')
 }
@@ -471,36 +555,53 @@ function changeInbox(portfolio, board, changes, actor) {
   requireValue(Array.isArray(changes) && changes.length > 0 && changes.length <= 20, '每次整理证据盒需要 1–20 项变更')
   let changed = false
   for (const change of changes) {
-    const source = requireSource(portfolio, change.source_id, false, '只能暂存本会话实际返回的资料；先用检索或阅读工具取得这份资料')
-    // One slot per document, whichever release it was found in.
-    let item = board.evidenceInbox.find(row => documentKey(row.source_id) === documentKey(source.id))
-    requireValue(['add', 'remove'].includes(change.action), '证据盒仅支持 add 或 remove')
+    const source = requireSource(portfolio, change.source_id, false, '只能放入本会话实际返回的资料；先用检索或阅读工具取得这份资料')
+    requireValue(['add', 'remove', 'level'].includes(change.action), '证据盒操作只能是 add、remove 或 level')
+    const item = board.evidenceInbox.find(row => documentKey(row.source_id) === documentKey(source.id))
     if (change.action === 'remove') {
-      requireValue(item?.status === 'pending', '这份资料已经不在待整理盒中', 'INVESTIGATION_INBOX_CONFLICT')
-      requireValue(actor === 'user' || item.addedBy !== 'user', '用户放入的重点材料请整理上板或保留，不要自动移出', 'INVESTIGATION_USER_EDIT')
-      item.status = 'removed'; item.removedBy = actor; item.updatedAt = now(); changed = true
-    } else {
-      requireValue(typeof change.note === 'string' && change.note.length <= 600, '请用 600 字以内说明待核对的问题')
-      if (item?.status === 'pending') continue // Same document has one slot; do not overwrite the user's note.
-      requireValue(actor === 'user' || !(item?.status === 'removed' && item.removedBy === 'user'), '用户已移出这份材料，不要自动放回', 'INVESTIGATION_USER_EDIT')
-      if (!item) {
-        requireValue(board.evidenceInbox.length < 512, '这块板的证据盒已达容量上限，已有材料仍保留', 'INVESTIGATION_CAPACITY')
-        item = { source_id: source.id, note: '', status: 'pending', addedBy: actor, addedAt: now(), updatedAt: now(), clueIds: [] }
-        board.evidenceInbox.push(item)
-      }
-      delete item.removedBy
-      Object.assign(item, { note: change.note, status: 'pending', addedBy: actor, addedAt: now(), updatedAt: now(), clueIds: [] }); changed = true
+      requireValue(item?.level, '这份资料不在证据盒里', 'INVESTIGATION_INBOX_CONFLICT')
+      requireValue(actor === 'user' || item.levelBy !== 'user', '用户放入或定级的资料不要自动移出', 'INVESTIGATION_USER_EDIT')
+      changed = placeMaterial(board, source.id, { level: null, actor }) || changed
+      continue
     }
+    const level = change.level ?? (change.action === 'add' ? (actor === 'user' ? 'key' : 'related') : undefined)
+    requireValue(MATERIAL_LEVELS.includes(level), `level 只能是 ${MATERIAL_LEVELS.join(' / ')}`)
+    if (actor === 'agent') {
+      requireValue(change.note === undefined || (typeof change.note === 'string' && change.note.length <= 600), '请用 600 字以内说明这份资料的用途')
+      requireValue(!(item?.levelBy === 'user' && item.level === null), '用户已移出这份资料，不要自动放回', 'INVESTIGATION_USER_EDIT')
+    }
+    changed = placeMaterial(board, source.id, { level, actor, note: change.note }) || changed
   }
   if (changed) { board.inboxRevision++; board.updatedAt = now() }
 }
+/** Material the given clues use is at least related to the investigation. */
 function consumeEvidence(board, clues) {
   let changed = false
-  for (const item of pendingEvidence(board)) {
-    const linked = clues.filter(c => !['retracted', 'superseded'].includes(c.status) && c.sources.some(ref => documentKey(ref.source_id) === documentKey(item.source_id)))
-    if (linked.length) { item.status = 'promoted'; item.clueIds = linked.map(c => c.id); item.updatedAt = now(); changed = true }
+  for (const ref of clues.filter(c => !['retracted', 'superseded'].includes(c.status)).flatMap(c => c.sources)) {
+    changed = placeMaterial(board, ref.source_id, { level: 'related', actor: 'agent' }) || changed
   }
   if (changed) board.inboxRevision++
+}
+/** Files what the board's running turns found as its material; what PRTS read goes into the box. */
+function sweepFinds(portfolio, board) {
+  const turns = new Set(portfolio.runs.filter(run => run.boardId === board.id && run.status === 'running').map(run => run.turnId))
+  let changed = false
+  for (const row of portfolio.turnFinds || []) {
+    if (!turns.has(row.turn)) continue
+    for (const sourceId of row.ids) {
+      const source = portfolio.sources.find(s => s.id === sourceId)
+      if (!source) continue
+      changed = placeMaterial(board, source.id, source.agentRead ? { level: 'read', actor: 'agent', auto: true } : { actor: 'agent' }) || changed
+    }
+  }
+  if (changed) board.inboxRevision++
+  return changed
+}
+/** The board's material as shown: each document with its level, who placed it, and the clues using it. */
+function materialRows(board) {
+  const clues = materialClues(board)
+  return board.evidenceInbox.map(item => ({ source_id: item.source_id, level: item.level, levelBy: item.levelBy || null, addedBy: item.addedBy,
+    note: item.note, addedAt: item.addedAt, updatedAt: item.updatedAt, removedBy: item.removedBy || null, clueIds: clues.get(documentKey(item.source_id)) || [] }))
 }
 function citationView(portfolio, rows) {
   return rows.map(row => ({ ...clone(row), sources: row.sources.map(ref => ({ ...clone(ref),
@@ -510,6 +611,7 @@ function boardSummary(board, portfolio) {
   const latest = board.reports.at(-1), run = [...portfolio.runs].reverse().find(run => run.boardId === board.id)
   return { id: board.id, title: board.title, objective: board.objective, updatedAt: board.updatedAt,
     knowledgeRevision: board.knowledgeRevision, layoutRevision: board.layoutRevision, inboxRevision: board.inboxRevision, pendingEvidenceCount: pendingEvidence(board).length,
+    boxCount: boxed(board).length, materialCount: board.evidenceInbox.length,
     clueCount: board.clues.filter(c => !['retracted', 'superseded'].includes(c.status)).length,
     reportVersion: latest?.version || 0, reportStale: !!latest && latest.basisKnowledgeRevision !== board.knowledgeRevision,
     run: run ? clone(run) : null }
@@ -600,8 +702,8 @@ function renameBoardSources(board, rename) {
       const other = kept.get(item.source_id)
       if (!other) { kept.set(item.source_id, item); continue }
       collapsed = true
-      const pending = row => row.status === 'pending' ? 1 : 0
-      const wins = pending(item) !== pending(other) ? pending(item) > pending(other) : String(item.updatedAt) >= String(other.updatedAt)
+      const rank = row => levelRank(row.level) + (row.status === 'pending' ? 1 : 0)
+      const wins = rank(item) !== rank(other) ? rank(item) > rank(other) : String(item.updatedAt) >= String(other.updatedAt)
       if (wins) kept.set(item.source_id, item)
     }
     return [...kept.values()]
@@ -659,6 +761,7 @@ function libraryRow(doc) {
   return libraryRowSchema.parse({ id: board.id, title: board.title, objective: board.objective, createdAt: board.createdAt, updatedAt: board.updatedAt,
     knowledgeRevision: board.knowledgeRevision, layoutRevision: board.layoutRevision, inboxRevision: board.inboxRevision,
     pendingEvidenceCount: pendingEvidence(board).length, clueCount: board.clues.filter(c => !['retracted', 'superseded'].includes(c.status)).length,
+    boxCount: boxed(board).length, materialCount: board.evidenceInbox.length,
     reportVersion: latest?.version || 0, reportStale: !!latest && latest.basisKnowledgeRevision !== board.knowledgeRevision,
     sessions: doc.sessions.map(row => row.sessionId) })
 }
@@ -799,6 +902,7 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
     // A record whose sources carry other ids is renamed in memory; the next write saves it.
     const { renamed, sources } = rekeySources(doc.sources)
     if (renamed.size) { doc.sources = sources; renameBoardSources(doc.board, old => renamed.get(old) || old) }
+    migrateMaterials(doc.board, doc.sources)
     return doc
   }
   /** Serialises work on one board across sessions; the store is shared by every session in the process. */
@@ -932,6 +1036,7 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       boardCopies.set(portfolio, copies)
       const result = apply(portfolio)
       const board = previous ? portfolio.boards.find(row => row.id === previous.board.id) : portfolio.boards[0]
+      if (board) { migrateMaterials(board); sweepFinds(portfolio, board) }
       // The session keeps its own records and what this write added; board-only copies leave again.
       portfolio.sources = portfolio.sources.filter(source => own.has(source.id) || !copies.has(source.id))
       portfolio.boards = unmigrated
@@ -1131,14 +1236,20 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       requireValue(doc, '该调查板不存在', 'INVESTIGATION_NOT_FOUND')
       const board = doc.board
       if (section === 'inbox') {
-        const items = pendingEvidence(board), offset = Math.max(0, Number(cursor) || 0), count = Math.min(128, Math.max(1, Number(limit) || 20))
-        return { board_id: board.id, title: board.title, inbox_revision: board.inboxRevision, pending_count: items.length,
-          items: items.slice(offset, offset + count).map(item => { const source = doc.sources.find(s => s.id === item.source_id); return { ...clone(item), source: sourceMetadata(source) } }),
-          nextCursor: items.length > offset + count ? offset + count : null }
+        // level: read | related | key | box (every level, the default) | archive (the whole rack)
+        const level = args.level || 'box'
+        const rows = materialRows(board).filter(row => level === 'archive' || (level === 'box' ? row.level : row.level === level))
+        const offset = Math.max(0, Number(cursor) || 0), count = Math.min(128, Math.max(1, Number(limit) || 20))
+        return { board_id: board.id, title: board.title, inbox_revision: board.inboxRevision, total: rows.length, pending_count: pendingEvidence(board).length,
+          items: rows.slice(offset, offset + count).map(row => ({ ...row, source: sourceMetadata(doc.sources.find(s => s.id === row.source_id) || { id: row.source_id, title: row.source_id }) })),
+          nextCursor: rows.length > offset + count ? offset + count : null }
       }
+      const cited = new Set(liveClues(board).flatMap(c => c.sources.map(ref => ref.source_id)))
+      const filed = new Set(board.evidenceInbox.map(item => item.source_id))
       return { commitSeq: combinedSeq(sessionId), workingBoardId: working?.boardId || null, ...boardSummary(board, p), board: clone(board),
+        materials: materialRows(board),
         sessionCount: doc.sessions.length, inThisSession: doc.sessions.some(row => row.sessionId === sessionId),
-        sources: doc.sources.filter(source => board.clues.some(c => c.sources.some(ref => ref.source_id === source.id)) || board.evidenceInbox.some(item => item.source_id === source.id && item.status !== 'removed')).map(source => clone(source)) }
+        sources: doc.sources.filter(source => cited.has(source.id) || filed.has(source.id)).map(source => cited.has(source.id) ? clone(source) : sourceMetadata(source)) }
     },
     /** The session snapshot with `boards` as the library boards this session has worked on. */
     peek(sessionId) {
@@ -1327,12 +1438,12 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         const sourceId = source?.id || named, sourceTitle = source?.title || named
         if (args.action !== 'promote') {
           const before = board.inboxRevision
-          changeInbox(p, board, [{ action: args.action, source_id: sourceId, note: args.note || '' }], 'user')
-          if (board.inboxRevision !== before) noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: sourceId, action: args.action, title: sourceTitle })
+          changeInbox(p, board, [{ action: args.action, source_id: sourceId, level: args.level, ...(args.note ? { note: args.note } : {}) }], 'user')
+          if (board.inboxRevision !== before) noteUserChange(p, { area: 'inbox', board_id: board.id, item_id: sourceId, action: args.action === 'level' ? `level:${args.level}` : args.action, title: sourceTitle })
         }
         else {
-          const item = board.evidenceInbox.find(row => documentKey(row.source_id) === documentKey(sourceId) && row.status === 'pending')
-          requireValue(item, '材料已被处理，请刷新证据盒', 'INVESTIGATION_INBOX_CONFLICT')
+          const item = board.evidenceInbox.find(row => documentKey(row.source_id) === documentKey(sourceId))
+          requireValue(item, '这份资料不在这块调查板的档案架里，请刷新', 'INVESTIGATION_INBOX_CONFLICT')
           requireValue(typeof args.title === 'string' && args.title.trim() && typeof args.detail === 'string' && args.detail.trim(), '先写下线索标题与摘记，再放上证据板')
           const clue = cluePatch(p, board, { title: args.title.trim(), summary: bounded(args.detail.trim(), 480), detail: args.detail.trim(),
             kind: args.kind || 'excerpt', interpretation: args.interpretation || 'question', status: args.interpretation === 'question' ? 'unresolved' : 'active',
@@ -1369,7 +1480,7 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       requireValue(typeof args.mutation_id === 'string', '创建需要唯一操作 ID')
       return boardTransaction(sessionId, null, `create:${args.mutation_id}`, args, p => {
         const board = boardSchema.parse({ id: `B-${randomUUID()}`, title: args.title || '手动研究摘记', objective: args.objective || args.title || '用户手动整理的研究资料',
-          createdAt: now(), updatedAt: now(), knowledgeRevision: 0, layoutRevision: 0, clues: [], relations: [], reports: [], openQuestions: [], nextClue: 1 })
+          createdAt: now(), updatedAt: now(), knowledgeRevision: 0, layoutRevision: 0, clues: [], relations: [], reports: [], openQuestions: [], nextClue: 1, materialsVersion: 1 })
         p.boards.push(board)
         noteUserChange(p, { area: 'board', board_id: board.id, action: 'created', title: board.title })
         return { board_id: board.id }
@@ -1442,12 +1553,26 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         return { imported: true, board_id: board.clues.length ? board.id : null }
       }, signal)
     },
-    recordSources(sessionId, sources, callId) {
+    recordSources(sessionId, sources, callId, turnId) {
       if (!sources.length) return Promise.resolve()
-      const pending = mutate(sessionId, `sources:${callId}`, sources, p => {
+      const turn = turnId === undefined || turnId === null ? '' : bounded(String(turnId), 64)
+      const recorded = mutate(sessionId, `sources:${callId}`, sources, p => {
         const aliases = ingestSources(p, sources, callId, true)
         if (Object.keys(aliases).length) p.rackRevision++
+        if (turn) {
+          // The turn's finds, so a board this turn works on files them as its material.
+          const row = p.turnFinds.find(item => item.turn === turn) || (p.turnFinds.push({ turn, ids: [] }), p.turnFinds.at(-1))
+          row.ids = [...new Set([...row.ids, ...Object.values(aliases)])].slice(-1024)
+          p.turnFinds = p.turnFinds.slice(-32)
+        }
         return { sources: aliases }
+      })
+      // A turn already working on a board files what it finds there now (a later board write would too).
+      const pending = recorded.then(async value => {
+        const run = turn && [...(snapshots.get(sessionId)?.runs || [])].reverse().find(row => row.turnId === turn && row.status === 'running')
+        if (run) await boardTransaction(sessionId, run.boardId, `finds:${callId}`, { callId }, () => ({ filed: true }))
+          .catch(error => warn(`资料未能记入调查板：${error?.message ?? error}`))
+        return value
       })
       const previous = pendingReceipts.get(sessionId) || Promise.resolve()
       const settled = Promise.allSettled([previous, pending]).then(() => {})
@@ -1483,16 +1608,11 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         const board = run && p.boards.find(row => row.id === run.boardId)
         let staged = 0
         if (board) {
-          const before = board.inboxRevision
-          // Already in the box, already on the board, or taken out by the user: the citation stands, the box is left alone.
-          const onBoard = new Set(board.clues.filter(clue => !['retracted', 'superseded'].includes(clue.status))
-            .flatMap(clue => clue.sources.map(ref => documentKey(ref.source_id))))
-          const fresh = [...new Set(refs.map(ref => ref.source_id))].filter(id => !onBoard.has(documentKey(id))
-            && !board.evidenceInbox.some(item => documentKey(item.source_id) === documentKey(id)
-            && (item.status !== 'removed' || item.removedBy === 'user'))).slice(0, 20)
-          if (fresh.length) changeInbox(p, board, fresh.map(id => ({ action: 'add', source_id: id,
-            note: refs.find(ref => ref.source_id === id)?.note || '回答用到的资料' })), 'agent')
-          staged = board.inboxRevision === before ? 0 : fresh.length
+          // What the answer used is related material; a level the user set (or a removal) stands.
+          for (const sourceId of [...new Set(refs.map(ref => ref.source_id))].slice(0, 32)) {
+            if (placeMaterial(board, sourceId, { level: 'related', actor: 'agent', note: refs.find(ref => ref.source_id === sourceId)?.note, defaultNote: '回答用到的资料' })) staged++
+          }
+          if (staged) { board.inboxRevision++; board.updatedAt = now() }
         }
         return { turn, cited: merged.length, ...(board ? { board_id: board.id, staged } : {}),
           ...(adjusted.length ? { adjusted, adjusted_note: '超出实际已读范围的行号已收窄或去掉，资料本身已登记；无需重试。' } : {}),
