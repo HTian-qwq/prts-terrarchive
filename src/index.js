@@ -49,6 +49,7 @@ import { formatCitation, normalizeReadArguments, parseCitation, readTargets,
   readTargetError, withReadGuidance } from './read-args.js'
 import { createSharedState } from './state.js'
 import { applyUi, buildApi } from './ui.js'
+import { createApiWorkerPool } from './api-workers.js'
 import { acquireInvestigationStore, legacySessionsFromStorageDir } from './investigation-store.js'
 import { mountInvestigationTools } from './investigation-tools.js'
 import { mountWebGuidance } from './web-guidance.js'
@@ -1514,8 +1515,19 @@ export async function apply(ctx, config = {}) {
   // A host without the web connection (e.g. a server gateway) can still reach the same UI API:
   // `provideApi: true` publishes it as the `prtsCorpusApi` service ({ call(method, path, body, { signal }) }).
   // The host decides which routes to expose; nothing is served by this option itself.
+  // `apiWorkers: N` answers catalog, read and search requests on N worker threads (see api-workers.js).
   if (config.provideApi === true) {
     const api = buildApi(shared, { logger: ctx.logger })
-    ctx.provide('prtsCorpusApi', { call: (method, pathname, body, options) => api.call(method, pathname, body, options) })
+    const workers = Math.max(0, Math.trunc(Number(config.apiWorkers) || 0))
+    const pick = (effective) => ({ enabledGames: [...effective.enabledGames], cacheShards: effective.cacheShards })
+    const pool = workers ? createApiWorkerPool({ count: workers, releasesDir, logger: ctx.logger,
+      cursorSecretPath: join(dshHome, 'prts-corpus', 'cursor-secret.bin'), settings: pick(shared.effective()) }) : null
+    if (pool) {
+      ctx.effect(() => shared.subscribe((effective) => pool.configure(pick(effective))), 'prts-corpus: API worker settings')
+      ctx.effect(() => () => { void pool.close() }, 'prts-corpus: API workers')
+      ctx.logger?.info?.(`prts-corpus: ${pool.size} API workers for catalog, read and search`)
+    }
+    ctx.provide('prtsCorpusApi', { call: (method, pathname, body, options) =>
+      pool?.handles(method, pathname) ? pool.call(method, pathname, body, options) : api.call(method, pathname, body, options) })
   }
 }

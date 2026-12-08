@@ -153,6 +153,15 @@ function buildArknights(tree, root, documents, { storyReview }) {
   // Operator records: story set id → operator, for the story wiki's 干员密录 section.
   const operatorOfSet = new Map()
   for (const d of stories) if (d.document_category === 'memory') operatorOfSet.set(clean(d.collection_id).replace(/^memory:/u, ''), { id: clean(d.char_id), name: clean(d.character_name) })
+  // Integrated Strategies / system collections: when every title in one starts with the same topic
+  // ("水月与深蓝之树 · …"), that topic names the group and is dropped from the leaf titles.
+  const topicOf = new Map()
+  for (const d of stories) {
+    if (d.document_category !== 'rogue' && d.document_category !== 'system') continue
+    const head = clean(d.display_title).split(' · ')[0]
+    const known = topicOf.get(d.collection_id)
+    topicOf.set(d.collection_id, known === undefined ? head : known === head ? head : null)
+  }
   const storyBySource = new Map(stories.filter(d => d.document_type === 'story').map(d => [clean(d.source_story_id), d]))
   const synopsisOf = new Map()
   const orphanSynopses = []
@@ -215,9 +224,11 @@ function buildArknights(tree, root, documents, { storyReview }) {
       tree.leaf(operator, document, clean(document.document_category) || partTitle(document), extra)
     } else if (category === 'rogue' || category === 'system') {
       const parent = category === 'rogue' ? rogue : system
-      const label = clean(document.collection_id).replace(/^(rogue|system):(obt\/)?/u, '') || '其他'
+      const topic = topicOf.get(document.collection_id)
+      const named = topic && /[\u3400-\u9fff]/u.test(topic) && topic !== clean(document.display_title) ? topic : ''
+      const label = named || clean(document.collection_id).replace(/^(rogue|system):(obt\/)?/u, '') || '其他'
       const group = tree.group(parent, document.collection_id, label)
-      tree.leaf(group, document, trimmedTitle(document, '集成战略文本', `游戏系统文本 · ${label}`), extra)
+      tree.leaf(group, document, trimmedTitle(document, '集成战略文本', `游戏系统文本 · ${label}`, named), extra)
     } else if (document.document_type === 'knowledge' && document.document_category === 'stories') {
       const id = clean(document.activity_id), entry = review[id]
       const kind = /^main_\d+$/u.test(id) ? 'main' : /^story_.+_set_\d+$/u.test(id) ? 'memory' : entry?.type === 'side' ? 'side' : entry?.type === 'mini' ? 'mini' : 'other'
