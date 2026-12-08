@@ -21,7 +21,7 @@ export interface WorkbenchHandle extends PageHandle {
 }
 
 type View = 'turn' | 'rack' | 'boards';
-interface BoardSummary { id: string; title: string; objective: string; clueCount: number; reportVersion: number; reportStale: boolean; pendingEvidenceCount: number; updatedAt: string; run?: { status: string; turnId?: string } | null; inThisSession?: boolean; sessionCount?: number }
+interface BoardSummary { id: string; title: string; objective: string; clueCount: number; reportVersion: number; reportStale: boolean; pendingEvidenceCount: number; boxCount?: number; materialCount?: number; updatedAt: string; run?: { status: string; turnId?: string } | null; inThisSession?: boolean; sessionCount?: number }
 interface ClueSource { id: string; title: string; kind?: string; origin?: string; documentId?: string; sourceRef?: string; url?: string; dataVersion?: string; lineStart?: number }
 interface Clue { id: string; kind: string; title: string; summary: string; detail: string; interpretation: string; status: string; importance: string; sources: { source_id: string; quote?: string; line_start?: number; line_end?: number }[]; authoredBy: string }
 interface Relation { id: string; from: string; to: string; type: string; label: string }
@@ -32,7 +32,7 @@ const OUTCOMES: Record<string, string> = { interrupted: '已停止', error: '未
 const TOOL_LABELS: Record<string, string> = {
   corpus_search: '本地检索', corpus_read: '阅读原文', cloud_search: '云端检索', cloud_inspect: '云端详情', timeline_search: '时间线',
   corpus_navigate: '主线目录', corpus_i18n: '多语言对照', web_search: '网页搜索', web_fetch: '读取网页',
-  cite_sources: '登记回答依据', investigation_get: '回看调查板', investigation_open: '打开调查板', investigation_stage: '暂存证据', investigation_update: '整理线索', investigation_publish: '发布报告',
+  cite_sources: '登记回答依据', investigation_get: '回看调查板', investigation_open: '打开调查板', investigation_stage: '证据定级', investigation_update: '整理线索', investigation_publish: '发布报告',
 };
 const CLUE_KINDS: Record<string, string> = { excerpt: '原文', finding: '发现', time: '时间', relation: '关系', question: '疑问', contrast: '对照' };
 const INTERPRETATION: Record<string, string> = { observation: '事实', inference: '推断', question: '待解' };
@@ -234,7 +234,9 @@ export function mountWorkbenchPage(host: HTMLElement, options: WorkbenchPageOpti
       const meta = node('div', 'prts-result-info');
       meta.append(node('span', '', `${board.clueCount} 条线索`));
       if (board.reportVersion) meta.append(node('span', 'prts-dot'), node('span', '', `报告 v${board.reportVersion}${board.reportStale ? '（有新线索）' : ''}`));
-      if (board.pendingEvidenceCount) meta.append(node('span', 'prts-dot'), node('span', '', `${board.pendingEvidenceCount} 份待整理`));
+      // The board's evidence box (read / related / key) and how much of it no clue uses yet.
+      if (board.boxCount) meta.append(node('span', 'prts-dot'), node('span', '', `证据盒 ${board.boxCount} 份${board.pendingEvidenceCount ? `（${board.pendingEvidenceCount} 份待整理）` : ''}`));
+      else if (board.pendingEvidenceCount) meta.append(node('span', 'prts-dot'), node('span', '', `${board.pendingEvidenceCount} 份待整理`));
       if ((board.sessionCount || 0) > 1) meta.append(node('span', 'prts-dot'), node('span', '', `${board.sessionCount} 个会话`));
       card.append(meta);
       card.addEventListener('click', () => void loadBoard(board.id));
