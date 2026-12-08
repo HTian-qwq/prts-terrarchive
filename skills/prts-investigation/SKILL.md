@@ -19,7 +19,7 @@ description: 调查板：整理跨章节/跨活动的大事件、多方人物或
 2. 新调查：`investigation_update` 省略 board_id，填写 `new_board: {title, objective}`，同一次调用内建板并保存线索；返回 board_id、run_id、revision。
 3. 继续某块板：调查板在所有会话共享。开始整理前先 `investigation_get()` 查看已有调查板（含其他会话的，按最近更新排列；`<prts:investigation-context>` 只列本会话用过的）。延续同一话题时传 `board_id` 与当前 `expected_revision`（先读 `section="clues"` 了解已有线索）；run_id 可省略。不能只按人名相同判定延续，独立话题新建。
 4. 线索的 `source_id` 直接填 corpus_read 返回的 document_uid、网页 URL 或资料完整标题，没有另外的来源编号；只有提示同名多份资料时，才改用提示里列出的那份 `source_id`。
-5. 可选：`investigation_stage` 暂存待核对材料；`investigation_publish` 把结论存为板上报告。`investigation_open` 只在需要显式绑定或先读取 revision 时使用。
+5. 资料自动分三层：本次调查检索到的进档案架，读过原文的进证据盒（已读）。可选：`investigation_stage` 把资料标为 related（相关）或 key（关键）；`investigation_publish` 把结论存为板上报告。`investigation_open` 只在需要显式绑定或先读取 revision 时使用。
 
 ## 线索要求
 
