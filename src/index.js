@@ -1052,8 +1052,8 @@ function renderCloudSearch(args, value) {
   return [{ type: 'text', text: projectCloudSearch(value, { args }) }]
 }
 
-function renderCloudInspect(_args, value) {
-  return [{ type: 'text', text: JSON.stringify(projectCloudInspect(value)) }]
+function renderCloudInspect(args, value) {
+  return [{ type: 'text', text: JSON.stringify(projectCloudInspect(value, { contentMode: args?.content_mode })) }]
 }
 
 /** ---- 插件入口 ---- */

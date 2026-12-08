@@ -71,3 +71,21 @@ test('DSH cloud_search 同名锚点明确 UID 替代 title', () => {
       document_uid: 'doc_0t23T_OgquiZQG8_' }] })
   assert.match(actual, /读取时以 doc_0t23T_OgquiZQG8_ 替代 title，不要同时提交二者/u)
 })
+
+test('DSH cloud_inspect 同一活动的长剧情总结只交付一次，content_mode=none 时不交付', () => {
+  const summary = '同一活动的完整剧情总结。'.repeat(400)
+  const other = '另一活动的剧情总结。'.repeat(50)
+  const raw = { code: 200, data: { section: 'selected_sources', items: [
+    { selected_rank: 1, title: '甲段', reviewed_story_summary: summary },
+    { selected_rank: 2, title: '乙段', reviewed_story_summary: summary },
+    { selected_rank: 3, title: '丙段', reviewed_story_summary: other },
+  ] } }
+  const items = projectCloudInspect(raw).payload.data.items
+  assert.equal(items[0].reviewed_story_summary, summary)
+  assert.match(items[1].reviewed_story_summary, /selected_rank=1/u)
+  assert.equal(items[2].reviewed_story_summary, other)
+  assert.ok(JSON.stringify(items).length < summary.length * 1.5, 'the repeated summary is delivered once')
+  const bare = projectCloudInspect(raw, { contentMode: 'none' }).payload.data.items
+  assert.ok(bare.every(item => !('reviewed_story_summary' in item)))
+  assert.deepEqual(bare.map(item => item.title), ['甲段', '乙段', '丙段'])
+})

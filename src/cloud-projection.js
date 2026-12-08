@@ -133,10 +133,33 @@ export function projectCloudSearch(value, { args } = {}) {
     .filter(Boolean).join('\n\n')
 }
 
-export function projectCloudInspect(value) {
+/**
+ * Activity-wide summaries the server attaches to every item of the same activity (several
+ * thousand characters each). content_mode=none drops them like other body text; otherwise each
+ * distinct summary is shown once and later items point back to the item that carries it.
+ */
+const ACTIVITY_SUMMARY_FIELDS = ['reviewed_story_summary']
+function compactActivitySummaries(items, contentMode) {
+  const firstRank = new Map()
+  return items.map((item, index) => {
+    if (!item || typeof item !== 'object') return item
+    const copy = { ...item }
+    for (const field of ACTIVITY_SUMMARY_FIELDS) {
+      const text = copy[field]
+      if (typeof text !== 'string' || !text) continue
+      if (contentMode === 'none') { delete copy[field]; continue }
+      const rank = item.selected_rank || index + 1
+      if (firstRank.has(text)) copy[field] = `（与 selected_rank=${firstRank.get(text)} 的同名字段相同，已省略）`
+      else firstRank.set(text, rank)
+    }
+    return copy
+  })
+}
+
+export function projectCloudInspect(value, { contentMode } = {}) {
   const data = value?.data || {}
   const mappings = value?.local_source_mappings || []
-  const items = addSourceAnchors(data.items || [], anchorIndex(mappings))
+  const items = compactActivitySummaries(addSourceAnchors(data.items || [], anchorIndex(mappings)), contentMode)
   return withoutEmptyMetadata(withoutNoSignalMetadata(withoutOpaqueIdentifiers({ tool_name: 'cloud_inspect',
     status: 'ok', payload: {
       code: value?.code, anchor_points: projectedAnchorPoints(mappings), data: { ...data, items },
