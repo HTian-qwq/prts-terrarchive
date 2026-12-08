@@ -322,26 +322,24 @@ test('batch validation identifies each failing clue without saving partial work'
       {client_key:'wrong-source', title:'乙篇的结论', sources:[{source_id:'doc_a', line_start:5, line_end:5}]},
       {id:'C999', title:'错误的新建编号'},
     ]}
-    await assert.rejects(s.update('session', args, execution('batch')), e => {
-      assert.equal(e.details.applied, false)
-      assert.equal(e.details.revision, 0)
-      assert.equal(e.details.issues.length, 2)
-      assert.equal(e.details.issues[0].clue_index, 1)
-      assert.equal(e.details.issues[0].source_title, '甲篇')
-      assert.equal(e.details.issues[0].agent_read, false)
-      assert.deepEqual(e.details.issues[0].read_ranges, [])
-      assert.deepEqual(e.details.issues[0].read, {tool:'corpus_read', arguments:{document_uid:'doc_a', line:5}})
-      assert.equal(e.details.issues[1].code, 'INVESTIGATION_CLUE_MISSING')
-      assert.match(e.message, /甲篇/)
-      assert.match(e.message, /client_key/)
-      return true
-    })
-    const unchanged = await s.read('session', {board_id:b.board_id})
-    assert.equal(unchanged.knowledgeRevision, 0)
-    assert.equal(unchanged.board.clues.length, 0)
-    assert.equal(unchanged.board.nextClue, 1)
-    const saved = await s.update('session', {...args, clues:[args.clues[0]]}, execution('fixed'))
-    assert.deepEqual(saved.created_ids, {valid:'C001'})
+    // The clue that passes is saved; the two that do not come back with what to fix.
+    const partial = await s.update('session', args, execution('batch'))
+    assert.equal(partial.applied, 'partial')
+    assert.deepEqual(partial.created_ids, {valid:'C001'})
+    assert.equal(partial.revision, 1)
+    assert.equal(partial.not_saved.length, 2)
+    assert.equal(partial.not_saved[0].clue_index, 1)
+    assert.equal(partial.not_saved[0].source_title, '甲篇')
+    assert.equal(partial.not_saved[0].agent_read, false)
+    assert.deepEqual(partial.not_saved[0].read_ranges, [])
+    assert.deepEqual(partial.not_saved[0].read, {tool:'corpus_read', arguments:{document_uid:'doc_a', line:5}})
+    assert.equal(partial.not_saved[1].code, 'INVESTIGATION_CLUE_MISSING')
+    assert.match(partial.note, /已保存 1 条/)
+    const board = await s.read('session', {board_id:b.board_id})
+    assert.deepEqual(board.board.clues.map(c => c.title), ['有效线索'])
+    // When nothing passes, nothing is saved and the board keeps its revision.
+    await assert.rejects(s.update('session', {...args, expected_revision:1, clues:[args.clues[1]]}, execution('none')), e => {
+      assert.equal(e.details.applied, false); assert.equal(e.details.revision, 1); return true })
   } finally { await s.close() }
 })
 
@@ -368,5 +366,29 @@ test('web receipts persist only the delivered text and reject quotes from undisc
     assert.deepEqual(investigationSources('web_fetch',value),[], 'raw values alone are not proof of delivery')
     assert.equal(investigationSources('web_fetch',value,{content:[{type:'text',text:delivered}]})[0].content,delivered,
       'older Hosts without fetch metadata still retain their rendered text')
+  } finally { await s.close() }
+})
+
+
+test('board updates: an omitted revision means the current board; a stale one names the current revision; relations to unsaved clues are skipped', async () => {
+  const s = createInvestigationStore(memoryFacility())
+  try {
+    const b = await create(s)
+    await s.recordSources('session', [{id:'doc', documentUid:'doc_x', title:'原文', state:'read', agentRead:true, content:'切尔诺伯格迎来了冬季最寒冷的 一天。天灾云攥起 雷霆', lineStart:1, lineEnd:3}], 'read')
+    const first = await s.update('session', {board_id:b.board_id, run_id:b.run_id, clues:[{client_key:'a', title:'天灾', sources:[{source_id:'doc', quote:'冬季最寒冷的一天。天灾云攥起雷霆'}]}]}, execution('no-revision'))
+    assert.equal(first.revision, 1)
+    // The scanned text keeps its stray spaces in the stored quote.
+    const saved = await s.read('session', {board_id:b.board_id})
+    assert.equal(saved.board.clues[0].sources[0].quote, '冬季最寒冷的 一天。天灾云攥起 雷霆')
+    await assert.rejects(s.update('session', {board_id:b.board_id, run_id:b.run_id, expected_revision:0, clues:[{title:'迟到'}]}, execution('stale')),
+      e => e.code === 'INVESTIGATION_CONFLICT' && /当前 revision 为 1/.test(e.message))
+    const second = await s.update('session', {board_id:b.board_id, run_id:b.run_id, expected_revision:1,
+      clues:[{client_key:'b', title:'推论', kind:'question', interpretation:'question'}],
+      relations:[{from:'C001', to:'b', type:'supports'}, {from:'b', to:'placeholder', type:'supports'}]}, execution('relations'))
+    assert.equal(second.applied, 'partial')
+    assert.equal(second.not_saved.length, 1)
+    assert.equal(second.not_saved[0].code, 'INVESTIGATION_RELATION_SKIPPED')
+    const board = (await s.read('session', {board_id:b.board_id})).board
+    assert.equal(board.relations.length, 1)
   } finally { await s.close() }
 })

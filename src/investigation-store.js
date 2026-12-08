@@ -441,7 +441,8 @@ function cluePatch(portfolio, board, change, actor, mapping) {
   }
   const clueId = previous?.id || `C${String(board.nextClue++).padStart(3, '0')}`
   const seed = parseInt(hash(`${board.id}:${clueId}`).slice(0, 7), 16)
-  const next = previous || { id: clueId, kind: 'finding', title: '', summary: '', detail: '', interpretation: 'observation',
+  // A copy: a change that fails part-way leaves the saved clue untouched (an update saves the changes that pass).
+  const next = previous ? clone(previous) : { id: clueId, kind: 'finding', title: '', summary: '', detail: '', interpretation: 'observation',
     status: 'active', importance: 'supporting', sources: [], contentRevision: 0, layoutRevision: 0,
     authoredBy: actor, editedBy: actor, createdAt: now(), updatedAt: now(), styleSeed: seed,
     variant: board.clues.length % 3, userLayoutLocked: false }
@@ -1238,29 +1239,49 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       await store.flushReceipts(sessionId)
       return boardTransaction(sessionId, args.board_id || null, `update:${execution.callId}`, args, p => {
         const { board, run, created } = writableBoard(p, args, execution.turnId)
-        if (!created) requireValue(board.knowledgeRevision === args.expected_revision, '调查内容已更新，请用 investigation_get 重读后提交', 'INVESTIGATION_CONFLICT')
-        requireValue(Array.isArray(args.clues || []) && (args.clues || []).length <= 20, '每次更新最多 20 条线索')
-        const mapping = {}, updated = []
-        const issues = []
+        // A stale revision means someone else changed the board since it was read. An omitted one is
+        // read as "the current board": the Agent's own writes are serialised, and user-edited clues
+        // are protected clue by clue (INVESTIGATION_USER_EDIT).
+        if (!created && args.expected_revision !== undefined && args.expected_revision !== null) {
+          requireValue(board.knowledgeRevision === args.expected_revision,
+            `调查板已被其他操作更新：当前 revision 为 ${board.knowledgeRevision}（提交的是 ${args.expected_revision}）。请用 investigation_get 查看最新线索后，带 expected_revision=${board.knowledgeRevision} 重新提交`, 'INVESTIGATION_CONFLICT')
+        }
+        requireValue(Array.isArray(args.clues || []), 'clues 需要是数组')
+        const mapping = {}, updated = [], issues = []
+        // Each clue stands alone: the ones that pass are saved, the others come back with what to fix.
         for (const [index, change] of (args.clues || []).entries()) {
+          if (index >= 20) {
+            issues.push({ clue_index: index, clue: change.id || change.client_key || change.title, code: 'INVESTIGATION_BATCH_LIMIT', message: '每次最多保存 20 条线索；这一条未保存，请下次提交' })
+            continue
+          }
           try { updated.push(cluePatch(p, board, change, 'agent', mapping).id) }
           catch (error) {
             if (!error.code && !(error instanceof z.ZodError)) throw error
             issues.push({ clue_index: index, clue: change.id || change.client_key || change.title,
-              code: error.code || 'INVALID_INVESTIGATION', message: error.message, ...error.details })
+              code: error.code || 'INVALID_INVESTIGATION', message: error instanceof z.ZodError ? error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('；') : error.message, ...error.details })
           }
         }
-        if (issues.length) throw investigationError(issues[0].code,
-          `本批更新未保存，${created ? '新调查板也未创建' : `revision 仍为 ${args.expected_revision}`}。修正以下线索后重试；不要重复提交未修正的整批正文。\n${JSON.stringify({ issues })}`,
-          { applied: false, ...(created ? { board_created: false } : { revision: args.expected_revision }), issues })
+        // Nothing passed: the board is unchanged (a new board is not created) and the issues say why.
+        if (issues.length && !updated.length) throw investigationError(issues[0].code,
+          `本批线索都未保存，${created ? '新调查板也未创建' : `revision 仍为 ${board.knowledgeRevision}`}。逐条修正以下问题后重试：\n${JSON.stringify({ issues })}`,
+          { applied: false, ...(created ? { board_created: false } : { revision: board.knowledgeRevision }), issues })
         const resolveId = value => mapping[value] || value
-        requireValue(Array.isArray(args.relations || []) && (args.relations || []).length <= 32, '每次更新最多 32 条关系')
-        for (const raw of args.relations || []) {
+        const relations = Array.isArray(args.relations) ? args.relations : []
+        for (const [index, raw] of relations.entries()) {
           const from = resolveId(raw.from), to = resolveId(raw.to)
-          requireValue(from !== to && board.clues.some(c => c.id === from) && board.clues.some(c => c.id === to), '关系必须连接板上两条不同的线索')
+          if (index >= 32 || from === to || !board.clues.some(c => c.id === from) || !board.clues.some(c => c.id === to)) {
+            issues.push({ relation_index: index, code: 'INVESTIGATION_RELATION_SKIPPED',
+              message: index >= 32 ? '每次最多 32 条关系；这一条未保存' : `关系 ${raw.from} → ${raw.to} 未保存：两端须是板上两条不同的线索（新线索用 client_key，已有线索用 id）` })
+            continue
+          }
           const existing = board.relations.find(r => r.from === from && r.to === to && r.type === raw.type)
-          const relation = relationSchema.parse({ id: existing?.id || `rel-${randomUUID()}`, from, to, type: raw.type, label: raw.label || '' })
-          if (existing) Object.assign(existing, relation); else board.relations.push(relation)
+          try {
+            const relation = relationSchema.parse({ id: existing?.id || `rel-${randomUUID()}`, from, to, type: raw.type, label: raw.label || '' })
+            if (existing) Object.assign(existing, relation); else board.relations.push(relation)
+          } catch (error) {
+            if (!(error instanceof z.ZodError)) throw error
+            issues.push({ relation_index: index, code: 'INVESTIGATION_RELATION_SKIPPED', message: `关系未保存：${error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('；')}` })
+          }
         }
         requireValue(Array.isArray(args.merges || []) && (args.merges || []).length <= 20, '每次最多归并 20 条线索')
         for (const merge of args.merges || []) {
@@ -1276,6 +1297,7 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
         board.knowledgeRevision++; board.updatedAt = now()
         return { board_id: board.id, run_id: run.id, ...(created ? { board_created: true, title: board.title } : {}),
           revision: board.knowledgeRevision, inbox_revision: board.inboxRevision, created_ids: mapping, updated_ids: updated,
+          ...(issues.length ? { applied: 'partial', not_saved: issues, note: `已保存 ${updated.length} 条线索；not_saved 中的项目未保存，只需修正并重新提交这些，已保存的不要重复提交` } : {}),
           warnings: board.clues.filter(c => updated.includes(c.id) && c.sources.some(ref => { const source = p.sources.find(s => s.id === ref.source_id); return !source || !reading(p, source).agentRead })).map(c => `${c.id} 包含仅检索摘要的来源，尚未读取全文`) }
       }, execution.signal)
     },

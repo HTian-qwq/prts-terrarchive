@@ -1,5 +1,47 @@
-/** Match search projection's NFKC text while retaining the exact original quotation. */
+/**
+ * The text of `body` that `quote` quotes, or null. Exact (NFKC) matches first; then a match on letters
+ * and digits alone, so spacing, punctuation and quotation marks may differ (scanned texts carry stray
+ * spaces, models normalise full-width punctuation), and an ellipsis in the quote skips text in order.
+ * What comes back is always a span of the original body, never the model's wording.
+ */
 export function originalQuotation(body, quote) {
+  return exactQuotation(body, quote) ?? foldedQuotation(body, quote)
+}
+
+const KEEP = /[\p{L}\p{N}]/u
+/** Letters and digits of `text` (NFKC, lower case) and, for each, its offset in `text`. */
+function fold(text) {
+  let folded = ''
+  const offsets = []
+  let offset = 0
+  for (const character of text) {
+    for (const part of character.normalize('NFKC').toLowerCase()) {
+      if (KEEP.test(part)) { folded += part; offsets.push(offset) }
+    }
+    offset += character.length
+  }
+  return { folded, offsets }
+}
+
+function foldedQuotation(body, quote) {
+  const pieces = quote.split(/…+|\.{3,}|⋯+|——……/u).map(piece => fold(piece).folded).filter(Boolean)
+  // Short pieces match too easily: at least 6 letters or digits in all, 2 in each.
+  if (!pieces.length || pieces.join('').length < 6 || pieces.some(piece => piece.length < 2)) return null
+  const { folded, offsets } = fold(body)
+  let from = 0, first = -1, last = -1
+  for (const piece of pieces) {
+    const at = folded.indexOf(piece, from)
+    if (at < 0) return null
+    if (first < 0) first = at
+    last = at + piece.length - 1
+    from = at + piece.length
+  }
+  // The span from the first quoted character through the last one (a whole surrogate pair at the end).
+  const end = offsets[last] + (body.codePointAt(offsets[last]) > 0xffff ? 2 : 1)
+  return body.slice(offsets[first], end)
+}
+
+function exactQuotation(body, quote) {
   if (body.includes(quote)) return quote
   const needle = quote.normalize('NFKC')
   if (!needle || !body.normalize('NFKC').includes(needle)) return null
