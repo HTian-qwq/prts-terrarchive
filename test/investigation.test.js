@@ -392,3 +392,12 @@ test('board updates: an omitted revision means the current board; a stale one na
     assert.equal(board.relations.length, 1)
   } finally { await s.close() }
 })
+
+test('board updates accept clue arrays sent as JSON text', async () => {
+  const s = createInvestigationStore(memoryFacility())
+  try {
+    const b = await create(s)
+    const value = await s.update('session', {board_id:b.board_id, run_id:b.run_id, clues: JSON.stringify([{client_key:'q', title:'待查的问题', kind:'question', interpretation:'question'}])}, execution('text'))
+    assert.deepEqual(value.created_ids, {q:'C001'})
+  } finally { await s.close() }
+})

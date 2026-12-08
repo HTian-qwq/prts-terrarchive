@@ -1246,7 +1246,11 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
           requireValue(board.knowledgeRevision === args.expected_revision,
             `调查板已被其他操作更新：当前 revision 为 ${board.knowledgeRevision}（提交的是 ${args.expected_revision}）。请用 investigation_get 查看最新线索后，带 expected_revision=${board.knowledgeRevision} 重新提交`, 'INVESTIGATION_CONFLICT')
         }
-        requireValue(Array.isArray(args.clues || []), 'clues 需要是数组')
+        // Models sometimes send the arrays as JSON text.
+        for (const key of ['clues', 'relations', 'merges']) {
+          if (typeof args[key] === 'string') { try { args[key] = JSON.parse(args[key]) } catch { /* reported below */ } }
+        }
+        requireValue(Array.isArray(args.clues || []), 'clues 需要是线索对象数组（不是字符串）')
         const mapping = {}, updated = [], issues = []
         // Each clue stands alone: the ones that pass are saved, the others come back with what to fix.
         for (const [index, change] of (args.clues || []).entries()) {
