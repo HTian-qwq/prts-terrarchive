@@ -1052,10 +1052,21 @@ export function buildApi(shared, env = {}) {
     // 仅接受 source_ref / document_id 定位，复用同一套契约与数据版本校验。
     if (method === 'POST' && route === 'read') {
       const store = shared.store
-      if (!store?.loaded) throw new ApiError(409, '本地资料尚未就绪')
-      const locator = body?.locator
+      if (!store) throw new ApiError(409, '本地资料尚未就绪')
+      // A freshly started host may not have loaded the release yet; wait like browse and search do.
+      if (!store.loaded) {
+        try { await store.ready() } catch { throw new ApiError(409, '本地资料尚未就绪，请在设置中安装资料包') }
+        assertIdentityRequestActive(signal)
+      }
+      let locator = body?.locator
       const selection = body?.selection ?? { mode: 'document' }
       if (!locator || typeof locator !== 'object') throw new ApiError(400, '缺少定位器')
+      // document_uid (doc_…) is what search, cite_sources and boards hand out; it reads the same document.
+      if (!locator.document_id && !locator.source_ref && typeof locator.document_uid === 'string') {
+        const resolved = store.getDocumentIdByUid?.(locator.document_uid)
+        if (!resolved) throw new ApiError(404, '资料版本中找不到该文档，请重新检索')
+        locator = { document_id: resolved }
+      }
       const hasReadLocator = Boolean(locator.source_ref || locator.document_id)
       const hasActivityLocator = Boolean(locator.activity_id || locator.activity_name)
       const hasCollectionLocator = Boolean(locator.collection_name)
@@ -1065,7 +1076,7 @@ export function buildApi(shared, env = {}) {
       if (!hasExpectedLocator) {
         throw new ApiError(400, streamMode
           ? `${selection.mode} 定位缺少对应的活动/集合名称`
-          : '定位器需提供 source_ref / document_id')
+          : '定位器需提供 source_ref / document_id / document_uid')
       }
       const enabledGames = shared.effective().enabledGames
       if (streamMode) {

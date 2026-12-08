@@ -169,6 +169,31 @@ test('boardLibrary: scoped 等待宿主的 prtsSessionScope 服务；非法取�
   await assert.rejects(plugin.apply(host().ctx, { registerTools: false, registerUi: false, boardLibrary: 'per-user' }), /boardLibrary/)
 })
 
+test('provideApi 把 UI API 发布为 prtsCorpusApi 服务；缺省不发布', async () => {
+  const plugin = await import('../src/index.js')
+  const host = () => {
+    const provided = new Map(), cleanups = []
+    return { provided, cleanups, ctx: {
+      inject: () => {},
+      provide: (name, value) => { provided.set(name, value) },
+      effect: (fn) => { const dispose = fn(); if (typeof dispose === 'function') cleanups.push(dispose); return dispose ?? (() => {}) },
+      logger: { warn: () => {}, info: () => {} },
+    } }
+  }
+  const off = host()
+  await plugin.apply(off.ctx, { registerTools: false, registerUi: false })
+  assert.equal(off.provided.has('prtsCorpusApi'), false)
+  for (const dispose of off.cleanups.reverse()) dispose()
+  const on = host()
+  await plugin.apply(on.ctx, { registerTools: false, registerUi: false, provideApi: true })
+  const api = on.provided.get('prtsCorpusApi')
+  assert.equal(typeof api?.call, 'function')
+  // The same dispatcher as the web UI: unknown routes answer 404, the investigation store reports when it is not ready.
+  assert.equal((await api.call('GET', '/api/prts-corpus/nothing', {})).status, 404)
+  assert.equal((await api.call('POST', '/api/prts-corpus/investigation/get', { session_id: 's' })).status, 503)
+  for (const dispose of on.cleanups.reverse()) dispose()
+})
+
 test('releasesDir 拒绝 DSH_HOME 等宽目录，避免 UI 删除误伤宿主文件', async () => {
   const plugin = await import('../src/index.js')
   const fixture = makeCtx()

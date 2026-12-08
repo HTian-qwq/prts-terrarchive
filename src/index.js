@@ -48,7 +48,7 @@ import { dropEmptyPlaceholders } from './tool-args.js'
 import { formatCitation, normalizeReadArguments, parseCitation, readTargets,
   readTargetError, withReadGuidance } from './read-args.js'
 import { createSharedState } from './state.js'
-import { applyUi } from './ui.js'
+import { applyUi, buildApi } from './ui.js'
 import { acquireInvestigationStore, legacySessionsFromStorageDir } from './investigation-store.js'
 import { mountInvestigationTools } from './investigation-tools.js'
 import { mountWebGuidance } from './web-guidance.js'
@@ -1510,5 +1510,12 @@ export async function apply(ctx, config = {}) {
   // PRTS 预设（registerUi:false）只注册工具，避免与 host 重复注册同名前缀路由。
   if (config.registerUi !== false) {
     ctx.inject(['connection'], (webCtx) => { applyUi(webCtx, shared) })
+  }
+  // A host without the web connection (e.g. a server gateway) can still reach the same UI API:
+  // `provideApi: true` publishes it as the `prtsCorpusApi` service ({ call(method, path, body, { signal }) }).
+  // The host decides which routes to expose; nothing is served by this option itself.
+  if (config.provideApi === true) {
+    const api = buildApi(shared, { logger: ctx.logger })
+    ctx.provide('prtsCorpusApi', { call: (method, pathname, body, options) => api.call(method, pathname, body, options) })
   }
 }

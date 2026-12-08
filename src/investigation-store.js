@@ -1108,6 +1108,8 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       const { table } = await ensure(sessionId), p = portfolioSchema.parse(table.get('state'))
       const key = keyOf(sessionId)
       await scanLegacy(key)
+      // The library index loads lazily; a listing must not run against a library not read yet.
+      await ensureLibrary(key)
       const working = [...p.runs].reverse().find(run => run.status === 'running')
       if (['rack', 'source', 'changes'].includes(section)) {
         const named = section === 'source' ? pickSource(p, args.source_id) : undefined
@@ -1145,7 +1147,7 @@ export function createInvestigationStore(storageDomain, { legacySessions, logger
       return { ...snapshot, boards: [...snapshot.boards, ...libraryOf(sessionId).boards.filter(row => usedBy(row, snapshot) && !snapshot.boards.some(board => board.id === row.id))]
         .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)) }
     },
-    async prepare(sessionId) { await store.flushReceipts(sessionId); await ensure(sessionId); await scanLegacy(keyOf(sessionId)) },
+    async prepare(sessionId) { await store.flushReceipts(sessionId); await ensure(sessionId); await scanLegacy(keyOf(sessionId)); await ensureLibrary(keyOf(sessionId)) },
     async inspect(sessionId, args = {}) {
       await store.prepare(sessionId)
       const { table } = await ensure(sessionId)

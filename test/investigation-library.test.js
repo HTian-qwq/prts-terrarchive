@@ -598,3 +598,18 @@ test('one storage facility serves either one shared library or scoped libraries,
   assert.equal(again.service, shared.service)
   await again.release(); await shared.release()
 })
+
+test('a reopened store lists the library to a session that has not read any board yet', async () => {
+  const facility = memoryFacility()
+  // A per-user library (boardLibrary: scoped), as on a multi-user server.
+  const sessionScope = () => 'site-user'
+  const first = createInvestigationStore(facility, { sessionScope })
+  const made = await first.createUserBoard('writer', { mutation_id: 'm1', title: '手动板' })
+  await first.close()
+  // A fresh process: the reader's first request is a listing, before any board was opened.
+  const reopened = createInvestigationStore(facility, { sessionScope })
+  const listed = await reopened.read('reader')
+  assert.deepEqual(listed.boards.map(row => row.id), [made.board_id])
+  assert.deepEqual((await reopened.inspect('agent', {})).boards.map(row => row.id), [made.board_id])
+  await reopened.close()
+})
