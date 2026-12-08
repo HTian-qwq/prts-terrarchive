@@ -27,3 +27,11 @@
 .rhine-workbench .rhine-inbox-pager{padding:10px 0;font-size:11px}
 .rhine-workbench .rhine-inbox-content.is-editing :is(.rhine-inbox-list,.rhine-inbox-pager,.rhine-inbox-tools){display:none}
 .rhine-workbench .has-evidence-inbox :is(.rhine-evidence-panel,.rhine-evidence-launcher,.rhine-board-compact,.rhine-zone-nav,.rhine-scene-edge){visibility:hidden;pointer-events:none}
+
+/* levels: filter and the selected material's level */
+.rhine-inbox-levels, .rhine-inbox-grade { display: flex; gap: 4px; flex-wrap: wrap; }
+.rhine-inbox-levels button, .rhine-inbox-grade button { padding: 3px 10px; border: 1px solid rgba(48, 54, 44, .25); background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.rhine-inbox-levels button[aria-pressed="true"], .rhine-inbox-grade button[aria-pressed="true"] { background: #60694d; border-color: #60694d; color: #f5f2e9; }
+.rhine-inbox-grade { margin: 8px 0 4px; }
+.rhine-inbox-row[data-level="key"] .rhine-inbox-select { box-shadow: inset 3px 0 0 #94584d; }
+.rhine-inbox-row[data-level="related"] .rhine-inbox-select { box-shadow: inset 3px 0 0 #9a845d; }
