@@ -109,6 +109,10 @@ const releaseLabel = (seconds) => {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
+/** Names of system and tutorial collections whose ids are folder names. */
+const COLLECTION_LABELS = Object.freeze({ record: '关卡记录', tutorial: '教学关卡', guide: '功能引导', legion: '保全派驻',
+  sandboxperm: '生息演算', rune: '危机合约', other: '其他', tmp_test_visibility: '测试文本', 'event:main_0': '序章引导' })
+
 function buildArknights(tree, root, documents, { storyReview }) {
   const review = storyReview.entries || {}
   // Two sections: the game's own text (and its official publications), then material compiled by PRTS.chat.
@@ -201,7 +205,8 @@ function buildArknights(tree, root, documents, { storyReview }) {
     const synopsis = synopsisOf.get(document.document_id)
     const extra = synopsis ? { synopsisId: synopsis.document_id, synopsisLines: Number(synopsis.line_count) || 1 } : {}
     if (document.document_kind === 'tutorial') {
-      const group = tree.group(guide, document.collection_id, clean(document.collection_id).replace(/^guide:(obt\/)?/u, '') || '教程')
+      const raw = clean(document.collection_id).replace(/^guide:(obt\/)?/u, '')
+      const group = tree.group(guide, document.collection_id, COLLECTION_LABELS[raw] || raw || '教程')
       tree.leaf(group, document, trimmedTitle(document, '游戏教程文本'), extra)
     } else if (category === 'main' || category === 'activity') {
       const activity = activityNode(document)
@@ -226,7 +231,8 @@ function buildArknights(tree, root, documents, { storyReview }) {
       const parent = category === 'rogue' ? rogue : system
       const topic = topicOf.get(document.collection_id)
       const named = topic && /[\u3400-\u9fff]/u.test(topic) && topic !== clean(document.display_title) ? topic : ''
-      const label = named || clean(document.collection_id).replace(/^(rogue|system):(obt\/)?/u, '') || '其他'
+      const raw = clean(document.collection_id).replace(/^(rogue|system):(obt\/)?/u, '')
+      const label = named || COLLECTION_LABELS[raw] || raw || '其他'
       const group = tree.group(parent, document.collection_id, label)
       tree.leaf(group, document, trimmedTitle(document, '集成战略文本', `游戏系统文本 · ${label}`, named), extra)
     } else if (document.document_type === 'knowledge' && document.document_category === 'stories') {

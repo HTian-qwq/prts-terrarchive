@@ -370,6 +370,12 @@ function naturalDocumentTitleBase(document = {}, { includeOperatorRecordSegment 
   if (!identity.length) {
     const labels = { rogue: '集成战略文本', system: '游戏系统文本', guide: '游戏教程文本' }
     const label = labels[String(document.document_category || '')] || '游戏内原文'
+    // Packs since 2026-12 name these files from the game's tables (endings, chats, dialogues, guides);
+    // a display title that is not just the file path reads better than collection and sequence numbers.
+    const source = String(document.source_story_id || '')
+    if (displayTitle && /[\u3400-\u9fff]/u.test(displayTitle) && displayTitle !== source) {
+      return document.document_kind === 'synopsis' || displayTitle.startsWith(label) ? displayTitle : `${label} · ${displayTitle}`
+    }
     const collection = publicMetadataText(
       String(document.collection_id || '').split(':').at(-1)?.split('/').at(-1), 128)
     const sequence = Number.isInteger(document.sequence_index) ? `第 ${document.sequence_index} 篇` : ''
