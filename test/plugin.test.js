@@ -80,6 +80,7 @@ function makeCtx() {
       if (dependencies.includes('tools')) callback(ctx)
       else if (dependencies.includes('connection')) callback(ctx)
       else if (dependencies.includes('webServer')) callback(ctx)
+      else if (dependencies.includes('prtsSessionGames') && ctx.prtsSessionGames) callback(ctx)
     },
     logger: { warn: () => {}, info: () => {} },
   }
@@ -237,7 +238,7 @@ test('默认配置注册本地五工具与动态实体上下文，schema 在 DSH
   assert.deepEqual(registered.map((item) => item.name),
     ['corpus_navigate', 'corpus_search', 'corpus_read', 'corpus_i18n', 'timeline_search'])
   assert.deepEqual(promptContexts.map(context => context.name).sort(),
-    ['prts-terrarchive:retrieval-entities', 'prts-terrarchive:web-access'])
+    ['prts-terrarchive:archive-scope', 'prts-terrarchive:retrieval-entities', 'prts-terrarchive:web-access'])
   for (const context of promptContexts) assert.equal(context.text({ scope: {} }), '')
 
   const navigationTool = registered.find((item) => item.name === 'corpus_navigate')
@@ -1033,4 +1034,27 @@ test('cordis.patch.yml 是合法 YAML 且引用本包', { skip: (() => { try { c
   assert.equal(row.config.releasesDir, undefined, 'default corpus directory is resolved per host')
   assert.equal(rows.find(entry => entry.id === 'prts-preset-seed').name, 'prts-terrarchive/presets')
   assert.equal(rows.find(entry => entry.id === 'prts-composition-skill').name, 'prts-terrarchive/composition')
+})
+
+
+test('a host may narrow each session to some games: search and the prompt follow the session', async () => {
+  const plugin = await import('../src/index.js')
+  const dir = await mkdtemp(resolve(tmpdir(), 'prts-session-games-'))
+  const fixture = makeCtx()
+  const scopes = new Map([['ef-session', ['endfield']]])
+  fixture.ctx.prtsSessionGames = { gamesOf: (id) => scopes.get(id) }
+  try {
+    await plugin.apply(fixture.ctx, { releasesDir: resolve(dir, 'releases'), registerUi: false, download: { enabled: false }, enabledGames: ['arknights', 'endfield'] })
+    const scope = fixture.promptContexts.find((c) => c.name === 'prts-terrarchive:archive-scope')
+    assert.ok(scope, 'the archive-scope context is registered')
+    assert.match(scope.text({ scope: { session: { id: 'ef-session' } } }), /本会话的检索范围是《明日方舟：终末地》/)
+    assert.equal(scope.text({ scope: { session: { id: 'other' } } }), '', 'a session without a scope sees all configured games, so nothing is said')
+    // timeline_search belongs to Arknights: refused in an Endfield-only session (before the corpus check)
+    const timeline = fixture.registered.find((t) => t.name === 'timeline_search')
+    await assert.rejects(timeline.execute({ query: '切尔诺伯格' }, { agent: { session: { id: 'ef-session' } } }),
+      (error) => error.code === 'CORPUS_NOT_INSTALLED' || /只检索终末地/.test(error.message))
+  } finally {
+    fixture.dispose()
+    await rm(dir, { recursive: true, force: true })
+  }
 })

@@ -1156,10 +1156,39 @@ export async function apply(ctx, config = {}) {
     store.cacheShards = effective.cacheShards
   }), 'prts-corpus: store config')
 
+  /*
+   * Per-session archive scope (optional): a host may provide `prtsSessionGames` with gamesOf(sessionId)
+   * returning the games one session searches (e.g. a site whose visitor chose Endfield). Tools then work
+   * on the configured games narrowed to those; without the service every session sees the configured games.
+   */
+  let sessionGames = null
+  const gamesFor = (exec) => {
+    const enabled = shared.effective().enabledGames
+    const id = exec?.agent?.session?.id
+    let wanted = null
+    try { wanted = id && sessionGames?.gamesOf?.(id) } catch { wanted = null }
+    if (!Array.isArray(wanted) || !wanted.length) return enabled
+    const narrowed = enabled.filter((game) => wanted.includes(game))
+    return narrowed.length ? narrowed : enabled
+  }
+  if (enableTools) ctx.inject(['prtsSessionGames'], (scopeCtx) => {
+    sessionGames = scopeCtx.prtsSessionGames
+    scopeCtx.effect(() => () => { sessionGames = null }, 'prts-corpus: session games')
+  })
+
   const mountTools = (toolCtx) => {
     const tools = toolCtx.tools
     // Host 的 preset 准入已经完成初始化；工具挂载不再触发下载或全量扫描。
     applyEntityRecognition(toolCtx, store, shared)
+    // The session's archive scope, stated once when it narrows the configured games.
+    const GAME_ZH = { arknights: '明日方舟', endfield: '明日方舟：终末地' }
+    toolCtx.systemPrompt?.context({ name: 'prts-terrarchive:archive-scope', order: 1004, interpolate: false, text: ({ scope }) => {
+      const enabled = shared.effective().enabledGames
+      const games = gamesFor({ agent: { session: scope?.session } })
+      if (games.length === enabled.length) return ''
+      const names = games.map((g) => GAME_ZH[g] || g).join('、')
+      return `<prts:archive-scope>\n本会话的检索范围是《${names}》：本地检索、阅读与云端检索只在这部作品的资料中进行，其他作品的资料不会返回。回答时以这部作品为准；用户问到范围外的内容时，说明当前只检索《${names}》，并建议在网站侧栏切换检索范围。\n</prts:archive-scope>`
+    } })
     tools.register({
       name: 'corpus_navigate',
       description: NAVIGATION_DESCRIPTION,
@@ -1172,7 +1201,7 @@ export async function apply(ctx, config = {}) {
       execute: async (rawArgs, exec) => {
         await requireLocalCorpus(store)
         const response = await executeNavigation(store, dropEmptyPlaceholders(rawArgs), {
-          signal: exec?.signal, allowedGames: shared.effective().enabledGames,
+          signal: exec?.signal, allowedGames: gamesFor(exec),
         })
         if (response.error) throw Object.assign(new Error(response.error.message), response.error)
         return response
@@ -1201,7 +1230,7 @@ export async function apply(ctx, config = {}) {
           throw Object.assign(new Error('搜索参数必须是对象'),
             { code: 'INVALID_REQUEST', retryable: false })
         }
-        const enabledGames = shared.effective().enabledGames
+        const enabledGames = gamesFor(exec)
         let scopedArgs = args
         if (args.cursor == null) {
           const requestedGames = Array.isArray(args.games) ? args.games : enabledGames
@@ -1270,7 +1299,7 @@ export async function apply(ctx, config = {}) {
         const evidenceState = evidenceStates.forExecution(exec, store.scopeFingerprint ?? store.dataVersion)
         let contract
         try {
-          contract = await modelReadToContract(args, store, shared.effective().enabledGames)
+          contract = await modelReadToContract(args, store, gamesFor(exec))
           assertCorpusVersion(store, snapshot)
           const inferred = contractNotes.get(contract)
           if (inferred) argumentGuidance = [argumentGuidance, inferred].filter(Boolean).join('\n')
@@ -1327,7 +1356,7 @@ export async function apply(ctx, config = {}) {
       execute: async (args, exec) => {
         await requireLocalCorpus(store)
         return executeI18n(store, args, { signal: exec?.signal,
-          enabledGames: shared.effective().enabledGames })
+          enabledGames: gamesFor(exec) })
       },
     })
 
@@ -1346,8 +1375,8 @@ export async function apply(ctx, config = {}) {
       },
       execute: async (args, exec) => {
         await requireLocalCorpus(store)
-        if (!shared.effective().enabledGames.includes('arknights')) {
-          throw Object.assign(new Error('明日方舟资料当前未启用'), { code: 'INVALID_REQUEST' })
+        if (!gamesFor(exec).includes('arknights')) {
+          throw Object.assign(new Error('本会话只检索终末地资料；泰拉年表属于明日方舟'), { code: 'INVALID_REQUEST' })
         }
         const snapshot = corpusVersionSnapshot(store)
         const response = await executeTimelineSearch(store,
@@ -1391,8 +1420,9 @@ export async function apply(ctx, config = {}) {
             const evidenceState = evidenceStates.forExecution(exec, store.scopeFingerprint ?? store.dataVersion)
             const cloud = cloudClients.forExecution(exec)
             await cloud.capabilities({ signal: exec?.signal })
-            const requestedGames = Array.isArray(args.games) ? args.games : c.enabledGames
-            const games = requestedGames.filter((game) => c.enabledGames.includes(game))
+            const allowed = gamesFor(exec)
+            const requestedGames = Array.isArray(args.games) ? args.games : allowed
+            const games = requestedGames.filter((game) => allowed.includes(game))
             if (!games.length) throw Object.assign(
               new Error('请求的游戏资料库当前未启用，请先在 PRTS 资料设置中勾选'),
               { code: 'INVALID_REQUEST', retryable: false })
@@ -1400,7 +1430,7 @@ export async function apply(ctx, config = {}) {
             const response = await cloud.search(payload, { signal: exec?.signal })
             const mapped = await attachLocalSourceMappings(store, response, { signal: exec?.signal })
             const dataVersion = store.dataVersion
-            const enriched = await attachRetravelerRelations(store, mapped, args, c.enabledGames)
+            const enriched = await attachRetravelerRelations(store, mapped, args, allowed)
             rememberCloudMappings(evidenceState, enriched)
             return rememberArchivePresentation(enriched, cloudArchivePresentation(enriched, { dataVersion }))
           } catch (error) {
