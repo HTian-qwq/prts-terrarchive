@@ -293,20 +293,40 @@ function buildArknights(tree, root, documents, { storyReview }) {
   }
 }
 
-const ENDFIELD_MISSION_GROUPS = [
-  [/^c\d/u, 'character', '干员个人任务'],
-  [/^a\d/u, 'activity', '活动任务'],
-  [/^sm\d/u, 'side', '支线任务'],
-  [/^gm\d/u, 'grand', '大型支线'],
-  [/^map/u, 'region', '区域与环境'],
-  [/^f\d/u, 'facility', '建设与委托'],
-  [/^m\d/u, 'commission', '日常委托'],
-  [/^e\d/u, 'main-extra', '其他主线任务'],
-  [/^topic_sns/u, 'sns', '通讯与动态'],
-  [/^deliver_thank/u, 'thanks', '委托答谢'],
-  [/^continue_/u, 'continue', '后续对话'],
-  [/^blackbox/u, 'blackbox', '工业装置'],
+// Where an Endfield collection of original text belongs. The corpus files every collection as a
+// "mission"; only some are. [pattern on the collection key, section, group segment, group title, flat]
+// A null segment puts the collection directly under the section; `flat` lists its documents
+// without a group of their own. Keys of documents that are not story fragments carry their kind
+// ("wiki:…", "mail:…", see ENDFIELD_KIND_CLASSES), so one sender's mails and battle lines part ways.
+const ENDFIELD_COLLECTION_GROUPS = [
+  [/^c\d/u, 'missions', 'character', '干员个人任务'],
+  [/^a\d/u, 'missions', 'activity', '活动任务'],
+  [/^sm\d/u, 'missions', 'side', '支线任务'],
+  [/^gm\d/u, 'missions', 'grand', '大型支线'],
+  [/^f\d/u, 'missions', 'facility', '建设与委托'],
+  [/^m\d/u, 'missions', 'commission', '日常委托'],
+  [/^e\d/u, 'missions', 'main-extra', '其他主线任务'],
+  [/^d[bm]\d/u, 'missions', 'special', '特殊行动'],
+  [/^map/u, 'regions', 'areas', '地区剧情与环境对白'],
+  [/^indie_/u, 'regions', 'indie', '独立区域'],
+  [/^topic_sns/u, 'interactions', 'sns', '通讯与动态'],
+  [/^(gift|charGiftTalkid)$/u, 'interactions', 'gift', '赠礼', true],
+  [/^greet$/u, 'interactions', 'greet', '问候', true],
+  [/^talk$/u, 'interactions', 'talk', '闲谈', true],
+  [/^rest$/u, 'interactions', 'rest', '休息', true],
+  [/^work$/u, 'interactions', 'work', '工作', true],
+  [/^continue_/u, 'interactions', 'continue', '后续对话'],
+  [/^responsive:/u, 'interactions', 'responsive', '战斗应答'],
+  [/^wiki:/u, 'encyclopedia', null, ''],
+  [/^tips:/u, 'system', 'loading-tips', '加载提示', true],
+  [/^training:/u, 'system', 'training-tips', '训练提示', true],
+  [/^mail:/u, 'system', 'mail', '邮件'],
+  [/^blackbox/u, 'system', 'blackbox', '工业装置'],
+  [/^eny_/u, 'system', 'enemy', '敌方通讯'],
+  [/^sr_/u, 'system', 'facility-locks', '舱室提示', true],
+  [/^sns_test/u, 'system', 'test', '测试文本', true],
 ]
+const ENDFIELD_KIND_CLASSES = { wiki: 'wiki', mail: 'mail', responsive: 'responsive', table_loadingtipstable: 'tips', table_trainingdeathtips: 'training' }
 
 /** "过场 2d1", "环境对话 10": the type plus the scene id, which tells variants of one scene apart. */
 function fragmentTitle(document) {
@@ -349,6 +369,15 @@ const ENDFIELD_WIKI_ROLES = { story_wiki: 'story', character_wiki: 'character', 
 function buildEndfield(tree, root, documents, { mainline }) {
   const main = tree.group(root, 'main', '主线', { order: mainline.chapters.every(c => catalogOrder(c) === 'official') ? 'official' : 'community', sequence: true, sort: 'given', section: 'official' })
   const missionRoot = tree.group(root, 'missions', '任务', { order: 'inferred', sort: 'given', section: 'official' })
+  // Original text that is not a mission: what a place says, what characters say outside the story,
+  // the game's own encyclopedia, and the texts of its systems.
+  const sections = {
+    missions: missionRoot,
+    regions: tree.group(root, 'regions', '区域', { order: 'inferred', sort: 'given', section: 'official' }),
+    interactions: tree.group(root, 'interactions', '角色互动', { order: 'inferred', sort: 'given', section: 'official' }),
+    encyclopedia: tree.group(root, 'encyclopedia', '游戏内百科', { order: 'inferred', section: 'official' }),
+    system: tree.group(root, 'system', '系统文本', { order: 'inferred', sort: 'given', section: 'official' }),
+  }
   const archive = tree.group(root, 'archive', '官方档案', { order: 'official', section: 'official' })
   const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name', section: 'official' })
   const compiled = { section: 'compiled' }
@@ -421,9 +450,11 @@ function buildEndfield(tree, root, documents, { mainline }) {
   const missions = new Map()
   for (const document of documents) {
     if (document.collection_type === 'mission') {
-      const list = missions.get(document.collection_id) ?? []
+      const kindClass = ENDFIELD_KIND_CLASSES[clean(document.kind)]
+      const key = kindClass ? `${kindClass}:${document.collection_id}` : document.collection_id
+      const list = missions.get(key) ?? []
       list.push(document)
-      missions.set(document.collection_id, list)
+      missions.set(key, list)
     } else if (document.collection_type === 'archive_group') {
       const group = tree.group(archive, document.document_category, clean(document.document_category) || '其他档案')
       tree.leaf(group, document, clean(document.display_title) || naturalDocumentTitle(document))
@@ -498,15 +529,28 @@ function buildEndfield(tree, root, documents, { mainline }) {
     for (const mission of story.missions) addMission(node, mission.id, mission.name)
   }
   const metadata = new Map((mainline.mission_metadata || []).map(m => [m.id, m]))
-  for (const id of [...missions.keys()].sort(naturalCompare)) {
-    const [, segment, title] = ENDFIELD_MISSION_GROUPS.find(([pattern]) => pattern.test(id)) ?? [null, 'other', '其他任务文本']
-    const parent = tree.group(missionRoot, segment, title, { order: 'inferred', sequence: true, sort: 'given' })
-    addMission(parent, id, metadata.get(id)?.name)
+  // Groups are created in the table's order (empty ones are pruned), then every remaining collection takes its place.
+  const groupOf = ([, section, segment, title]) => segment
+    ? tree.group(sections[section], segment, title, { order: 'inferred', sort: 'given', ...(section === 'missions' ? { sequence: true } : {}) })
+    : sections[section]
+  const groups = new Map(ENDFIELD_COLLECTION_GROUPS.map(rule => [rule, groupOf(rule)]))
+  const loose = tree.group(sections.regions, 'npc', '零散环境对话', { order: 'inferred', sort: 'given' })
+  const other = tree.group(missionRoot, 'other', '其他任务文本', { order: 'inferred', sequence: true, sort: 'given' })
+  for (const key of [...missions.keys()].sort(naturalCompare)) {
+    const docs = missions.get(key)
+    const rule = ENDFIELD_COLLECTION_GROUPS.find(([pattern]) => pattern.test(key))
+    // A collection of nothing but ambient lines that no rule names is a character talking somewhere, not a mission.
+    const parent = rule ? groups.get(rule) : docs.every(document => clean(document.kind) === 'env') ? loose : other
+    const id = key.replace(/^[a-z]+:/u, '')
+    if (rule?.[4]) {
+      missions.delete(key)
+      for (const document of docs.sort(byTypeThenId)) tree.leaf(parent, document, fragmentTitle(document))
+    } else {
+      // "神秘的少女{艾尔黛拉}" is how the corpus writes a speaker shown under another label: keep the name.
+      const named = clean(docs[0].collection_name).replace(/^.*\{(.+)\}$/u, '$1')
+      addMission(parent, key, metadata.get(id)?.name || (named && named !== id ? named : id))
+    }
   }
-  missionRoot.items.sort((a, b) => {
-    const rank = (node) => { const index = ENDFIELD_MISSION_GROUPS.findIndex(([, segment]) => node.id.endsWith(`/${segment}`)); return index < 0 ? 99 : index }
-    return rank(a) - rank(b)
-  })
 }
 
 /** Builds the full tree for the store's current release. */

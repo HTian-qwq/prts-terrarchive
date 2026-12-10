@@ -38,6 +38,7 @@ const SECTION_ICONS: Record<string, string> = {
   'ak/operators': ICONS.character, 'ak/rogue': ICONS.story, 'ak/system': ICONS.wiki, 'ak/guide': ICONS.wiki,
   'ak/wiki-stories': ICONS.wiki, 'ak/wiki-characters': ICONS.character, 'ak/entities': ICONS.entity, 'ak/journey': ICONS.web,
   'ak/references': ICONS.timeline, 'ak/synopses': ICONS.wiki, 'ef/main': ICONS.story, 'ef/missions': ICONS.story,
+  'ef/regions': ICONS.story, 'ef/interactions': ICONS.character, 'ef/encyclopedia': ICONS.wiki, 'ef/system': ICONS.wiki,
   'ef/archive': ICONS.wiki, 'ef/characters': ICONS.character, 'ef/wiki-stories': ICONS.wiki, 'ef/wiki-characters': ICONS.character,
   'ef/entities': ICONS.entity, 'ef/references': ICONS.timeline,
 };

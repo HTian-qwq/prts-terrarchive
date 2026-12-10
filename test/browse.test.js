@@ -304,3 +304,38 @@ test('Endfield compiled material is split into the same four sections as Arknigh
   const tree = browseTree(store, resources)
   assert.equal(documents.filter(d => d.document_id.startsWith('endfield:knowledge:')).every(d => tree.leaves.has(d.document_id)), true)
 })
+
+test('Endfield: only missions are listed as missions; other original text has its own sections', () => {
+  const ef = (collection, name, source, kind, content = 'dialogue') => ({ ...efFragment(collection, name, source, content, 1, kind), kind })
+  const documents = [
+    ef('sm1l1m1', '无色印记·发现', 'dlg_sm1l1m1_1', 'dlg'),
+    ef('db01m1', '蚀像寻遗', 'dlg_db01m1_1', 'dlg'),
+    ef('map01_lv001_env', '枢纽区·环境对白', 'env_map01_1', 'env', 'environment_talk'),
+    ef('Chaucer', '', 'env_envTalk_Chaucer_01', 'env', 'environment_talk'),
+    ef('topic_sns_chr_0005_chen', '陈千语', 'sns_topic_chr_0005_chen_1', 'sns', 'sns_chat'),
+    ef('gift', '', 'misc_sim_gift_chen_give', 'dlg'), ef('gift', '', 'misc_sim_gift_chen_recv', 'dlg'),
+    // One collection id, two kinds of text: the birthday mail and the battle lines part ways.
+    ef('pelica', '佩丽卡', 'mail_happy_birthday_mail_2026', 'mail'), ef('pelica', '佩丽卡', 'responsive_pelica', 'responsive'),
+    ef('ardelia', '神秘的少女{艾尔黛拉}', 'responsive_ardelia', 'responsive'),
+    ef('wiki_group_monster_animal', '野外生物', 'wiki_eny_0007_mimicw', 'wiki'),
+    ef('LoadingTipsTable', '', 'wiki_tip_tips_adventure_1', 'table_loadingtipstable'),
+    ef('blackbox_mix', '反应池', 'dlg_blackbox_mix_1', 'dlg'),
+    ef('somethingnew', '新出现的集合', 'dlg_somethingnew_1', 'dlg'),
+  ]
+  const store = makeStore('ef-official', documents)
+  const scoped = { resources: { ...RESOURCES, mainline: { chapters: [], character_episodes: [], mission_metadata: [] } } }
+  const list = (node) => titles(browseNode(store, { node }, scoped))
+  assert.deepEqual(list('ef'), ['任务', '区域', '角色互动', '游戏内百科', '系统文本'])
+  assert.deepEqual(list('ef/missions'), ['支线任务', '特殊行动', '其他任务文本'], 'an unknown collection is kept, at the end')
+  assert.deepEqual(list('ef/missions/other'), ['新出现的集合'])
+  assert.deepEqual(list('ef/regions'), ['地区剧情与环境对白', '零散环境对话'])
+  assert.deepEqual(list('ef/regions/npc'), ['Chaucer'], 'a collection of ambient lines only is someone talking, not a mission')
+  assert.deepEqual(list('ef/interactions'), ['通讯与动态', '赠礼', '战斗应答'])
+  assert.equal(browseNode(store, { node: 'ef/interactions/gift' }, scoped).items.every(item => item.type === 'document'), true, 'one flat list')
+  assert.deepEqual(list('ef/interactions/responsive').sort(), ['佩丽卡', '艾尔黛拉'], 'the name, not the label it is shown under')
+  assert.deepEqual(list('ef/encyclopedia'), ['野外生物'], 'encyclopedia groups sit directly under the section')
+  assert.deepEqual(list('ef/system'), ['加载提示', '邮件', '工业装置'])
+  assert.deepEqual(list('ef/system/mail'), ['佩丽卡'])
+  const tree = browseTree(store, scoped.resources)
+  assert.equal(documents.every(document => tree.leaves.has(document.document_id)), true, 'every document is placed once')
+})
