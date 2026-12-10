@@ -327,12 +327,96 @@ const versionLabel = (row) => row.version ? `版本 ${row.version}${row.version_
 /** The catalog's mission order: the game's chapter table, or (older catalogs) a community list. */
 const catalogOrder = (row) => row.mission_order_status === 'official_table_order' ? 'official' : 'community'
 
+// Endfield's compiled material, in the same four sections as the Arknights side.
+// [the pack's document_category, node segment, title]; categories not listed keep their own name, last.
+const ENDFIELD_STORY_WIKI_GROUPS = [
+  ['主线剧情', 'main', '主线'], ['支线剧情', 'side', '支线'], ['大型支线', 'grand', '大型支线'], ['个人剧情', 'character', '干员个人剧情'],
+  ['活动剧情', 'activity', '活动'], ['区域剧情', 'region', '区域'], ['建设与委托', 'facility', '建设与委托'],
+]
+const ENDFIELD_ENTITY_GROUPS = [
+  ['干员', 'operators', '干员'], ['NPC', 'npcs', 'NPC'], ['组织', 'organizations', '组织'], ['阵营', 'factions', '阵营'],
+  ['地区', 'regions', '地区'], ['城市', 'cities', '城市'], ['地点', 'places', '地点'], ['事件', 'events', '事件'], ['概念', 'concepts', '概念'],
+  // Graph points that stand for a story, not the story summaries of 剧情 Wiki.
+  ['主线剧情', 'main-stories', '主线剧情点'], ['支线剧情', 'side-stories', '支线剧情点'],
+]
+// A story summary's parts in reading order; a part not listed follows in pack order.
+const ENDFIELD_STORY_ASPECTS = ['剧情总结', '剧情高光', '关键人物', '角色剧情概括']
+// A character page's parts, in the order the page itself is written.
+const ENDFIELD_CHARACTER_ASPECTS = ['简要介绍', '相关角色', '详细介绍', '与管理员的互动', '专属道具', '剧情高光', '战斗表现', '相关活动', 'trivia', '角色点评']
+const aspectSeq = (order, aspect) => { const index = order.indexOf(aspect); return index < 0 ? {} : { seq: index - order.length } }
+const ENDFIELD_WIKI_ROLES = { story_wiki: 'story', character_wiki: 'character', character_activity_wiki: 'character_activity' }
+
 function buildEndfield(tree, root, documents, { mainline }) {
   const main = tree.group(root, 'main', '主线', { order: mainline.chapters.every(c => catalogOrder(c) === 'official') ? 'official' : 'community', sequence: true, sort: 'given', section: 'official' })
   const missionRoot = tree.group(root, 'missions', '任务', { order: 'inferred', sort: 'given', section: 'official' })
   const archive = tree.group(root, 'archive', '官方档案', { order: 'official', section: 'official' })
   const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name', section: 'official' })
-  const knowledge = tree.group(root, 'knowledge', '审校知识库', { order: 'alphabetical', section: 'compiled' })
+  const compiled = { section: 'compiled' }
+  const wikiStories = tree.group(root, 'wiki-stories', '剧情 Wiki', { order: 'inferred', sort: 'given', ...compiled })
+  const wikiChars = tree.group(root, 'wiki-characters', '角色 Wiki', { order: 'alphabetical', sort: 'given', ...compiled })
+  const entities = tree.group(root, 'entities', '实体资料', { order: 'alphabetical', sort: 'given', ...compiled })
+  const references = tree.group(root, 'references', '参考资料', { order: 'official', ...compiled })
+  // Created up front so the sections list their groups in a fixed order; empty ones are pruned.
+  const storyGroups = new Map(ENDFIELD_STORY_WIKI_GROUPS.map(([category, segment, title]) =>
+    [category, tree.group(wikiStories, segment, title, { order: category === '主线剧情' ? 'official' : 'inferred' })]))
+  const wikiCharSections = {
+    operators: tree.group(wikiChars, 'operators', '干员', { order: 'alphabetical', sort: 'name' }),
+    others: tree.group(wikiChars, 'others', '其他角色', { order: 'alphabetical', sort: 'name' }),
+  }
+  const entityGroups = new Map(ENDFIELD_ENTITY_GROUPS.map(([category, segment, title]) =>
+    [category, tree.group(entities, segment, title, { sort: 'name' })]))
+  // A main-story summary covers one series of missions, which can span processes: e1 is 碎裂大地 and 浊色天幕.
+  const processesOfSeries = new Map()
+  for (const chapter of [...mainline.chapters].sort((a, b) => a.order - b.order)) {
+    for (const series of chapter.summary_series || []) processesOfSeries.set(series, [...(processesOfSeries.get(series) ?? []), chapter])
+  }
+  const missionNames = new Map((mainline.mission_metadata || []).map(mission => [mission.id, clean(mission.name)]))
+  // A character-story summary is one series too (c28 for c28m1…): the character episode it belongs to, in opening order.
+  const episodeOfSeries = new Map()
+  for (const [index, story] of (mainline.character_episodes || []).entries()) {
+    for (const mission of story.missions || []) {
+      const series = clean(mission.id).replace(/m\d+.*$/u, '')
+      if (series && !episodeOfSeries.has(series)) episodeOfSeries.set(series, { story, index })
+    }
+  }
+
+  const addCompiled = (document) => {
+    const [subject, ...rest] = clean(document.display_title).split(' · ')
+    const aspect = rest.join(' · ')
+    const category = clean(document.document_category)
+    const role = clean(document.wiki_role) || ENDFIELD_WIKI_ROLES[clean(document.resource_type)] || ''
+    if (document.document_type === 'reference') {
+      tree.leaf(references, document, clean(document.display_title) || naturalDocumentTitle(document))
+    } else if (role === 'story') {
+      const parent = storyGroups.get(category) ?? tree.group(wikiStories, category || 'other', category || '其他剧情', { order: 'inferred' })
+      const series = clean(document.activity_id), processes = processesOfSeries.get(series)
+      // Some summaries are filed under their first mission (c6m1) rather than the series (c6).
+      const episode = episodeOfSeries.get(series) ?? episodeOfSeries.get(series.replace(/m\d+.*$/u, ''))
+      const processTitles = processes?.map(chapter => chapter.title).join('、')
+      // Where the catalog places a summary it leads the list in that order; the rest follow by series id.
+      const placed = category === '主线剧情' && processes ? { seq: processes[0].order, subtitle: processTitles }
+        : category === '个人剧情' && episode ? { seq: episode.index, subtitle: [episode.story.title, episode.story.episode_label].filter(Boolean).join(' · ') }
+          // A character mission that is part of a main-story process (风平水不静 in 阋墙) has no episode of its own.
+          : category === '个人剧情' && processes ? { seq: 1e6 + processes[0].order, subtitle: `主线 · ${processTitles}` }
+            : ['主线剧情', '个人剧情'].includes(category) ? { seq: Number.MAX_SAFE_INTEGER } : {}
+      const story = tree.group(parent, series || subject, clean(document.activity_name) || subject, { sortKey: series || subject, ...placed })
+      tree.leaf(story, document, aspect || '正文', aspectSeq(ENDFIELD_STORY_ASPECTS, aspect))
+    } else if (role === 'character' || role === 'character_activity') {
+      const charId = clean(document.char_id), name = clean(document.character_name) || subject || charId || '其他'
+      // One row per name: the Endministrator has several ids for the same pages.
+      const character = tree.group(/^chr_\d+/u.test(charId) ? wikiCharSections.operators : wikiCharSections.others, name, name)
+      const activity = clean(document.activity_name)
+      // The character's own pages in pack order, then what they did in each story.
+      if (role === 'character_activity') tree.leaf(character, document, `活动 · ${activity || aspect.replace(/^活动[：:]\s*/u, '')}`, { seq: 1e9 + (Number(document.sequence_index) || 0) })
+      else tree.leaf(character, document, aspect || '正文', aspectSeq(ENDFIELD_CHARACTER_ASPECTS, aspect))
+    } else {
+      const group = entityGroups.get(category) ?? tree.group(entities, category || 'other', category || '其他', { sort: 'name' })
+      // Story points are filed under mission ids; show the mission's name when the catalog knows it.
+      const named = missionNames.get(subject)
+      const owner = aspect ? tree.group(group, subject, named || subject, named ? { subtitle: subject } : {}) : group
+      tree.leaf(owner, document, aspect || subject || naturalDocumentTitle(document))
+    }
+  }
 
   const missions = new Map()
   for (const document of documents) {
@@ -348,11 +432,15 @@ function buildEndfield(tree, root, documents, { mainline }) {
       const character = tree.group(characters, document.collection_id, name, { subtitle: clean(document.collection_id).split(':').pop() })
       tree.leaf(character, document, clean(document.document_category) || partTitle(document))
     } else {
-      const category = tree.group(knowledge, document.document_category, clean(document.document_category) || '其他', { sort: 'name' })
-      const [subject, ...aspect] = clean(document.display_title).split(' · ')
-      const owner = aspect.length ? tree.group(category, subject, subject) : category
-      tree.leaf(owner, document, aspect.join(' · ') || subject || naturalDocumentTitle(document))
+      addCompiled(document)
     }
+  }
+
+  // Two summaries of one category can share a title (谷地通道 exists under two series ids): tell them apart.
+  for (const group of wikiStories.items) {
+    const titles = new Map()
+    for (const story of group.items) titles.set(story.title, (titles.get(story.title) ?? 0) + 1)
+    for (const story of group.items) if (titles.get(story.title) > 1 && !story.subtitle) story.subtitle = story.sortKey
   }
 
   const fragmentOrder = (document) => {

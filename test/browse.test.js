@@ -238,3 +238,69 @@ test('a group reports what it lists directly, apart from the documents below it'
   assert.equal(stageNode.node.children, stageNode.node.count)
   assert.equal(stageNode.items.every(item => item.type === 'document'), true)
 })
+
+test('Endfield compiled material is split into the same four sections as Arknights', () => {
+  const know = (id, fields) => ({ document_id: `endfield:knowledge:${id}`, game: 'endfield', document_type: 'knowledge', document_kind: 'wiki',
+    collection_type: 'knowledge_group', line_count: 3, ...fields })
+  const storyPart = (id, category, series, name, part, sequence) => know(id, { resource_type: 'story_wiki', wiki_role: 'story',
+    document_category: category, activity_id: series, activity_name: name, display_title: `${name} · ${part}`, sequence_index: sequence })
+  const documents = [
+    efFragment('e1m1', '基地解围', 'dlg_e1m1_1', 'dialogue', 1, '对话'),
+    // Story summaries: parts arrive in pack (alphabetical) order, series in an arbitrary one.
+    storyPart('s1', '主线剧情', 'e12', '入丹青', '关键人物', 1), storyPart('s2', '主线剧情', 'e12', '入丹青', '剧情总结', 2),
+    storyPart('s3', '主线剧情', 'e1', '基地解围', '剧情总结', 3),
+    storyPart('s4', '个人剧情', 'c28m1', '跟着红色的影子', '剧情总结', 4), storyPart('s7', '个人剧情', 'c27', '风平水不静', '剧情总结', 7),
+    storyPart('s8', '个人剧情', 'c1', 'c1m1', '剧情总结', 8),
+    storyPart('s5', '区域剧情', 'map01_lv002', '谷地通道', '剧情总结', 5), storyPart('s6', '区域剧情', 'map01lv002', '谷地通道', '剧情总结', 6),
+    // One character: page parts and what they did in a story; the Endministrator has two ids.
+    know('c1', { resource_type: 'character_wiki', wiki_role: 'character', document_category: '角色百科', char_id: 'chr_0005_chen', character_name: '陈千语', display_title: '陈千语 · 角色点评', sequence_index: 10 }),
+    know('c2', { resource_type: 'character_wiki', wiki_role: 'character', document_category: '角色百科', char_id: 'chr_0005_chen', character_name: '陈千语', display_title: '陈千语 · 简要介绍', sequence_index: 11 }),
+    know('c3', { resource_type: 'character_activity_wiki', wiki_role: 'character_activity', document_category: '角色活动梳理', char_id: 'chr_0005_chen', character_name: '陈千语', activity_name: '入丹青', display_title: '陈千语 · 活动：入丹青', sequence_index: 1 }),
+    know('c4', { resource_type: 'character_wiki', wiki_role: 'character', document_category: '角色百科', char_id: 'chr_0002_endminm', character_name: '管理员', display_title: '管理员 · 简要介绍' }),
+    know('c5', { resource_type: 'character_wiki', wiki_role: 'character', document_category: '角色百科', char_id: 'chr_0003_endminf', character_name: '管理员', display_title: '管理员 · 详细介绍' }),
+    know('c6', { resource_type: 'character_wiki', wiki_role: 'character', document_category: '角色百科', char_id: 'aji', character_name: '阿吉', display_title: '阿吉 · 简要介绍' }),
+    // Entities, a story point filed under a mission id, and a reference.
+    know('n1', { resource_type: 'knowledge', document_category: '地点', display_title: '世代摇篮 · 基本描述' }),
+    know('n2', { resource_type: 'knowledge', document_category: '支线剧情', display_title: 'c28m1 · 基础资料' }),
+    know('n3', { resource_type: 'knowledge', document_category: '新出现的分类', display_title: '某物 · 基本描述' }),
+    { ...know('r1', { resource_type: 'reference', document_category: '人工审校关系表', display_title: '关系表' }), document_type: 'reference', document_kind: 'relationship_catalog', collection_type: 'reference_group' },
+  ]
+  const resources = { ...RESOURCES, mainline: {
+    chapters: [
+      { id: 'p1', order: 2, title: '碎裂大地', summary_series: ['e1'], missions: [{ id: 'e1m1', name: '基地解围', order: 1 }] },
+      { id: 'p2', order: 3, title: '浊色天幕', summary_series: ['e1'], missions: [] },
+      { id: 'p8', order: 8, title: '阋墙', summary_series: ['c27'], missions: [] },
+      { id: 'p13', order: 13, title: '离渊', summary_series: ['e12'], missions: [] },
+    ],
+    character_episodes: [{ id: 'chr_0028_wulfa_e1', title: '洛茜', episode_label: '篇章Ⅰ', episode_title: '红骑士', missions: [{ id: 'c28m1', name: '跟着红色的影子' }] }],
+    mission_metadata: [{ id: 'c28m1', name: '跟着红色的影子' }],
+  } }
+  const store = makeStore('ef-compiled', documents)
+  const scoped = { resources }
+  const list = (node) => browseNode(store, { node }, scoped).items
+  const labelled = (node) => list(node).map(item => [item.title, item.subtitle ?? ''])
+
+  const sections = list('ef')
+  assert.deepEqual(sections.filter(item => item.section === 'compiled').map(item => item.title), ['剧情 Wiki', '角色 Wiki', '实体资料', '参考资料'])
+  assert.equal(sections.some(item => item.title === '审校知识库'), false)
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/wiki-stories' }, scoped)), ['主线', '干员个人剧情', '区域'], 'a fixed order; empty groups are not listed')
+  // Main summaries follow the processes they cover, and say which.
+  assert.deepEqual(labelled('ef/wiki-stories/main'), [['基地解围', '碎裂大地、浊色天幕'], ['入丹青', '离渊']])
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/wiki-stories/main/e12' }, scoped)), ['剧情总结', '关键人物'], 'parts in reading order, not pack order')
+  assert.deepEqual(labelled('ef/wiki-stories/character'), [['跟着红色的影子', '洛茜 · 篇章Ⅰ'], ['风平水不静', '主线 · 阋墙'], ['c1m1', '']],
+    'episodes in opening order (also when filed under the first mission), then main-story character missions, then the rest')
+  assert.deepEqual(labelled('ef/wiki-stories/region'), [['谷地通道', 'map01_lv002'], ['谷地通道', 'map01lv002']], 'same title, told apart')
+
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/wiki-characters' }, scoped)), ['干员', '其他角色'])
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/wiki-characters/operators' }, scoped)).sort(), ['管理员', '陈千语'], 'one row per name')
+  const chen = list('ef/wiki-characters/operators').find(item => item.title === '陈千语')
+  assert.deepEqual(titles(browseNode(store, { node: chen.id }, scoped)), ['简要介绍', '角色点评', '活动 · 入丹青'], 'the page in its own order, then the stories')
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/wiki-characters/others' }, scoped)), ['阿吉'])
+
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/entities' }, scoped)), ['地点', '支线剧情点', '新出现的分类'], 'unknown categories keep their name, last')
+  assert.deepEqual(labelled('ef/entities/side-stories'), [['跟着红色的影子', 'c28m1']], 'a story point shows the mission name')
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/references' }, scoped)), ['关系表'])
+  // Every compiled document is placed exactly once.
+  const tree = browseTree(store, resources)
+  assert.equal(documents.filter(d => d.document_id.startsWith('endfield:knowledge:')).every(d => tree.leaves.has(d.document_id)), true)
+})
