@@ -179,7 +179,7 @@ const SEARCH_PARAMETERS = {
     cursor: { type: 'string', description: '原样复制 page.next_cursor 并单独提交；改写查询和旧会话使用此分页链' },
     query: { type: 'string', description: '短实体名、标题或原句片段；完整研究问题用 cloud_search' },
     resource_types: { type: 'array', items: { type: 'string', enum: RESOURCE_TYPES },
-      description: '资料类型；character_bundle 聚合角色资料；activity_archive 取活动档案正文（日记、任务简报、新闻、地标、探索日志），story 默认已包含它们' },
+      description: '资料类型；character_bundle 聚合角色资料；activity_archive 取剧本以外的官方文本：明日方舟的活动档案正文（日记、任务简报、新闻、地标、探索日志），终末地的游戏内百科、物品说明、邮件与提示；story 默认已包含它们，original_story 不含' },
     games: { type: 'array', items: { type: 'string', enum: ['arknights', 'endfield'] },
       description: '游戏范围；省略时查询全部启用游戏' },
     content_types: { type: 'array', items: { type: 'string', enum: CONTENT_TYPES },

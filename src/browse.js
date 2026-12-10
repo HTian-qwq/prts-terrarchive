@@ -327,6 +327,9 @@ const ENDFIELD_COLLECTION_GROUPS = [
   [/^sns_test/u, 'system', 'test', '测试文本', true],
 ]
 const ENDFIELD_KIND_CLASSES = { wiki: 'wiki', mail: 'mail', responsive: 'responsive', table_loadingtipstable: 'tips', table_trainingdeathtips: 'training' }
+// A corpus that says where each text belongs (extensions.endfield.shelf) is followed as it is;
+// the table above is only for corpora built before that. Shelf family -> section of the tree.
+const ENDFIELD_SHELF_SECTIONS = { region: 'regions', interaction: 'interactions', encyclopedia: 'encyclopedia', system: 'system', item: 'items' }
 
 /** "过场 2d1", "环境对话 10": the type plus the scene id, which tells variants of one scene apart. */
 function fragmentTitle(document) {
@@ -373,10 +376,23 @@ function buildEndfield(tree, root, documents, { mainline }) {
   // the game's own encyclopedia, and the texts of its systems.
   const sections = {
     missions: missionRoot,
-    regions: tree.group(root, 'regions', '区域', { order: 'inferred', sort: 'given', section: 'official' }),
-    interactions: tree.group(root, 'interactions', '角色互动', { order: 'inferred', sort: 'given', section: 'official' }),
-    encyclopedia: tree.group(root, 'encyclopedia', '游戏内百科', { order: 'inferred', section: 'official' }),
-    system: tree.group(root, 'system', '系统文本', { order: 'inferred', sort: 'given', section: 'official' }),
+    regions: tree.group(root, 'regions', '区域', { order: 'inferred', section: 'official' }),
+    interactions: tree.group(root, 'interactions', '角色互动', { order: 'inferred', section: 'official' }),
+    encyclopedia: tree.group(root, 'encyclopedia', '游戏内百科', { order: 'official', section: 'official' }),
+    items: tree.group(root, 'items', '物品', { order: 'alphabetical', sort: 'name', section: 'official', subtitle: '百科未收录的物品说明' }),
+    system: tree.group(root, 'system', '系统文本', { order: 'inferred', section: 'official' }),
+  }
+  // Collections whose place the corpus states: collection id -> the group they are listed in.
+  const shelvedCollections = new Map()
+  const shelve = (document, shelf) => {
+    let parent = sections[ENDFIELD_SHELF_SECTIONS[shelf.family]]
+    for (const group of Array.isArray(shelf.groups) ? shelf.groups : []) {
+      parent = tree.group(parent, group.id, clean(group.title) || clean(group.id), { order: 'inferred', ...(Number.isFinite(group.order) ? { seq: group.order } : {}) })
+    }
+    if (shelf.collection) return shelvedCollections.set(document.collection_id, parent)
+    // A page of its own (an encyclopedia entry, an item, a mail): listed by its name.
+    tree.leaf(parent, document, clean(document.display_title) || naturalDocumentTitle(document), Number.isFinite(shelf.position) ? { seq: shelf.position } : {})
+    return null
   }
   const archive = tree.group(root, 'archive', '官方档案', { order: 'official', section: 'official' })
   const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name', section: 'official' })
@@ -450,7 +466,10 @@ function buildEndfield(tree, root, documents, { mainline }) {
   const missions = new Map()
   for (const document of documents) {
     if (document.collection_type === 'mission') {
-      const kindClass = ENDFIELD_KIND_CLASSES[clean(document.kind)]
+      const shelf = document.extensions?.endfield?.shelf
+      const shelved = shelf && sections[ENDFIELD_SHELF_SECTIONS[shelf.family]] ? shelve(document, shelf) : undefined
+      if (shelved === null) continue
+      const kindClass = shelf ? '' : ENDFIELD_KIND_CLASSES[clean(document.kind)]
       const key = kindClass ? `${kindClass}:${document.collection_id}` : document.collection_id
       const list = missions.get(key) ?? []
       list.push(document)
@@ -530,14 +549,16 @@ function buildEndfield(tree, root, documents, { mainline }) {
   }
   const metadata = new Map((mainline.mission_metadata || []).map(m => [m.id, m]))
   // Groups are created in the table's order (empty ones are pruned), then every remaining collection takes its place.
-  const groupOf = ([, section, segment, title]) => segment
-    ? tree.group(sections[section], segment, title, { order: 'inferred', sort: 'given', ...(section === 'missions' ? { sequence: true } : {}) })
+  const groupOf = ([, section, segment, title], index) => segment
+    ? tree.group(sections[section], segment, title, { order: 'inferred', sort: 'given', seq: index, ...(section === 'missions' ? { sequence: true } : {}) })
     : sections[section]
-  const groups = new Map(ENDFIELD_COLLECTION_GROUPS.map(rule => [rule, groupOf(rule)]))
-  const loose = tree.group(sections.regions, 'npc', '零散环境对话', { order: 'inferred', sort: 'given' })
+  const groups = new Map(ENDFIELD_COLLECTION_GROUPS.map((rule, index) => [rule, groupOf(rule, index)]))
+  const loose = tree.group(sections.regions, 'npc', '零散环境对话', { order: 'inferred', sort: 'given', seq: ENDFIELD_COLLECTION_GROUPS.length })
   const other = tree.group(missionRoot, 'other', '其他任务文本', { order: 'inferred', sequence: true, sort: 'given' })
   for (const key of [...missions.keys()].sort(naturalCompare)) {
     const docs = missions.get(key)
+    const named = (id) => { const name = clean(docs[0].collection_name).replace(/^.*\{(.+)\}$/u, '$1'); return metadata.get(id)?.name || (name && name !== id ? name : id) }
+    if (shelvedCollections.has(key)) { addMission(shelvedCollections.get(key), key, named(key)); continue }
     const rule = ENDFIELD_COLLECTION_GROUPS.find(([pattern]) => pattern.test(key))
     // A collection of nothing but ambient lines that no rule names is a character talking somewhere, not a mission.
     const parent = rule ? groups.get(rule) : docs.every(document => clean(document.kind) === 'env') ? loose : other
@@ -546,9 +567,8 @@ function buildEndfield(tree, root, documents, { mainline }) {
       missions.delete(key)
       for (const document of docs.sort(byTypeThenId)) tree.leaf(parent, document, fragmentTitle(document))
     } else {
-      // "神秘的少女{艾尔黛拉}" is how the corpus writes a speaker shown under another label: keep the name.
-      const named = clean(docs[0].collection_name).replace(/^.*\{(.+)\}$/u, '$1')
-      addMission(parent, key, metadata.get(id)?.name || (named && named !== id ? named : id))
+      // "神秘的少女{艾尔黛拉}" is how the corpus writes a speaker shown under another label: `named` keeps the name.
+      addMission(parent, key, named(id))
     }
   }
 }

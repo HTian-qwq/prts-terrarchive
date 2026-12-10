@@ -339,3 +339,46 @@ test('Endfield: only missions are listed as missions; other original text has it
   const tree = browseTree(store, scoped.resources)
   assert.equal(documents.every(document => tree.leaves.has(document.document_id)), true, 'every document is placed once')
 })
+
+test('Endfield: a corpus that states each text\'s shelf is followed as it is', () => {
+  const shelved = (collection, name, source, kind, title, shelf, content = 'dialogue') => ({
+    ...efFragment(collection, name, source, content, 1, kind), kind, display_title: title, extensions: { endfield: { scene: 1, shelf } } })
+  const group = (id, title, order) => ({ id, title, ...(order ? { order } : {}) })
+  const documents = [
+    shelved('e1m1', '基地解围', 'dlg_e1m1_1', 'dlg', '基地解围 · 对话 1', { family: 'mission', groups: [], collection: true }),
+    // Two encyclopedia categories arrive out of order; pages carry their own position.
+    shelved('wiki_group_item_gift', '干员礼物', 'wiki_item_gift_2', 'wiki', '岳研茶盒', { family: 'encyclopedia', collection: false, position: 2,
+      groups: [group('wiki_type_item', '物品图鉴', 3), group('wiki_group_item_gift', '干员礼物', 1)] }),
+    shelved('wiki_group_item_gift', '干员礼物', 'wiki_item_gift_1', 'wiki', '谷地特产', { family: 'encyclopedia', collection: false, position: 1,
+      groups: [group('wiki_type_item', '物品图鉴', 3), group('wiki_group_item_gift', '干员礼物', 1)] }),
+    shelved('wiki_group_monster_animal', '野外生物', 'wiki_eny_1', 'wiki', '潜地虬兽', { family: 'encyclopedia', collection: false, position: 1,
+      groups: [group('wiki_type_monster', '威胁图鉴', 1), group('wiki_group_monster_animal', '野外生物', 1)] }),
+    shelved('item_type:任务物品', '任务物品', 'item_quest_chip', 'item', '贵重芯片', { family: 'item', collection: false, position: 1, groups: [group('item_type:任务物品', '任务物品', 2)] }),
+    shelved('gift', '洁尔佩塔', 'misc_sim_gift_aglina_give', 'dlg', '送出礼物', { family: 'interaction', collection: false, groups: [group('gift', '赠礼', 2), group('aglina', '洁尔佩塔')] }),
+    shelved('topic_sns_chr_0004_pelica', '佩丽卡', 'sns_topic_1', 'sns', '美食邀请', { family: 'interaction', collection: false, position: 1, groups: [group('sns', '通讯与动态', 1), group('sns_chr_0004_pelica', '佩丽卡')] }, 'sns_chat'),
+    // A collection with a place of its own: its fragments stay fragments.
+    shelved('eny_0045_agtrinit', '三位一体', 'radio_eny_0045_agtrinit_1', 'radio', '三位一体 · 无线电 1', { family: 'system', collection: true, groups: [group('enemy', '敌方通讯', 5)] }, 'radio'),
+    shelved('pelica', '佩丽卡', 'mail_birthday', 'mail', '生日贺函·2026', { family: 'system', collection: false, groups: [group('mail', '邮件', 3), group('sender:佩丽卡', '佩丽卡')] }),
+    shelved('map01_lv001_env', '枢纽区·环境对白', 'env_map01_1', 'env', '枢纽区·环境对白 · 环境对话 1', { family: 'region', collection: true, groups: [group('areas', '地区剧情与环境对白', 1)] }, 'environment_talk'),
+  ]
+  const store = makeStore('ef-shelves', documents)
+  const scoped = { resources: { ...RESOURCES, mainline: { chapters: [], character_episodes: [], mission_metadata: [{ id: 'e1m1', name: '基地解围' }] } } }
+  const list = (node) => titles(browseNode(store, { node }, scoped))
+  assert.deepEqual(list('ef'), ['任务', '区域', '角色互动', '游戏内百科', '物品', '系统文本'])
+  assert.deepEqual(list('ef/encyclopedia'), ['威胁图鉴', '物品图鉴'], 'categories in the game\'s order')
+  const gifts = browseNode(store, { node: 'ef/encyclopedia' }, scoped).items[1]
+  const giftGroup = browseNode(store, { node: gifts.id }, scoped).items[0]
+  assert.deepEqual(titles(browseNode(store, { node: giftGroup.id }, scoped)), ['谷地特产', '岳研茶盒'], 'pages by name, in the group\'s own order')
+  assert.deepEqual(list('ef/items'), ['任务物品'])
+  assert.deepEqual(list('ef/interactions'), ['通讯与动态', '赠礼'])
+  assert.deepEqual(list('ef/system'), ['邮件', '敌方通讯'])
+  const enemy = browseNode(store, { node: 'ef/system' }, scoped).items[1]
+  assert.deepEqual(titles(browseNode(store, { node: enemy.id }, scoped)), ['三位一体'])
+  const enemyCollection = browseNode(store, { node: enemy.id }, scoped).items[0]
+  assert.deepEqual(titles(browseNode(store, { node: enemyCollection.id }, scoped)), ['radio 1'], 'fragments keep the fragment title (the fixture labels kinds by their id)')
+  assert.deepEqual(list('ef/regions'), ['地区剧情与环境对白'])
+  assert.deepEqual(list('ef/missions'), ['其他主线任务'], 'a mission is still arranged by the mission catalog and its id')
+  const tree = browseTree(store, scoped.resources)
+  assert.equal(documents.every(document => tree.leaves.has(document.document_id)), true)
+  assert.equal(locateDocument(store, 'endfield:story:wiki_item_gift_2', scoped).path.map(step => step.title).join(' / '), '明日方舟：终末地 / 游戏内百科 / 物品图鉴 / 干员礼物')
+})
