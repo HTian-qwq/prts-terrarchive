@@ -381,4 +381,10 @@ test('Endfield: a corpus that states each text\'s shelf is followed as it is', (
   const tree = browseTree(store, scoped.resources)
   assert.equal(documents.every(document => tree.leaves.has(document.document_id)), true)
   assert.equal(locateDocument(store, 'endfield:story:wiki_item_gift_2', scoped).path.map(step => step.title).join(' / '), '明日方舟：终末地 / 游戏内百科 / 物品图鉴 / 干员礼物')
+  // A page names the game image it is shown with; the list row and the located document carry it.
+  const iconStore = makeStore('ef-icons', documents.map(document => document.source_story_id === 'wiki_item_gift_2'
+    ? { ...document, extensions: { endfield: { ...document.extensions.endfield, image: 'item_gift_jinlong_1' } } } : document))
+  const rows = browseNode(iconStore, { node: giftGroup.id }, scoped).items
+  assert.deepEqual(rows.map(item => item.image ?? ''), ['', 'item_gift_jinlong_1'])
+  assert.equal(locateDocument(iconStore, 'endfield:story:wiki_item_gift_2', scoped).document.image, 'item_gift_jinlong_1')
 })

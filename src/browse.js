@@ -58,7 +58,9 @@ class Tree {
   leaf(parent, document, title, extra = {}) {
     const leaf = { documentId: document.document_id, title, parent, kind: leafKind(document),
       source: clean(document.source_story_id).split('/').at(-1) || clean(document.document_id).split(/[:/]/u).at(-1),
-      lines: Number(document.line_count) || 0, seq: Number(document.sequence_index) || 0, ...extra }
+      lines: Number(document.line_count) || 0, seq: Number(document.sequence_index) || 0,
+      // The game image a page is shown with (an item icon, an enemy portrait), when the corpus names one.
+      ...(clean(document.extensions?.endfield?.image) ? { image: clean(document.extensions.endfield.image) } : {}), ...extra }
     parent.items.push(leaf)
     this.leaves.set(leaf.documentId, leaf)
     return leaf
@@ -634,7 +636,7 @@ const groupView = (node) => ({ type: 'group', id: node.id, title: node.title, ..
   children: node.items.length, child_groups: node.items.reduce((total, item) => total + (item.items ? 1 : 0), 0),
   ...(node.order ? { order: node.order } : {}), ...(node.section ? { section: node.section } : {}) })
 const leafView = (leaf) => ({ type: 'document', id: `doc:${leaf.documentId}`, document_id: leaf.documentId, title: leaf.title,
-  ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
+  ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.image ? { image: leaf.image } : {}), ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
 
 export class BrowseError extends Error {
   constructor(code, message) { super(message); this.code = code }
