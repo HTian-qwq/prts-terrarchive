@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BrowseError, browseNode, browseTree, locateDocument } from '../src/browse.js'
+import { BrowseError, browseNode, browseTree, locateDocument, groupFragments } from '../src/browse.js'
 import { createSharedState } from '../src/state.js'
 import { buildApi } from '../src/ui.js'
 
@@ -394,4 +394,31 @@ test('Endfield: a corpus that states each text\'s shelf is followed as it is', (
   assert.deepEqual(rows.map(item => item.page_kind ?? ''), ['', 'item'])
   assert.equal(locateDocument(iconStore, 'endfield:story:wiki_item_gift_1', scoped).next.page_kind, 'item')
   assert.equal('page_kind' in locateDocument(iconStore, 'endfield:story:wiki_item_gift_2', scoped).previous, false)
+})
+
+test('a mission is one text: its fragments, their place in it, and the missions around it', () => {
+  const documents = [
+    efFragment('gm01m15', '照常升起', 'dlg_gm01m15_1', 'dialogue', 1, '对话'),
+    efFragment('gm01m16', '幻觉', 'dlg_gm01m16_1', 'dialogue', 1, '对话'),
+    efFragment('gm01m16', '幻觉', 'dlg_gm01m16_2', 'dialogue', 2, '对话'),
+    efFragment('gm01m16', '幻觉', 'radio_gm01m16_1', 'radio', 1, '无线电'),
+    efFragment('gm01m17', '尾声', 'dlg_gm01m17_1', 'dialogue', 1, '对话'),
+    efFragment('gm01m17', '尾声', 'dlg_gm01m17_2', 'dialogue', 2, '对话'),
+  ]
+  const store = makeStore('ef-joined', documents)
+  const scoped = { resources: { ...RESOURCES, mainline: { chapters: [], character_episodes: [], mission_metadata: [] } } }
+  const located = locateDocument(store, 'endfield:story:dlg_gm01m16_2', scoped)
+  assert.deepEqual([located.group.title, located.group.index, located.group.total], ['幻觉', 1, 3])
+  // Around the mission: the one before is entered at its first fragment, and so is the one after.
+  assert.equal(located.group.previous.document_id, 'endfield:story:dlg_gm01m15_1')
+  assert.equal(located.group.next.document_id, 'endfield:story:dlg_gm01m17_1')
+  assert.equal(locateDocument(store, 'endfield:story:dlg_gm01m17_2', scoped).group.previous.document_id, 'endfield:story:dlg_gm01m16_1',
+    'a neighbouring mission is entered at its first fragment')
+  assert.equal(locateDocument(store, 'endfield:story:dlg_gm01m17_2', scoped).group.next, null)
+  assert.equal('group' in locateDocument(store, 'endfield:story:dlg_gm01m15_1', scoped), false, 'a mission of one fragment is not a group to join')
+  assert.deepEqual(groupFragments(store, 'endfield:story:dlg_gm01m16_1', scoped).map(part => part.document_id),
+    ['endfield:story:dlg_gm01m16_2', 'endfield:story:radio_gm01m16_1'])
+  assert.deepEqual(groupFragments(store, 'endfield:story:radio_gm01m16_1', { ...scoped, direction: 'previous' }).map(part => part.document_id),
+    ['endfield:story:dlg_gm01m16_2', 'endfield:story:dlg_gm01m16_1'], 'nearest first')
+  assert.deepEqual(groupFragments(store, 'endfield:story:dlg_gm01m15_1', scoped), [])
 })

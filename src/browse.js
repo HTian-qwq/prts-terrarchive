@@ -522,11 +522,12 @@ function buildEndfield(tree, root, documents, { mainline }) {
     const unplaced = docs.filter(document => !placeOf(document, id)).sort(byTypeThenId)
     // Only a hand-checked order is a reading order; a default arrangement is shown but not claimed.
     const curated = placed.length > 0 && placed.every(document => placeOf(document, id).evidence === 'manual')
-    const node = tree.group(parent, id, title || clean(docs[0].collection_name) || id, { order: curated ? 'curated' : 'inferred', sort: 'given', sortKey: id, ...extra })
+    // `joined`: the fragments of a mission are one text cut into pieces; a reader shows them one after another.
+    const node = tree.group(parent, id, title || clean(docs[0].collection_name) || id, { order: curated ? 'curated' : 'inferred', sort: 'given', sortKey: id, joined: true, ...extra })
     for (const document of placed) tree.leaf(node, document, fragmentTitle(document))
     if (curated && unplaced.length) {
       // Ambient lines and other fragments nothing places in the mission: kept apart from the reading order.
-      const aside = tree.group(node, 'unplaced', '未定位片段', { order: 'inferred', sort: 'given', subtitle: '环境对白等，没有先后依据' })
+      const aside = tree.group(node, 'unplaced', '未定位片段', { order: 'inferred', sort: 'given', joined: true, subtitle: '环境对白等，没有先后依据' })
       for (const document of unplaced) tree.leaf(aside, document, fragmentTitle(document))
     } else {
       for (const document of unplaced) tree.leaf(node, document, fragmentTitle(document))
@@ -612,6 +613,23 @@ export function buildBrowseTree(store, resourceOverride = null) {
   return tree
 }
 
+/**
+ * The fragments of a document's joined group that follow it (`direction: 'next'`) or come before
+ * it ('previous', nearest first), for a reader that shows a mission as one text.
+ */
+export function groupFragments(store, documentId, { direction = 'next', allowedGames = ['arknights', 'endfield'], resources: override } = {}) {
+  const tree = browseTree(store, override)
+  const id = String(documentId)
+  const leaf = tree.leaves.get(id) || tree.leaves.get(tree.aliases.get(id))
+  if (!leaf) throw new BrowseError('DOCUMENT_NOT_FOUND', '目录中没有这篇资料')
+  const game = gameOf(leaf.parent)
+  if (game && !allowedGames.includes(game)) throw new BrowseError('GAME_DISABLED', '该游戏资料当前未启用')
+  if (!leaf.parent.joined) return []
+  const fragments = leaf.parent.items.filter(item => !item.items)
+  const index = fragments.indexOf(leaf)
+  return (direction === 'previous' ? fragments.slice(0, index).reverse() : fragments.slice(index + 1)).map(leafView)
+}
+
 const trees = new WeakMap()
 /** The cached tree for this store and release; rebuilt when the release changes. */
 export function browseTree(store, resourceOverride = null) {
@@ -688,9 +706,19 @@ export function locateDocument(store, documentId, { allowedGames = ['arknights',
     ...(item.page?.kind ? { page_kind: item.page.kind } : {}) } : null
   let section = leaf.parent
   while (leaf.sequence && section && !(section.sequence && !section.parent?.sequence)) section = section.parent
+  // A joined group (a mission): where this fragment is in it, and the documents before and after the
+  // whole group. A neighbouring mission is entered at its first fragment.
+  const fragments = leaf.parent.joined ? leaf.parent.items.filter(item => !item.items) : null
+  const entry = (item) => (item?.parent.joined ? item.parent.items.find(other => !other.items) : item) ?? null
+  const group = fragments?.length > 1 ? {
+    id: leaf.parent.id, title: leaf.parent.title, index: fragments.indexOf(leaf), total: fragments.length,
+    previous: neighbor(entry(siblings[siblings.indexOf(fragments[0]) - 1])),
+    next: neighbor(siblings[siblings.indexOf(fragments.at(-1)) + 1]),
+  } : null
   return {
     data_version: tree.dataVersion,
     document: { ...leafView(leaf), ...(leaf.page ? { page: leaf.page } : {}) },
+    ...(group ? { group } : {}),
     path: pathOf(leaf.parent),
     order: leaf.parent.order || section?.order || 'inferred',
     sequence: { id: (leaf.sequence ? section : leaf.parent)?.id ?? '', title: (leaf.sequence ? section : leaf.parent)?.title ?? '', index, total: siblings.length },

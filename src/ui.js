@@ -31,7 +31,7 @@ import { executeSearch } from './search.js'
 import { assertCorpusVersion, corpusVersionSnapshot, documentGame } from './store.js'
 import { localArchivePresentation } from './archive-presentation.js'
 import { createManualCloudSearch } from './manual-search.js'
-import { BrowseError, browseNode, locateDocument } from './browse.js'
+import { BrowseError, browseNode, locateDocument, groupFragments } from './browse.js'
 
 const MAX_BODY_BYTES = 1024 * 1024
 const SKIN_STYLES_ROOT = resolve(fileURLToPath(new URL('../lib/skins/', import.meta.url)))
@@ -997,6 +997,30 @@ export function buildApi(shared, env = {}) {
         const value = route === 'archive/browse'
           ? browseNode(store, { node: body?.node ?? '', filter: body?.filter ?? '', offset: body?.offset ?? 0, limit: body?.limit ?? 100 }, { allowedGames })
           : locateDocument(store, body?.document_id, { allowedGames })
+        // `parts`: the fragments of the same mission that follow (or precede) the document, with their
+        // lines, so a reader shows a mission as one text without a request per fragment.
+        if (route === 'archive/locate' && body?.parts && typeof body.parts === 'object') {
+          const direction = body.parts.direction === 'previous' ? 'previous' : 'next'
+          const fragments = groupFragments(store, body.document_id, { direction, allowedGames })
+          let budget = Math.min(800, Math.max(40, Math.round(Number(body.parts.max_lines) || 300)))
+          const parts = []
+          for (const fragment of fragments) {
+            if (parts.length && (budget <= 0 || parts.length >= 60)) break
+            const result = await executeRead(store, {
+              intent_id: `archive-parts-${Date.now().toString(36)}`,
+              locator: { document_id: fragment.document_id },
+              selection: { mode: 'document', start_line: 1 },
+              limits: { max_lines: 500, max_chars: 100000 },
+            }, { logger: env.logger, signal })
+            assertIdentityRequestActive(signal)
+            if (result.status !== 'ok') break
+            const lines = result.content?.lines ?? []
+            parts.push({ ...fragment, document: result.document, content: { lines }, total_lines: Number(result.document?.line_count) || lines.length })
+            budget -= lines.length
+          }
+          value.parts = direction === 'previous' ? parts.reverse() : parts
+          value.parts_more = fragments.length - parts.length
+        }
         return { status: 200, json: value }
       } catch (error) {
         if (error instanceof BrowseError) throw new ApiError(error.code === 'GAME_DISABLED' ? 403 : 404, error.message)
