@@ -640,7 +640,9 @@ const groupView = (node) => ({ type: 'group', id: node.id, title: node.title, ..
   children: node.items.length, child_groups: node.items.reduce((total, item) => total + (item.items ? 1 : 0), 0),
   ...(node.order ? { order: node.order } : {}), ...(node.section ? { section: node.section } : {}) })
 const leafView = (leaf) => ({ type: 'document', id: `doc:${leaf.documentId}`, document_id: leaf.documentId, title: leaf.title,
-  ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.image ? { image: leaf.image } : {}), ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
+  ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.image ? { image: leaf.image } : {}),
+  // Which kind of page the document is ("item"), so a reader can draw the right sheet before it has read it.
+  ...(leaf.page?.kind ? { page_kind: leaf.page.kind } : {}), ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
 
 export class BrowseError extends Error {
   constructor(code, message) { super(message); this.code = code }
@@ -682,7 +684,8 @@ export function locateDocument(store, documentId, { allowedGames = ['arknights',
   if (game && !allowedGames.includes(game)) throw new BrowseError('GAME_DISABLED', '该游戏资料当前未启用')
   const siblings = leaf.sequence || leaf.parent.items.filter(item => !item.items)
   const index = leaf.sequence ? leaf.position : siblings.indexOf(leaf)
-  const neighbor = (item) => item ? { document_id: item.documentId, title: item.title, context: item.parent.title } : null
+  const neighbor = (item) => item ? { document_id: item.documentId, title: item.title, context: item.parent.title,
+    ...(item.page?.kind ? { page_kind: item.page.kind } : {}) } : null
   let section = leaf.parent
   while (leaf.sequence && section && !(section.sequence && !section.parent?.sequence)) section = section.parent
   return {

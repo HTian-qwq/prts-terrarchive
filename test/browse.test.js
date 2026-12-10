@@ -390,4 +390,8 @@ test('Endfield: a corpus that states each text\'s shelf is followed as it is', (
   // The page facts come with the located document only; list rows stay light.
   assert.deepEqual(locateDocument(iconStore, 'endfield:story:wiki_item_gift_2', scoped).document.page, { kind: 'item', rarity: 5, obtain_icons: ['icon_tips_payshop'] })
   assert.equal(rows.some(item => 'page' in item), false)
+  // Rows and neighbours say which kind of page a document is, so the right sheet can be drawn from the click.
+  assert.deepEqual(rows.map(item => item.page_kind ?? ''), ['', 'item'])
+  assert.equal(locateDocument(iconStore, 'endfield:story:wiki_item_gift_1', scoped).next.page_kind, 'item')
+  assert.equal('page_kind' in locateDocument(iconStore, 'endfield:story:wiki_item_gift_2', scoped).previous, false)
 })
