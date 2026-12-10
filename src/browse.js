@@ -60,7 +60,9 @@ class Tree {
       source: clean(document.source_story_id).split('/').at(-1) || clean(document.document_id).split(/[:/]/u).at(-1),
       lines: Number(document.line_count) || 0, seq: Number(document.sequence_index) || 0,
       // The game image a page is shown with (an item icon, an enemy portrait), when the corpus names one.
-      ...(clean(document.extensions?.endfield?.image) ? { image: clean(document.extensions.endfield.image) } : {}), ...extra }
+      ...(clean(document.extensions?.endfield?.image) ? { image: clean(document.extensions.endfield.image) } : {}),
+      // What the game shows on the page beside its text (an item's rarity, the icons of its obtain ways).
+      ...(document.extensions?.endfield?.page ? { page: document.extensions.endfield.page } : {}), ...extra }
     parent.items.push(leaf)
     this.leaves.set(leaf.documentId, leaf)
     return leaf
@@ -685,7 +687,7 @@ export function locateDocument(store, documentId, { allowedGames = ['arknights',
   while (leaf.sequence && section && !(section.sequence && !section.parent?.sequence)) section = section.parent
   return {
     data_version: tree.dataVersion,
-    document: leafView(leaf),
+    document: { ...leafView(leaf), ...(leaf.page ? { page: leaf.page } : {}) },
     path: pathOf(leaf.parent),
     order: leaf.parent.order || section?.order || 'inferred',
     sequence: { id: (leaf.sequence ? section : leaf.parent)?.id ?? '', title: (leaf.sequence ? section : leaf.parent)?.title ?? '', index, total: siblings.length },
