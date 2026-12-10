@@ -343,3 +343,29 @@ test('a version the game data shows without a new process answers with its chara
   assert.deepEqual(brought.character_episodes.map((row) => row.id), ['chr_0037_minghe_e1'])
   assert.match(renderNavigation(brought)[0].text, /Crossing（第二章 · 进程VIII；版本 1\.6「丹青渡」）/u)
 })
+
+test('a chapter is found by its name, alone or before a process name, and the directory shows it', async (t) => {
+  const value = catalog()
+  const named = { c1p8: ['第一章', '帷幕下的天空', '进程Ⅷ'], c2p7: ['第二章', '临渊记', '进程Ⅶ'], c2p8: ['第二章', '临渊记', '进程Ⅷ'] }
+  for (const row of value.chapters) if (named[row.id]) [row.chapter_label, row.chapter_title, row.process_label] = named[row.id]
+  const store = await fixture(t, value)
+  // The chapter's name is every process of the chapter, in source order, and the answer says so.
+  for (const query of ['临渊记', '「临渊记」', '《临渊记》主线', '第二章 临渊记', '临渊记这一章']) {
+    const result = await executeNavigation(store, { query })
+    assert.deepEqual([result.status, result.mode, ids(result)], ['ok', 'chapter', ['c2p7', 'c2p8']], query)
+    assert.deepEqual(result.chapter, { title: '临渊记', label: '第二章', processes: 2 })
+    assert.match(result.message, /章名/u)
+  }
+  assert.deepEqual(ids(await executeNavigation(store, { query: '帷幕下的天空' })), ['c1p8'])
+  // "chapter · process", as the site's directory and the game write it.
+  for (const query of ['临渊记 · Crossing', '临渊记·Crossing', '临渊记：Crossing', '临渊记Crossing']) {
+    assert.deepEqual(ids(await executeNavigation(store, { query })), ['c2p8'], query)
+  }
+  // A process title still wins over anything else, and an unknown name is still not found.
+  assert.deepEqual(ids(await executeNavigation(store, { query: 'Crossing' })), ['c2p8'])
+  assert.equal((await executeNavigation(store, { query: '不存在的章名' })).status, 'not_found')
+  assert.equal((await executeNavigation(store, { query: '临渊记 · 不存在的进程' })).status, 'not_found')
+  const text = renderNavigation({}, await executeNavigation(store, {}))[0].text
+  assert.match(text, /第二章「临渊记」·进程Ⅷ/u, 'the directory names the chapter')
+  assert.match(renderNavigation({ query: '临渊记' }, await executeNavigation(store, { query: '临渊记' }))[0].text, /第二章「临渊记」 · 进程Ⅶ/u)
+})

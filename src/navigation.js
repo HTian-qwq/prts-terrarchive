@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { assertCorpusVersion, corpusVersionSnapshot, documentGame, documentUid,
   naturalDocumentTitle } from './store.js'
 
-export const NAVIGATION_DESCRIPTION = '导航终末地主线目录、当前资料覆盖的最新主线、版本/章节/进程及准确任务名。支持明确标题的上一段/下一段；返回梗概与任务原文的 corpus_search/read 参数。最新仅指当前资料覆盖，不代表实时游戏版本。'
+export const NAVIGATION_DESCRIPTION = '导航终末地主线目录、当前资料覆盖的最新主线、版本/章节/进程及准确任务名；章名（如「帷幕下的天空」「临渊记」）返回该章全部进程。支持明确标题的上一段/下一段；返回梗概与任务原文的 corpus_search/read 参数。最新仅指当前资料覆盖，不代表实时游戏版本。'
 export const NAVIGATION_PARAMETERS = {
   type: 'object', additionalProperties: false,
   properties: {
@@ -120,6 +120,10 @@ function select(catalog, query) {
   const exact = exactChapters(catalog, query)
   const suffixed = !exact.length && target !== query ? exactChapters(catalog, target) : []
   if (exact.length || suffixed.length) return { mode: 'title', rows: exact.length ? exact : suffixed }
+  // The name of a whole chapter (「帷幕下的天空」, 第一章): every process of it, in order. The site's
+  // directory and the game name a process "chapter · process", which must be found here as well.
+  const named = chapterByName(catalog, query) ?? (target !== query ? chapterByName(catalog, target) : null)
+  if (named) return named
   if (/支线|角色任务/u.test(query)) throw fault('UNSUPPORTED_SCOPE', 'corpus_navigate 当前入口仅提供终末地主线导航；支线及角色任务请使用 corpus_search 检索，不会返回主线目录兜底')
   const versionMatch = /^(?:终末地\s*)?[vV]?(\d+\.\d+(?:\.\d+)?)(?:\s*版本)?\s*的?\s*(?:主线|剧情|主线剧情)?$/u.exec(query)
   const version = versionMatch ? catalog.versions.find((row) => row.version === versionMatch[1])
@@ -144,6 +148,26 @@ function select(catalog, query) {
       && (processNumber === null || row.process_number === processNumber)) : [] }
   }
   return { mode: 'title', rows: [], status: 'not_found', message: '当前目录未找到准确标题或可识别的版本/章节/进程；请先查看主线目录，不推断未映射内容。' }
+}
+
+/** Strips what readers put around a name: quotes, a leading 第N章, a trailing 章 / 篇 / 主线. */
+const bareName = (value) => titleKey(value).replace(/[《》“”"「」『』]/gu, '').replace(/^第?[0-9零一二三四五六七八九两十IVXivx]+章\s*[·:：\-—]?\s*/u, '')
+  .replace(/\s*(?:这一?章|篇章|章节|章|篇)$/u, '').trim()
+
+function chapterByName(catalog, query) {
+  const name = bareName(query)
+  if (!name) return null
+  const titled = catalog.chapters.filter((row) => row.chapter_title)
+  const whole = titled.filter((row) => bareName(row.chapter_title) === name)
+  if (whole.length) {
+    return { mode: 'chapter', rows: whole, chapter: { title: whole[0].chapter_title, label: whole[0].chapter_label ?? null, processes: whole.length },
+      message: `「${whole[0].chapter_title}」是${whole[0].chapter_label ?? '一章'}的章名，下面是它的全部 ${whole.length} 个进程，按源表顺序。` }
+  }
+  // "帷幕下的天空 · 碎裂大地", "帷幕下的天空碎裂大地": the chapter's name, then the process's.
+  const parts = name.split(/\s*[·・:：\-—/]\s*/u).filter(Boolean)
+  const combined = titled.filter((row) => (parts.length === 2 && bareName(row.chapter_title) === parts[0] && titleKey(row.title) === parts[1])
+    || name.replace(/\s+/gu, '') === `${bareName(row.chapter_title)}${titleKey(row.title)}`.replace(/\s+/gu, ''))
+  return combined.length ? { mode: 'title', rows: combined } : null
 }
 
 function exactChapters(catalog, query) {
@@ -277,7 +301,7 @@ export async function executeNavigation(store, raw, { allowedGames = ['arknights
       warnings, versions, ...(selection.version ? { version: versions.find((row) => row.version === selection.version.version),
         // The character stories that opened in that version (each: title, missions, opening time, evidence).
         character_episodes: (catalog.character_episodes || []).filter((row) => row.version === selection.version.version) } : {}),
-      ...(selection.anchor ? { anchor: selection.anchor } : {}), entries,
+      ...(selection.anchor ? { anchor: selection.anchor } : {}), ...(selection.chapter ? { chapter: selection.chapter } : {}), entries,
       ...(selection.message ? { message: selection.message } : {}) }
   } catch (error) {
     try { if (snapshot) assertCorpusVersion(store, snapshot) } catch (changed) { error = changed }
@@ -300,7 +324,7 @@ export function renderNavigation(args, value) {
     lines.push('目录按源表明确的章/进程 order 排列；任务数仅表示集合成员数量，不表示严格任务顺序。来源与任务分类证据见条目详情。')
     lines.push(`版本映射：${result.versions.map((row) => `${row.version}:${row.mapping_status}`).join('；').slice(0, 1200)}`)
     for (const row of result.entries) {
-      const label = row.chapter_label ? `${row.chapter_label}${row.process_label ? `·${row.process_label}` : ''}${row.version ? `（${row.version}）` : ''}`
+      const label = row.chapter_label ? `${row.chapter_label}${row.chapter_title ? `「${row.chapter_title}」` : ''}${row.process_label ? `·${row.process_label}` : ''}${row.version ? `（${row.version}）` : ''}`
         : `第${row.chapter_number}章${row.process_number === null ? '' : `·第${row.process_number}进程`}`
       const alias = row.aliases.length ? `（别名：${row.aliases.slice(0, 2).join('、').slice(0, 80)}）` : ''
       const line = `${label} ${row.title.slice(0, 160)}${alias} · ${row.collections.length}任务 [${row.availability.status}] collection_order=${row.collection_order}；corpus_navigate(${JSON.stringify({ query: row.id })})`
@@ -316,7 +340,7 @@ export function renderNavigation(args, value) {
   }
   for (const story of result.character_episodes || []) lines.push(`角色任务 ${story.title} · ${story.episode_title}（${story.opens ?? '开放时间未知'} 开放）：${(story.collection_names || []).join('、').slice(0, 200)}；corpus_search(${JSON.stringify({ games: ['endfield'], collection_names: (story.collection_names || []).slice(0, 6), resource_types: ['original_story'] })})`)
   for (const row of result.entries) {
-    lines.push(`${row.order}. ${row.title}（${row.chapter_label ? `${row.chapter_label}${row.process_label ? ` · ${row.process_label}` : ''}` : `第${row.chapter_number}章${row.process_number === null ? '' : ` · 第${row.process_number}进程`}`}；${row.version ? `版本 ${row.version}${row.version_title ? `「${row.version_title}」` : ''}${row.version_mapping_status === 'derived' ? '（推定）' : ''}` : '版本未映射'}）[${row.availability.status}]`)
+    lines.push(`${row.order}. ${row.title}（${row.chapter_label ? `${row.chapter_label}${row.chapter_title ? `「${row.chapter_title}」` : ''}${row.process_label ? ` · ${row.process_label}` : ''}` : `第${row.chapter_number}章${row.process_number === null ? '' : ` · 第${row.process_number}进程`}`}；${row.version ? `版本 ${row.version}${row.version_title ? `「${row.version_title}」` : ''}${row.version_mapping_status === 'derived' ? '（推定）' : ''}` : '版本未映射'}）[${row.availability.status}]`)
     const metadata = compactMissionMetadata(row.mission_metadata)
     const orderEvidence = compactEvidence(row.evidence)
     lines.push(`任务元数据：${metadata || '无'}${row.classification?.basis ? `；分类依据 ${row.classification.basis}` : ''}。${row.classification_note}`)
