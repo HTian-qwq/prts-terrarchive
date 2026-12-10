@@ -45,7 +45,7 @@
 `character_wiki` 角色 Wiki；`story_wiki` 活动 / 密录 Wiki；`character_activity_wiki` 角色在某活动中的 Wiki；
 `reviewed_wiki` 全部自建 Wiki；`terra_journey` 大地巡旅；`entity_profile` 实体资料；`reference` 时间线等引用资料。
 
-**终末地**：`original_story` 剧情原文；`archive` 官方档案；`knowledge` 整理资料；`wiki` Wiki；
+**终末地**：`original_story` 剧情原文；`activity_archive` 游戏内百科、物品说明、邮件与提示；`archive` 官方档案；`knowledge` 整理资料；`wiki` Wiki；
 `character_story` 角色故事；`timeline` 时间线；`entity_profile` 实体资料。
 可配合 `content_types` 区分对话、过场、广播、通讯、环境对话、SNS 等。
 
