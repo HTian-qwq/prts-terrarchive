@@ -8,7 +8,11 @@
  * - release: Arknights story_review_table start times (resources/arknights-story-review.json)
  * Top-level groups carry `section`: 'official' (game text, official publications) or 'compiled' (wiki and
  * reference material compiled by PRTS.chat); official sections come first.
- * - community: Endfield mainline catalog (resources/endfield-mainline.json)
+ * - official (Endfield main story): the game's chapter table, through resources/endfield-mainline.json
+ *   (bin/build-mainline-catalog.py); a catalog built from community lists is surfaced as 'community'
+ * - curated (Endfield fragments inside a mission): a hand-checked reading order carried by the corpus
+ *   (extensions.endfield.order with evidence 'manual'); fragments the corpus could only arrange by
+ *   default stay 'inferred'
  * - inferred: id / natural-title order where no source exists
  * - alphabetical: name lists (operators, entities…)
  */
@@ -318,8 +322,13 @@ function fragmentId(document) {
   return /\d/u.test(tail) ? tail : ''
 }
 
+/** "版本 1.2「春晓时」": the public version a process or a character story arrived with. */
+const versionLabel = (row) => row.version ? `版本 ${row.version}${row.version_title ? `「${row.version_title}」` : ''}` : ''
+/** The catalog's mission order: the game's chapter table, or (older catalogs) a community list. */
+const catalogOrder = (row) => row.mission_order_status === 'official_table_order' ? 'official' : 'community'
+
 function buildEndfield(tree, root, documents, { mainline }) {
-  const main = tree.group(root, 'main', '主线', { order: 'community', sequence: true, sort: 'given', section: 'official' })
+  const main = tree.group(root, 'main', '主线', { order: mainline.chapters.every(c => catalogOrder(c) === 'official') ? 'official' : 'community', sequence: true, sort: 'given', section: 'official' })
   const missionRoot = tree.group(root, 'missions', '任务', { order: 'inferred', sort: 'given', section: 'official' })
   const archive = tree.group(root, 'archive', '官方档案', { order: 'official', section: 'official' })
   const characters = tree.group(root, 'characters', '角色档案', { order: 'alphabetical', sort: 'name', section: 'official' })
@@ -350,26 +359,55 @@ function buildEndfield(tree, root, documents, { mainline }) {
     const index = END_FIELD_CONTENT_TYPE_ORDER.indexOf(clean(document.content_type))
     return index < 0 ? END_FIELD_CONTENT_TYPE_ORDER.length : index
   }
+  // Without a position from the corpus: by content type, then by id. Not a reading order.
+  const byTypeThenId = (a, b) => fragmentOrder(a) - fragmentOrder(b)
+    || naturalCompare(fragmentId(a), fragmentId(b))
+    || naturalCompare(a.source_story_id || a.display_title, b.source_story_id || b.display_title)
+    || naturalCompare(a.document_id, b.document_id)
+  /** A fragment's place inside its own mission, when the corpus carries a story order. */
+  const placeOf = (document, mission) => {
+    const order = document.extensions?.endfield?.order
+    return order && order.mission_id === mission ? order : null
+  }
   const addMission = (parent, id, title, extra = {}) => {
     const docs = missions.get(id)
     if (!docs) return null
     missions.delete(id)
-    const node = tree.group(parent, id, title || clean(docs[0].collection_name) || id, { order: 'inferred', sort: 'given', sortKey: id, ...extra })
-    docs.sort((a, b) => fragmentOrder(a) - fragmentOrder(b)
-      || naturalCompare(fragmentId(a), fragmentId(b))
-      || naturalCompare(a.source_story_id || a.display_title, b.source_story_id || b.display_title)
-      || naturalCompare(a.document_id, b.document_id))
-    for (const document of docs) tree.leaf(node, document, fragmentTitle(document))
+    const placed = docs.filter(document => placeOf(document, id))
+      .sort((a, b) => (Number(a.sequence_index) || 0) - (Number(b.sequence_index) || 0) || naturalCompare(a.document_id, b.document_id))
+    const unplaced = docs.filter(document => !placeOf(document, id)).sort(byTypeThenId)
+    // Only a hand-checked order is a reading order; a default arrangement is shown but not claimed.
+    const curated = placed.length > 0 && placed.every(document => placeOf(document, id).evidence === 'manual')
+    const node = tree.group(parent, id, title || clean(docs[0].collection_name) || id, { order: curated ? 'curated' : 'inferred', sort: 'given', sortKey: id, ...extra })
+    for (const document of placed) tree.leaf(node, document, fragmentTitle(document))
+    if (curated && unplaced.length) {
+      // Ambient lines and other fragments nothing places in the mission: kept apart from the reading order.
+      const aside = tree.group(node, 'unplaced', '未定位片段', { order: 'inferred', sort: 'given', subtitle: '环境对白等，没有先后依据' })
+      for (const document of unplaced) tree.leaf(aside, document, fragmentTitle(document))
+    } else {
+      for (const document of unplaced) tree.leaf(node, document, fragmentTitle(document))
+    }
     return node
   }
 
   for (const chapter of [...mainline.chapters].sort((a, b) => a.order - b.order)) {
     const chapterNode = tree.group(main, chapter.id, [chapter.chapter_title, chapter.title].filter(Boolean).join(' · '),
-      { order: 'community', sequence: true, sort: 'given', subtitle: chapter.version ? `版本 ${chapter.version}` : '' })
+      { order: catalogOrder(chapter), sequence: true, sort: 'given',
+        // "第二章 进程Ⅲ · 版本 1.1「新潮起，故渊离」": the game's own numbering, then the version that brought it
+        subtitle: [[chapter.chapter_label, chapter.process_label].filter(Boolean).join(' '), versionLabel(chapter)].filter(Boolean).join(' · ') })
     const ordered = [...(chapter.missions || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     // Missions follow the community order; fragments inside a mission stay 'inferred'.
     for (const mission of ordered) addMission(chapterNode, mission.id, mission.name)
     for (const mission of chapter.unresolved_missions || []) addMission(chapterNode, mission.id ?? mission, mission.name)
+  }
+  // Character stories as the mission log groups them (the chapter table's character episodes), in the order they opened.
+  for (const story of mainline.character_episodes || []) {
+    if (!(story.missions || []).some(mission => missions.has(mission.id))) continue
+    const group = tree.group(missionRoot, 'character', '干员个人任务', { order: 'release', sequence: true, sort: 'given' })
+    const node = tree.group(group, story.id, [story.title, story.episode_title].filter(Boolean).join(' · '),
+      { order: story.source === 'game_asset' ? 'official' : 'inferred', sequence: true, sort: 'given',
+        subtitle: [story.episode_label, versionLabel(story)].filter(Boolean).join(' · ') })
+    for (const mission of story.missions) addMission(node, mission.id, mission.name)
   }
   const metadata = new Map((mainline.mission_metadata || []).map(m => [m.id, m]))
   for (const id of [...missions.keys()].sort(naturalCompare)) {

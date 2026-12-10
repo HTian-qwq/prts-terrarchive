@@ -153,3 +153,71 @@ test('official text comes before compiled material; the wikis mirror the officia
   assert.deepEqual(titles(browseNode(store, { node: 'ak/wiki-characters/operators/char_002_amiya' }, options)), ['角色总览', '名称与别名', '活动 · 骑兵与猎人'],
     'a character\'s notes are named by what they are, not told apart by ids')
 })
+
+test('Endfield processes and character stories carry the game numbering and the version that brought them', () => {
+  const documents = [
+    efFragment('e7m1', '意外来袭', 'dlg_e7m1_1', 'dialogue', 1, '对话'),
+    efFragment('c27m1', '风平水不静', 'dlg_c27m1_1', 'dialogue', 1, '对话'),
+    efFragment('c28m2', '公爵与宝物', 'dlg_c28m2_1', 'dialogue', 1, '对话'),
+    efFragment('c28m1', '跟着红色的影子', 'dlg_c28m1_1', 'dialogue', 1, '对话'),
+    efFragment('c99m1', '未归入篇章的任务', 'dlg_c99m1_1', 'dialogue', 1, '对话'),
+  ]
+  const resources = { ...RESOURCES, mainline: {
+    chapters: [{ id: 'chapter2-process3', order: 8, chapter_title: '临渊记', title: '阋墙', chapter_label: '第二章', process_label: '进程Ⅲ',
+      version: '1.1', version_title: '新潮起，故渊离', mission_order_status: 'official_table_order',
+      missions: [{ id: 'e7m1', name: '意外来袭', order: 1 }, { id: 'c27m1', name: '风平水不静', order: 2 }] }],
+    character_episodes: [
+      { id: 'chr_0028_wulfa_e1', title: '洛茜', episode_label: '篇章Ⅰ', episode_title: '红骑士', version: '1.1', version_title: '新潮起，故渊离', source: 'game_asset',
+        missions: [{ id: 'c28m1', name: '跟着红色的影子', order: 1 }, { id: 'c28m2', name: '公爵与宝物', order: 2 }] },
+      { id: 'chr_0031_mifu_e1', title: '弭弗', episode_label: '篇章Ⅰ', episode_title: '以拳问心', version: '1.3', missions: [{ id: 'c31m1', name: '疑云', order: 1 }] }],
+    mission_metadata: [] } }
+  const store = makeStore('v-ef', documents)
+  const scoped = { resources }
+  const main = browseNode(store, { node: 'ef/main' }, scoped)
+  assert.equal(main.node.order, 'official', 'the order is the chapter table\'s')
+  assert.deepEqual(main.items.map(item => [item.title, item.subtitle]), [['临渊记 · 阋墙', '第二章 进程Ⅲ · 版本 1.1「新潮起，故渊离」']])
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/main/chapter2-process3' }, scoped)), ['意外来袭', '风平水不静'], 'a character-linked mission stays in its process')
+  const characters = browseNode(store, { node: 'ef/missions/character' }, scoped)
+  assert.deepEqual(characters.items.map(item => [item.title, item.subtitle ?? '']), [['洛茜 · 红骑士', '篇章Ⅰ · 版本 1.1「新潮起，故渊离」'], ['未归入篇章的任务', '']],
+    'stories first, in the order they opened; a story without installed text is not listed; other character missions follow')
+  assert.deepEqual(titles(browseNode(store, { node: 'ef/missions/character/chr_0028_wulfa_e1' }, scoped)), ['跟着红色的影子', '公爵与宝物'], 'missions in the table\'s order')
+})
+
+test('Endfield fragments follow the corpus story order; only a hand-checked order is called curated', () => {
+  const placed = (collection, source, content, kindLabel, sequence, evidence) => ({
+    ...efFragment(collection, '任务', source, content, 1, kindLabel), sequence_index: sequence,
+    extensions: { endfield: { scene: 1, order: { mission_id: collection, step: sequence, evidence } } },
+  })
+  const documents = [
+    // Curated mission: radio, then cutscene, then dialogue — the reverse of the content-type order.
+    placed('e1m1', 'dlg_e1m1_1', 'dialogue', '对话', 3, 'manual'),
+    placed('e1m1', 'cutscene_e1m1_1', 'cutscene', '过场', 2, 'manual'),
+    placed('e1m1', 'radio_e1m1_1', 'radio', '无线电', 1, 'manual'),
+    { ...efFragment('e1m1', '任务', 'env_e1m1_1', 'ambient', 1, '环境对话'), sequence_index: 4 },
+    // A mission the corpus could only arrange by default.
+    placed('e11m1', 'dlg_e11m1_1', 'dialogue', '对话', 2, 'default'),
+    placed('e11m1', 'radio_e11m1_1', 'radio', '无线电', 1, 'source'),
+    { ...efFragment('e11m1', '任务', 'env_e11m1_1', 'ambient', 1, '环境对话'), sequence_index: 3 },
+  ]
+  const resources = { ...RESOURCES, mainline: { chapters: [{ id: 'c1', order: 1, title: '章', missions: [
+    { id: 'e1m1', name: '基地解围', order: 1 }, { id: 'e11m1', name: '长风破浪', order: 2 }] }], mission_metadata: [] } }
+  const store = makeStore('order-v1', documents)
+  const scoped = { resources }
+  const sources = (node) => titles(browseNode(store, { node }, scoped))
+
+  const curated = browseNode(store, { node: 'ef/main/c1/e1m1' }, scoped)
+  assert.equal(curated.node.order, 'curated')
+  assert.deepEqual(sources('ef/main/c1/e1m1'), ['无线电 1', '过场 1', '对话 1', '未定位片段'],
+    'the reading order, then the fragments nothing places, kept apart')
+  assert.equal(browseNode(store, { node: 'ef/main/c1/e1m1/unplaced' }, scoped).node.order, 'inferred')
+  assert.deepEqual(sources('ef/main/c1/e1m1/unplaced'), ['环境对话 1'])
+
+  const arranged = browseNode(store, { node: 'ef/main/c1/e11m1' }, scoped)
+  assert.equal(arranged.node.order, 'inferred', 'a default arrangement is not claimed as a reading order')
+  assert.deepEqual(sources('ef/main/c1/e11m1'), ['无线电 1', '对话 1', '环境对话 1'])
+
+  const located = locateDocument(store, 'endfield:story:cutscene_e1m1_1', scoped)
+  assert.equal(located.order, 'curated')
+  assert.equal(located.previous.document_id, 'endfield:story:radio_e1m1_1')
+  assert.equal(located.next.document_id, 'endfield:story:dlg_e1m1_1')
+})

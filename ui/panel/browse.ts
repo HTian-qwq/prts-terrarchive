@@ -30,7 +30,8 @@ export interface BrowsePageOptions {
 }
 
 export const ORDER_LABELS: Record<string, string> = {
-  official: '官方顺序', release: '按上线时间', community: '社区整理顺序', inferred: '顺序为推断', alphabetical: '按名称排列',
+  official: '官方顺序', release: '按上线时间', community: '社区整理顺序', curated: '人工校对顺序',
+  inferred: '顺序为推断', alphabetical: '按名称排列',
 };
 const SECTION_ICONS: Record<string, string> = {
   'ak/main': ICONS.story, 'ak/side': ICONS.story, 'ak/mini': ICONS.story, 'ak/other': ICONS.story, 'ak/memory': ICONS.character,
