@@ -389,7 +389,9 @@ function buildEndfield(tree, root, documents, { mainline }) {
   const shelve = (document, shelf) => {
     let parent = sections[ENDFIELD_SHELF_SECTIONS[shelf.family]]
     for (const group of Array.isArray(shelf.groups) ? shelf.groups : []) {
-      parent = tree.group(parent, group.id, clean(group.title) || clean(group.id), { order: 'inferred', ...(Number.isFinite(group.order) ? { seq: group.order } : {}) })
+      // The encyclopedia's groups and the item types list their pages in the game's own order.
+      parent = tree.group(parent, group.id, clean(group.title) || clean(group.id),
+        { order: ['encyclopedia', 'item'].includes(shelf.family) ? 'official' : 'inferred', ...(Number.isFinite(group.order) ? { seq: group.order } : {}) })
     }
     if (shelf.collection) return shelvedCollections.set(document.collection_id, parent)
     // A page of its own (an encyclopedia entry, an item, a mail): listed by its name.
