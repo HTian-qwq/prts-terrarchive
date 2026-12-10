@@ -317,3 +317,29 @@ test('result supports JSON and standard text content with mapping evidence and a
   assert.match(content[0].text, /待核验公告/u)
   assert.match(renderNavigation({ error: { code: 'INVALID_REQUEST', message: 'bad args' } })[0].text, /INVALID_REQUEST: bad args/u)
 })
+
+test('a version the game data shows without a new process answers with its character stories', async (t) => {
+  const value = catalog()
+  {
+    value.versions.find((row) => row.version === '1.7').mapping_status = 'no_new_main_process'
+    value.versions.find((row) => row.version === '1.7').starts = '2026-11-24 18:00 (UTC+8)'
+    value.chapters.find((row) => row.id === 'c2p8').chapter_label = '第二章'
+    value.chapters.find((row) => row.id === 'c2p8').process_label = '进程VIII'
+    value.chapters.find((row) => row.id === 'c2p8').version_title = '丹青渡'
+    value.character_episodes = [
+      { id: 'chr_0040_sweetpie_e1', title: '小刻', episode_title: '蜜饼是我的祈愿', version: '1.7', opens: '2026-11-24 18:00 (UTC+8)', collection_names: ['彩蕈蜜境·奇遇'] },
+      { id: 'chr_0037_minghe_e1', title: '夜明河', episode_title: '归野', version: '1.6', opens: '2026-11-05 12:00 (UTC+8)', collection_names: ['拨草'] }]
+  }
+  const store = await fixture(t, value)
+  const quiet = await executeNavigation(store, { query: '1.7主线' })
+  assert.equal(quiet.status, 'ok', 'not a gap in the catalog')
+  assert.deepEqual(ids(quiet), [])
+  assert.match(quiet.message, /没有新增主线进程/u)
+  assert.deepEqual(quiet.character_episodes.map((row) => row.id), ['chr_0040_sweetpie_e1'])
+  const text = renderNavigation(quiet)[0].text
+  assert.match(text, /版本 1\.7 .*2026-11-24 18:00/u)
+  assert.match(text, /角色任务 小刻 · 蜜饼是我的祈愿（2026-11-24 18:00 \(UTC\+8\) 开放）：彩蕈蜜境·奇遇/u)
+  const brought = await executeNavigation(store, { query: '1.6主线' })
+  assert.deepEqual(brought.character_episodes.map((row) => row.id), ['chr_0037_minghe_e1'])
+  assert.match(renderNavigation(brought)[0].text, /Crossing（第二章 · 进程VIII；版本 1\.6「丹青渡」）/u)
+})

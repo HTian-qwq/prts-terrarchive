@@ -1,172 +1,218 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "source_game_version": "1.7.2_12026241-3",
   "versions": [
     {
       "version": "1.0",
       "title": "零号委托",
-      "chapter_ids": [],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "unknown",
-      "evidence": [
-        {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        }
-      ]
+      "title_source": "fixed: the first version has no announcing check-in in the tables",
+      "starts": null,
+      "start_source": null,
+      "chapter_ids": [
+        "chapter0-process0",
+        "chapter1-process1",
+        "chapter1-process2",
+        "chapter1-process3",
+        "chapter1-process4",
+        "chapter2-process1",
+        "chapter2-process2"
+      ],
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0006_wolfgd_e1",
+        "chr_0016_laevat_e1",
+        "chr_0017_yvonne_e1",
+        "chr_0013_aglina_e1"
+      ],
+      "mapping_status": "game_data",
+      "evidence": []
     },
     {
       "version": "1.1",
       "title": "新潮起，故渊离",
+      "title_source": "ActivityTable.activity_checkin_v1d0_end.desc",
+      "starts": "2026-03-11 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_003 (ActivityGuideQingbozhai_V1d1)",
       "chapter_ids": [
         "chapter2-process3"
       ],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "official_supported",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0028_wulfa_e1"
+      ],
+      "mapping_status": "game_data",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        },
-        {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/8907",
-          "claim": "Main Mission available up to Chapter II Process 3; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d0_end",
+          "claim": "「新潮起，故渊离」版本即将开放"
         }
       ]
     },
     {
       "version": "1.2",
       "title": "春晓时",
+      "title_source": "ActivityTable.activity_checkin_v1d1_end.desc",
+      "starts": "2026-04-16 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_004 (ActivityGuideShoudun_V1d2)",
       "chapter_ids": [
         "chapter2-process4",
         "chapter2-process5",
         "chapter2-process6"
       ],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "derived_between_official_boundaries",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [],
+      "mapping_status": "derived",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        },
-        {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/0751",
-          "claim": "Main Mission available up to Chapter II Process 6; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
-        },
-        {
-          "kind": "derivation",
-          "urls": [
-            "https://endfield.gryphline.com/en-us/news/8907",
-            "https://endfield.gryphline.com/en-us/news/0751"
-          ],
-          "claim": "Previous confirmed endpoint III, current endpoint VI: IV-VI are the intervening main-story units; version titles/numbers follow user confirmation."
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d1_end",
+          "claim": "「春晓时」版本即将开放"
         }
       ]
     },
     {
       "version": "1.3",
       "title": "寻遗散记",
+      "title_source": "ActivityTable.activity_checkin_v1d2_end.desc",
+      "starts": "2026-06-04 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_006 (ActivityGuideZhujiangu_V1d3)",
       "chapter_ids": [],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "unknown",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0031_mifu_e1",
+        "chr_0033_camille_e1"
+      ],
+      "mapping_status": "no_new_main_process",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d2_end",
+          "claim": "「寻遗散记」版本即将开放"
+        },
+        {
+          "kind": "derivation",
+          "claim": "no process is bounded to this version; its guides name no main-story process; client 1.3 adds no process over the previous exported client"
         }
       ]
     },
     {
       "version": "1.4",
       "title": "向渊行",
+      "title_source": "ActivityTable.activity_checkin_v1d3_end.desc",
+      "starts": "2026-07-15 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_008 (ActivityGuideNorthPreserve_V1d4)",
       "chapter_ids": [
         "chapter2-process7"
       ],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "official_supported",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0035_liino_e1"
+      ],
+      "mapping_status": "game_data",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        },
-        {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/5200",
-          "claim": "Main Mission available up to Chapter II Process 7; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d3_end",
+          "claim": "「向渊行」版本即将开放"
         }
       ]
     },
     {
       "version": "1.5",
       "title": "雪凇幽梦",
+      "title_source": "ActivityTable.activity_checkin_v1d4_end.desc",
+      "starts": "2026-09-01 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_009 (ActivityGuideCedarForest_V1d5)",
       "chapter_ids": [],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "unknown",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0034_typhoea_e1"
+      ],
+      "mapping_status": "no_new_main_process",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d4_end",
+          "claim": "「雪凇幽梦」版本即将开放"
+        },
+        {
+          "kind": "derivation",
+          "claim": "no process is bounded to this version; its guides name no main-story process; client 1.5 adds no process over the previous exported client"
         }
       ]
     },
     {
       "version": "1.6",
       "title": "丹青渡",
+      "title_source": "ActivityTable.activity_checkin_v1d5_end.desc",
+      "starts": "2026-10-14 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_010 (ActivityGuidePicture_v1d6)",
       "chapter_ids": [
         "chapter2-process8"
       ],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "community_supported",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0037_minghe_e1"
+      ],
+      "mapping_status": "game_data",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        },
-        {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Sanctuary_of_Ink?oldid=65256",
-          "claim": "version 1.6, Chinese 丹青渡, Main Mission up to Chapter II Process VIII"
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d5_end",
+          "claim": "「丹青渡」版本即将开放"
         }
       ]
     },
     {
       "version": "1.7",
       "title": "穿越甚大蘑境与你相逢",
+      "title_source": "ActivityTable.activity_checkin_v1d6_end.desc",
+      "starts": "2026-11-24 18:00 (UTC+8)",
+      "start_source": "TimeRangeTable open time of version guide activity_map02_guide_011 (ActivityGuidePicture_V1d7)",
       "chapter_ids": [],
-      "chapter_ids_semantics": "new main-story navigation units, not cumulative availability",
-      "mapping_status": "no_new_main_story_in_assets",
+      "chapter_ids_semantics": "main-story processes this version brought, not cumulative availability",
+      "character_episode_ids": [
+        "chr_0040_sweetpie_e1"
+      ],
+      "mapping_status": "no_new_main_process",
       "evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "game_table",
+          "table": "ActivityTable",
+          "id": "activity_checkin_v1d6_end",
+          "claim": "「穿越甚大蘑境与你相逢」版本即将开放"
         },
         {
-          "kind": "press",
-          "url": "https://news.17173.com/content/11262026/111039612.shtml",
-          "claim": "version 1.7 「穿越甚大蘑境与你相逢」 opened 2026-11-25: new operator 小刻, new area 旧水坝, new event; no new main-story process announced"
-        },
-        {
-          "kind": "asset_delta",
-          "claim": "1.7.2_12026241-3 MissionRuntimeAsset/task index contain no main-story series beyond e12; 1.6.3→1.7.2 story delta adds no e-series story"
+          "kind": "derivation",
+          "claim": "no process is bounded to this version; its guides name no main-story process; client 1.7 adds no process over the previous exported client"
         }
       ]
     }
   ],
   "chapters": [
     {
-      "id": "chapter1-process0",
-      "title": "序章",
+      "id": "chapter0-process0",
+      "episode_id": "main_e0",
+      "title": "硬启动",
       "aliases": [
-        "N/A",
+        "Force Start",
+        "序章",
         "进程·冷启动"
       ],
-      "title_status": "display_alias",
-      "title_en": "N/A",
-      "chapter_number": 1,
-      "chapter_title": "帷幕下的天空",
-      "process_number": 0,
+      "title_status": "game_text",
+      "title_en": "Force Start",
+      "chapter_number": 0,
+      "chapter_label": "序章",
+      "chapter_title": "跳秒",
+      "process_number": null,
+      "process_label": "",
       "order": 1,
       "collection_names": [
         "进程·冷启动",
@@ -225,51 +271,69 @@
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
+      "version": "1.0",
       "missions": [
         {
           "id": "e0m0",
           "name": "进程·冷启动",
           "english_name": "Process: Cold Start",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e0m2",
           "name": "进程·复苏",
           "english_name": "Process: Awakening",
-          "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e0.asset",
+          "bundle": "Data/Bundles/Windows/main/2ff30bf4cdf85169629258eb.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "order",
+          "claim": "bounded to one version by the neighbouring processes and the mission snapshots"
         }
       ]
     },
     {
       "id": "chapter1-process1",
+      "episode_id": "main_e1",
       "title": "碎裂大地",
       "aliases": [
         "The Broken Lands",
-        "基地解围",
-        "碎裂大地"
+        "基地解围"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "The Broken Lands",
       "chapter_number": 1,
+      "chapter_label": "第一章",
       "chapter_title": "帷幕下的天空",
       "process_number": 1,
+      "process_label": "进程Ⅰ",
       "order": 2,
       "collection_names": [
         "基地解围",
@@ -436,99 +500,122 @@
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
+      "version": "1.0",
       "missions": [
         {
           "id": "e1m1",
           "name": "基地解围",
           "english_name": "Break the Siege",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m2",
           "name": "谷地重启",
           "english_name": "Valley Reboot",
           "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m3",
           "name": "重整旗鼓",
           "english_name": "Rally and Unite",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m4",
           "name": "西行入谷",
           "english_name": "Westward into the Vale",
           "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m5",
           "name": "庇护之所",
           "english_name": "Secure Sanctuary",
           "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m6",
           "name": "建立据点",
           "english_name": "Building an Outpost",
           "order": 6,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m7",
           "name": "踏破雾火",
           "english_name": "Through the Haze",
           "order": 7,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e1m8",
           "name": "要塞决战",
           "english_name": "Fort Showdown",
           "order": 8,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/c1286e60e0fd0544030d52c9.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "order",
+          "claim": "bounded to one version by the neighbouring processes and the mission snapshots"
         }
       ]
     },
     {
       "id": "chapter1-process2",
+      "episode_id": "main_e2",
       "title": "浊色天幕",
       "aliases": [
-        "The Turbid Heavens",
-        "基地解围",
-        "浊色天幕"
+        "The Turbid Heavens"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "The Turbid Heavens",
       "chapter_number": 1,
+      "chapter_label": "第一章",
       "chapter_title": "帷幕下的天空",
       "process_number": 2,
+      "process_label": "进程Ⅱ",
       "order": 3,
       "collection_names": [
         "开拓前路",
@@ -560,6 +647,23 @@
           "name_alias_of": null
         },
         {
+          "id": "e1m9d5",
+          "name": "准备工作",
+          "english_name": "Work Preparation",
+          "mission_type": 4,
+          "chapter_bitmask": 1,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e1m9d5.json",
+          "name_key": "e1m9d5_name",
+          "export_type": "e",
+          "export_series": "e1",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": null
+        },
+        {
           "id": "e1m10",
           "name": "修缮进展",
           "english_name": "Maintenance Progress",
@@ -580,68 +684,86 @@
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          4
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
+      "version": "1.0",
       "missions": [
         {
           "id": "e1m9",
           "name": "开拓前路",
           "english_name": "Paving the Way",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e1m9d5",
+          "name": "准备工作",
+          "english_name": "Work Preparation",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         },
         {
           "id": "e1m10",
           "name": "修缮进展",
           "english_name": "Maintenance Progress",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         }
       ],
-      "unresolved_missions": [
-        {
-          "order": 2,
-          "english_name": "Work Preparation",
-          "candidate_ids": [
-            "e1m9d5",
-            "e5m0d5"
-          ],
-          "reason": "ambiguous_name"
-        }
-      ],
-      "mission_order_status": "community_explicit_order",
+      "unresolved_missions": [],
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e2.asset",
+          "bundle": "Data/Bundles/Windows/main/dc1d8fb889163189b02aafaf.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "order",
+          "claim": "bounded to one version by the neighbouring processes and the mission snapshots"
         }
       ]
     },
     {
       "id": "chapter1-process3",
+      "episode_id": "main_e3",
       "title": "登途之路",
       "aliases": [
         "Path of Ascension",
-        "再度启程",
-        "登途之路"
+        "再度启程"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Path of Ascension",
       "chapter_number": 1,
+      "chapter_label": "第一章",
       "chapter_title": "帷幕下的天空",
       "process_number": 3,
+      "process_label": "进程Ⅲ",
       "order": 4,
       "collection_names": [
         "再度启程",
@@ -844,116 +966,143 @@
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
+      "version": "1.0",
       "missions": [
         {
           "id": "e2m1",
           "name": "再度启程",
           "english_name": "The Mission Continues",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m2",
           "name": "穿越研究园",
           "english_name": "Cross the Science Park",
           "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m3",
           "name": "推开园门",
           "english_name": "Park Way Party",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m4",
           "name": "园区穿行",
           "english_name": "Walk in the Park",
           "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m5",
           "name": "诡楼寻踪",
           "english_name": "Mystery in the Building",
           "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m5d5",
           "name": "山道下行",
           "english_name": "Down the Hill",
           "order": 6,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m6",
           "name": "矿脉断章",
           "english_name": "Shattered Veins",
           "order": 7,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m7",
           "name": "踏足矿脉",
           "english_name": "Lodespring Crossing",
           "order": 8,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m8",
           "name": "世代摇篮",
           "english_name": "Cradle of the Ages",
           "order": 9,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e2m8d5",
           "name": "临战休整",
           "english_name": "Eve of Battle",
           "order": 10,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e3.asset",
+          "bundle": "Data/Bundles/Windows/main/a59a68e8d0e4fa48f32fd54f.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "order",
+          "claim": "bounded to one version by the neighbouring processes and the mission snapshots"
         }
       ]
     },
     {
       "id": "chapter1-process4",
+      "episode_id": "main_e4",
       "title": "余火狼烟",
       "aliases": [
         "Smoking Embers",
         "初入终局",
         "神秘信号",
-        "余火狼烟"
+        "准备工作"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Smoking Embers",
       "chapter_number": 1,
+      "chapter_label": "第一章",
       "chapter_title": "帷幕下的天空",
       "process_number": 4,
+      "process_label": "进程Ⅳ",
       "order": 5,
       "collection_names": [
         "初入终局",
@@ -963,16 +1112,19 @@
         "未熄火种",
         "余波暂平",
         "神秘信号",
-        "四方会议"
+        "四方会议",
+        "准备工作"
       ],
       "summary_title": "初入终局 · 剧情总结",
       "summary_titles": [
         "初入终局 · 剧情总结",
-        "神秘信号 · 剧情总结"
+        "神秘信号 · 剧情总结",
+        "准备工作 · 剧情总结"
       ],
       "summary_series": [
         "e3",
-        "e4"
+        "e4",
+        "e5"
       ],
       "mission_metadata": [
         {
@@ -1110,133 +1262,177 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e5m0d5",
+          "name": "准备工作",
+          "english_name": "Work Preparation",
+          "mission_type": 4,
+          "chapter_bitmask": 0,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e5m0d5.json",
+          "name_key": "e5m0d5_name",
+          "export_type": "e",
+          "export_series": "e5",
+          "export_level": "summarize",
+          "has_local_story": true,
+          "char_linked": false,
+          "name_alias_of": null
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          4
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
+      "version": "1.0",
       "missions": [
         {
           "id": "e3m1",
           "name": "初入终局",
           "english_name": "Entering the Endgame",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e3m2",
           "name": "酝酿反击",
           "english_name": "Counterstrike Brewing",
           "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e3m3",
           "name": "烙铁灼痕",
           "english_name": "Scaldings of Utjug",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e3m4",
           "name": "前线奔袭",
           "english_name": "Frontline Rush",
           "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e3m5",
           "name": "未熄火种",
           "english_name": "Undying Cinders",
           "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e3m6",
           "name": "余波暂平",
           "english_name": "Temporary Peace",
           "order": 6,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e4m1",
           "name": "神秘信号",
           "english_name": "Mysterious Signal",
           "order": 7,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e4m1d5",
           "name": "四方会议",
           "english_name": "Conference of the Four",
           "order": 8,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
-        }
-      ],
-      "unresolved_missions": [
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
         {
-          "order": 9,
+          "id": "e5m0d5",
+          "name": "准备工作",
           "english_name": "Work Preparation",
-          "candidate_ids": [
-            "e1m9d5",
-            "e5m0d5"
-          ],
-          "reason": "ambiguous_name"
+          "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         }
       ],
-      "mission_order_status": "community_explicit_order",
+      "unresolved_missions": [],
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e4.asset",
+          "bundle": "Data/Bundles/Windows/main/8ebdbf7817c6fcc076976365.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "order",
+          "claim": "bounded to one version by the neighbouring processes and the mission snapshots"
         }
       ]
     },
     {
       "id": "chapter2-process1",
+      "episode_id": "main_e5",
       "title": "迷津",
       "aliases": [
         "Lost in the Marsh",
-        "准备工作",
-        "迷津"
+        "惊鸿一瞥"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Lost in the Marsh",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 1,
+      "process_label": "进程Ⅰ",
       "order": 6,
       "collection_names": [
         "初探武陵",
         "误入清波寨",
-        "前往武陵城"
+        "前往武陵城",
+        "惊鸿一瞥"
       ],
       "summary_title": "准备工作 · 剧情总结",
       "summary_titles": [
-        "准备工作 · 剧情总结"
+        "准备工作 · 剧情总结",
+        "惊鸿一瞥 · 剧情总结"
       ],
       "summary_series": [
-        "e5"
+        "e5",
+        "e6"
       ],
       "mission_metadata": [
         {
@@ -1274,6 +1470,23 @@
           "name_alias_of": null
         },
         {
+          "id": "e5m2d5",
+          "name": "初探武陵",
+          "english_name": "Arrival at Wuling",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e5m2d5.json",
+          "name_key": "e5m1_name",
+          "export_type": "e",
+          "export_series": "e5",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e5m1"
+        },
+        {
           "id": "e5m3",
           "name": "前往武陵城",
           "english_name": "Destination Wuling",
@@ -1289,87 +1502,7 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
-        }
-      ],
-      "classification": {
-        "basis": "MissionRuntimeAsset.missionType",
-        "game_mission_types": [
-          0
-        ],
-        "export_types": [
-          "e"
-        ],
-        "char_linked_mission_ids": []
-      },
-      "collection_order": "community_explicit_order",
-      "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
-      "missions": [
-        {
-          "id": "e5m1",
-          "name": "初探武陵",
-          "english_name": "Arrival at Wuling",
-          "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
         },
-        {
-          "id": "e5m2",
-          "name": "误入清波寨",
-          "english_name": "Stumbling Into Qingbo Stockade",
-          "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
-        },
-        {
-          "id": "e5m3",
-          "name": "前往武陵城",
-          "english_name": "Destination Wuling",
-          "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
-        }
-      ],
-      "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
-      "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
-      "evidence": [
-        {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
-        }
-      ]
-    },
-    {
-      "id": "chapter2-process2",
-      "title": "理水",
-      "aliases": [
-        "The Way of Water",
-        "惊鸿一瞥",
-        "理水"
-      ],
-      "title_status": "localized_community_process_title",
-      "title_en": "The Way of Water",
-      "chapter_number": 2,
-      "chapter_title": "临渊记",
-      "process_number": 2,
-      "order": 7,
-      "collection_names": [
-        "惊鸿一瞥",
-        "东风就绪",
-        "穆如清风",
-        "潮涌汹汹",
-        "无患之患"
-      ],
-      "summary_title": "惊鸿一瞥 · 剧情总结",
-      "summary_titles": [
-        "惊鸿一瞥 · 剧情总结"
-      ],
-      "summary_series": [
-        "e6"
-      ],
-      "mission_metadata": [
         {
           "id": "e6m1",
           "name": "惊鸿一瞥",
@@ -1387,6 +1520,148 @@
           "char_linked": false,
           "name_alias_of": null
         },
+        {
+          "id": "e6m1d5",
+          "name": "惊鸿一瞥",
+          "english_name": "A Glance of Astonishment",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e6m1d5.json",
+          "name_key": "e6m1_name",
+          "export_type": "e",
+          "export_series": "e6",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e6m1"
+        }
+      ],
+      "classification": {
+        "basis": "MissionRuntimeAsset.missionType",
+        "game_mission_types": [
+          0,
+          9
+        ],
+        "export_types": [
+          "e"
+        ],
+        "char_linked_mission_ids": []
+      },
+      "collection_order": "official_table_order",
+      "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
+      "version": "1.0",
+      "missions": [
+        {
+          "id": "e5m1",
+          "name": "初探武陵",
+          "english_name": "Arrival at Wuling",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e5m2",
+          "name": "误入清波寨",
+          "english_name": "Stumbling Into Qingbo Stockade",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e5m2d5",
+          "name": "初探武陵",
+          "english_name": "Arrival at Wuling",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e5m3",
+          "name": "前往武陵城",
+          "english_name": "Destination Wuling",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e6m1",
+          "name": "惊鸿一瞥",
+          "english_name": "A Glance of Astonishment",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e6m1d5",
+          "name": "惊鸿一瞥",
+          "english_name": "A Glance of Astonishment",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        }
+      ],
+      "unresolved_missions": [],
+      "mission_order_status": "official_table_order",
+      "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e5.asset",
+          "bundle": "Data/Bundles/Windows/main/2e823660a8462c4ec083079d.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "order",
+          "claim": "bounded to one version by the neighbouring processes and the mission snapshots"
+        }
+      ]
+    },
+    {
+      "id": "chapter2-process2",
+      "episode_id": "main_e6",
+      "title": "理水",
+      "aliases": [
+        "The Way of Water"
+      ],
+      "title_status": "game_text",
+      "title_en": "The Way of Water",
+      "chapter_number": 2,
+      "chapter_label": "第二章",
+      "chapter_title": "临渊记",
+      "process_number": 2,
+      "process_label": "进程Ⅱ",
+      "order": 7,
+      "collection_names": [
+        "东风就绪",
+        "穆如清风",
+        "潮涌汹汹",
+        "无患之患"
+      ],
+      "summary_title": "惊鸿一瞥 · 剧情总结",
+      "summary_titles": [
+        "惊鸿一瞥 · 剧情总结"
+      ],
+      "summary_series": [
+        "e6"
+      ],
+      "mission_metadata": [
         {
           "id": "e6m2",
           "name": "东风就绪",
@@ -1422,6 +1697,23 @@
           "name_alias_of": null
         },
         {
+          "id": "e6m3d5",
+          "name": "穆如清风",
+          "english_name": "Of Grace and Gentle Might",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e6m3d5.json",
+          "name_key": "e6m3_name",
+          "export_type": "e",
+          "export_series": "e6",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e6m3"
+        },
+        {
           "id": "e6m4",
           "name": "潮涌汹汹",
           "english_name": "The Surging Tide",
@@ -1454,88 +1746,140 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e6m5d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e6m5d5.json",
+          "name_key": "e6m5d5_name",
+          "export_type": "e",
+          "export_series": "e6",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": null
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          9
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
-      "version": null,
+      "version": "1.0",
       "missions": [
-        {
-          "id": "e6m1",
-          "name": "惊鸿一瞥",
-          "english_name": "A Glance of Astonishment",
-          "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
-        },
         {
           "id": "e6m2",
           "name": "东风就绪",
           "english_name": "Ready the Easterlies",
-          "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e6m3",
           "name": "穆如清风",
           "english_name": "Of Grace and Gentle Might",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e6m3d5",
+          "name": "穆如清风",
+          "english_name": "Of Grace and Gentle Might",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         },
         {
           "id": "e6m4",
           "name": "潮涌汹汹",
           "english_name": "The Surging Tide",
           "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e6m5",
           "name": "无患之患",
           "english_name": "Where Danger Sleeps",
           "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e6m5d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e6.asset",
+          "bundle": "Data/Bundles/Windows/main/e32aca11fa12f9e7bd2259d8.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
+        }
+      ],
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
+        },
+        {
+          "kind": "version_guide",
+          "table": "ActivityVersionGuideStageTable",
+          "id": "activity_guide_wuling",
+          "prefab": "ActivityGuideWuling",
+          "opens": "2026-02-07 12:00 (UTC+8)",
+          "claim": "烟光武陵（1.0，by open time）：完成主线任务：第二章 - 进程Ⅱ - 穆如清风"
         }
       ]
     },
     {
       "id": "chapter2-process3",
+      "episode_id": "main_e7",
       "title": "阋墙",
       "aliases": [
         "The Long Feud",
         "意外来袭",
-        "风平水不静",
-        "阋墙"
+        "风平水不静"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "The Long Feud",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 3,
+      "process_label": "进程Ⅲ",
       "order": 8,
       "collection_names": [
         "意外来袭",
@@ -1574,6 +1918,23 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e7m1d5",
+          "name": "意外来袭",
+          "english_name": "Unexpected Attack",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e7m1d5.json",
+          "name_key": "e7m1_name",
+          "export_type": "e",
+          "export_series": "e7",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e7m1"
         },
         {
           "id": "e7m2",
@@ -1661,6 +2022,23 @@
           "name_alias_of": null
         },
         {
+          "id": "c27m2d5",
+          "name": "又是一波起",
+          "english_name": "Another Wave Comes Crashing In",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "chr_0027_tangtang",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c27m2d5.json",
+          "name_key": "c27m2_name",
+          "export_type": "c",
+          "export_series": "c27",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": true,
+          "name_alias_of": "c27m2"
+        },
+        {
           "id": "c27m3",
           "name": "逐波向水中",
           "english_name": "Ripples Spread Throughout the Flow",
@@ -1695,6 +2073,23 @@
           "name_alias_of": null
         },
         {
+          "id": "c27m4d5",
+          "name": "水清顽石现",
+          "english_name": "Purity Reveals the Stubborn Stone",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "chr_0027_tangtang",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c27m4d5.json",
+          "name_key": "c27m4_name",
+          "export_type": "c",
+          "export_series": "c27",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": true,
+          "name_alias_of": "c27m4"
+        },
+        {
           "id": "c27m5",
           "name": "共饮一江水",
           "english_name": "'Twas One River That Gave Us Drink",
@@ -1710,12 +2105,31 @@
           "has_local_story": true,
           "char_linked": true,
           "name_alias_of": null
+        },
+        {
+          "id": "e7m4d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e7m4d5.json",
+          "name_key": "e7m4d5_name",
+          "export_type": "e",
+          "export_series": "e7",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": null
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          9,
+          12
         ],
         "export_types": [
           "c",
@@ -1724,12 +2138,14 @@
         "char_linked_mission_ids": [
           "c27m1",
           "c27m2",
+          "c27m2d5",
           "c27m3",
           "c27m4",
+          "c27m4d5",
           "c27m5"
         ]
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
       "version": "1.1",
       "missions": [
@@ -1738,110 +2154,163 @@
           "name": "意外来袭",
           "english_name": "Unexpected Attack",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e7m1d5",
+          "name": "意外来袭",
+          "english_name": "Unexpected Attack",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         },
         {
           "id": "e7m2",
           "name": "深入迷局",
           "english_name": "Deep in the Mire",
-          "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e7m3",
           "name": "分道扬镳",
           "english_name": "The Flow Splits Course",
-          "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "e7m4",
           "name": "旧泉涸处新潮生",
           "english_name": "Surging From a Withered Spring",
-          "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "c27m1",
           "name": "风平水不静",
           "english_name": "A River Restless in Still Winds",
-          "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "c27m2",
           "name": "又是一波起",
           "english_name": "Another Wave Comes Crashing In",
-          "order": 6,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c27m2d5",
+          "name": "又是一波起",
+          "english_name": "Another Wave Comes Crashing In",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         },
         {
           "id": "c27m3",
           "name": "逐波向水中",
           "english_name": "Ripples Spread Throughout the Flow",
-          "order": 7,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
         },
         {
           "id": "c27m4",
           "name": "水清顽石现",
           "english_name": "Purity Reveals the Stubborn Stone",
-          "order": 8,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 10,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c27m4d5",
+          "name": "水清顽石现",
+          "english_name": "Purity Reveals the Stubborn Stone",
+          "order": 11,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         },
         {
           "id": "c27m5",
           "name": "共饮一江水",
           "english_name": "'Twas One River That Gave Us Drink",
-          "order": 9,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 12,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "e7m4d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 13,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e7.asset",
+          "bundle": "Data/Bundles/Windows/main/70459c4ed7d6d79755123528.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
         }
       ],
-      "version_mapping_status": "official_supported",
+      "version_title": "新潮起，故渊离",
+      "version_mapping_status": "game_data",
       "version_evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1 (the oldest client exported)"
         },
         {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/8907",
-          "claim": "Main Mission available up to Chapter II Process 3; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
+          "kind": "version_guide",
+          "table": "ActivityVersionGuideStageTable",
+          "id": "activity_map02_guide_003",
+          "prefab": "ActivityGuideQingbozhai_V1d1",
+          "opens": "2026-03-11 18:00 (UTC+8)",
+          "claim": "泉流无声（1.1，by prefab tag）：完成主线任务：第二章 - 进程Ⅲ - 分道扬镳"
         }
       ]
     },
     {
       "id": "chapter2-process4",
+      "episode_id": "main_e8",
       "title": "旧话",
       "aliases": [
         "Tales of Old",
-        "水火不容",
-        "旧话"
+        "水火不容"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Tales of Old",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 4,
+      "process_label": "进程Ⅳ",
       "order": 9,
       "collection_names": [
         "水火不容",
@@ -1954,7 +2423,7 @@
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
       "version": "1.2",
       "missions": [
@@ -1963,90 +2432,96 @@
           "name": "水火不容",
           "english_name": "Like Fire and Ice",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e8m2",
           "name": "致命邀约",
           "english_name": "A Lethal Invitation",
           "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e8m3",
           "name": "片缕幻影",
           "english_name": "Phantom Wisps",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e8m4",
           "name": "静候光临",
           "english_name": "Awaiting Thine Coming",
           "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e8m5",
           "name": "自由意志",
           "english_name": "Free Will",
           "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e8.asset",
+          "bundle": "Data/Bundles/Windows/main/f4be286f8d3f2ebf43169ac1.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
         }
       ],
-      "version_mapping_status": "derived_between_official_boundaries",
+      "version_title": "春晓时",
+      "version_mapping_status": "game_data",
       "version_evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.3, absent from client 1.1"
         },
         {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/0751",
-          "claim": "Main Mission available up to Chapter II Process 6; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
-        },
-        {
-          "kind": "derivation",
-          "urls": [
-            "https://endfield.gryphline.com/en-us/news/8907",
-            "https://endfield.gryphline.com/en-us/news/0751"
-          ],
-          "claim": "Previous confirmed endpoint III, current endpoint VI: IV-VI are the intervening main-story units; version titles/numbers follow user confirmation."
+          "kind": "version_guide",
+          "table": "ActivityVersionGuideStageTable",
+          "id": "activity_map02_guide_004",
+          "prefab": "ActivityGuideShoudun_V1d2",
+          "opens": "2026-04-16 18:00 (UTC+8)",
+          "claim": "镇绥蚀海（1.2，by prefab tag）：完成主线任务：第二章 - 进程Ⅳ - 致命邀约"
         }
       ]
     },
     {
       "id": "chapter2-process5",
+      "episode_id": "main_e9",
       "title": "怒潮",
       "aliases": [
         "Wrothful Tide",
-        "浪白风初起",
-        "怒潮"
+        "浪白风初起"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Wrothful Tide",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 5,
+      "process_label": "进程Ⅴ",
       "order": 10,
       "collection_names": [
         "浪白风初起",
         "阵外潮起声犹震",
+        "破阵",
         "当时携手处"
       ],
       "summary_title": "浪白风初起 · 剧情总结",
@@ -2092,6 +2567,23 @@
           "name_alias_of": null
         },
         {
+          "id": "e9m3",
+          "name": "破阵",
+          "english_name": "The Breach",
+          "mission_type": 4,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e9m3.json",
+          "name_key": "e9m3_name",
+          "export_type": "e",
+          "export_series": "e9",
+          "export_level": "summarize",
+          "has_local_story": true,
+          "char_linked": false,
+          "name_alias_of": null
+        },
+        {
           "id": "e9m4",
           "name": "当时携手处",
           "english_name": "Where Friendship Was Made",
@@ -2107,19 +2599,106 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e9m5",
+          "name": "浪白风初起",
+          "english_name": "Thus Rise the Wave and Wind",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e9m5.json",
+          "name_key": "e9m1_name",
+          "export_type": "e",
+          "export_series": "e9",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e9m1"
+        },
+        {
+          "id": "e9m6",
+          "name": "浪白风初起",
+          "english_name": "Thus Rise the Wave and Wind",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e9m6.json",
+          "name_key": "e9m1_name",
+          "export_type": "e",
+          "export_series": "e9",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e9m1"
+        },
+        {
+          "id": "e9m7",
+          "name": "阵外潮起声犹震",
+          "english_name": "Tremors of the Crashing Tide",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e9m7.json",
+          "name_key": "e9m2_name",
+          "export_type": "e",
+          "export_series": "e9",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e9m2"
+        },
+        {
+          "id": "e9m8",
+          "name": "破阵",
+          "english_name": "The Breach",
+          "mission_type": 9,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e9m8.json",
+          "name_key": "e9m3_name",
+          "export_type": "e",
+          "export_series": "e9",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e9m3"
+        },
+        {
+          "id": "e9m9",
+          "name": "阵外潮起声犹震",
+          "english_name": "Tremors of the Crashing Tide",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e9m9.json",
+          "name_key": "e9m2_name",
+          "export_type": "e",
+          "export_series": "e9",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e9m2"
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          4,
+          9
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
       "version": "1.2",
       "missions": [
@@ -2128,70 +2707,127 @@
           "name": "浪白风初起",
           "english_name": "Thus Rise the Wave and Wind",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e9m2",
           "name": "阵外潮起声犹震",
           "english_name": "Tremors of the Crashing Tide",
           "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e9m3",
+          "name": "破阵",
+          "english_name": "The Breach",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e9m4",
           "name": "当时携手处",
           "english_name": "Where Friendship Was Made",
-          "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e9m5",
+          "name": "浪白风初起",
+          "english_name": "Thus Rise the Wave and Wind",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e9m6",
+          "name": "浪白风初起",
+          "english_name": "Thus Rise the Wave and Wind",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e9m7",
+          "name": "阵外潮起声犹震",
+          "english_name": "Tremors of the Crashing Tide",
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e9m8",
+          "name": "破阵",
+          "english_name": "The Breach",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e9m9",
+          "name": "阵外潮起声犹震",
+          "english_name": "Tremors of the Crashing Tide",
+          "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e9.asset",
+          "bundle": "Data/Bundles/Windows/main/383b201b0f0573334db8167e.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
         }
       ],
-      "version_mapping_status": "derived_between_official_boundaries",
+      "version_candidates": [
+        "1.2",
+        "1.3"
+      ],
+      "version_title": "春晓时",
+      "version_mapping_status": "derived",
       "version_evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        },
-        {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/0751",
-          "claim": "Main Mission available up to Chapter II Process 6; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.3, absent from client 1.1"
         },
         {
           "kind": "derivation",
-          "urls": [
-            "https://endfield.gryphline.com/en-us/news/8907",
-            "https://endfield.gryphline.com/en-us/news/0751"
-          ],
-          "claim": "Previous confirmed endpoint III, current endpoint VI: IV-VI are the intervening main-story units; version titles/numbers follow user confirmation."
+          "claim": "the data bounds this process to 1.2 / 1.3; the guides of 1.3 name no main-story process"
         }
       ]
     },
     {
       "id": "chapter2-process6",
+      "episode_id": "main_e10",
       "title": "千钧",
       "aliases": [
         "Ponderous Load",
-        "墙崩因隙",
-        "千钧"
+        "墙崩因隙"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Ponderous Load",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 6,
+      "process_label": "进程VI",
       "order": 11,
       "collection_names": [
         "墙崩因隙",
@@ -2225,6 +2861,23 @@
           "name_alias_of": null
         },
         {
+          "id": "e10m1d5",
+          "name": "墙崩因隙",
+          "english_name": "A Breach Starts with a Crack",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m1d5.json",
+          "name_key": "e10m1_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e10m1"
+        },
+        {
           "id": "e10m2",
           "name": "大器晚成",
           "english_name": "Patience Makes Greatness",
@@ -2240,6 +2893,23 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e10m2d5",
+          "name": "大器晚成",
+          "english_name": "Patience Makes Greatness",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m2d5.json",
+          "name_key": "e10m2_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e10m2"
         },
         {
           "id": "e10m3",
@@ -2274,19 +2944,105 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e10m4d5",
+          "name": "志同道合",
+          "english_name": "Kindred Souls Who Share a Vision",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m4d5.json",
+          "name_key": "e10m4_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e10m4"
+        },
+        {
+          "id": "e10m3d5",
+          "name": "终则有始",
+          "english_name": "Forged at the Very Beginning",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m3d5.json",
+          "name_key": "e10m3_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e10m3"
+        },
+        {
+          "id": "e10m5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m5.json",
+          "name_key": "e10m5_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": null
+        },
+        {
+          "id": "e10m5d3",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m5d3.json",
+          "name_key": "e10m5_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e10m5"
+        },
+        {
+          "id": "e10m5d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e10m5d5.json",
+          "name_key": "e10m5_name",
+          "export_type": "e",
+          "export_series": "e10",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e10m5"
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          12
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
       "version": "1.2",
       "missions": [
@@ -2295,78 +3051,145 @@
           "name": "墙崩因隙",
           "english_name": "A Breach Starts with a Crack",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m1d5",
+          "name": "墙崩因隙",
+          "english_name": "A Breach Starts with a Crack",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
         },
         {
           "id": "e10m2",
           "name": "大器晚成",
           "english_name": "Patience Makes Greatness",
-          "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m2d5",
+          "name": "大器晚成",
+          "english_name": "Patience Makes Greatness",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
         },
         {
           "id": "e10m3",
           "name": "终则有始",
           "english_name": "Forged at the Very Beginning",
-          "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
         },
         {
           "id": "e10m4",
           "name": "志同道合",
           "english_name": "Kindred Souls Who Share a Vision",
-          "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m4d5",
+          "name": "志同道合",
+          "english_name": "Kindred Souls Who Share a Vision",
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m3d5",
+          "name": "终则有始",
+          "english_name": "Forged at the Very Beginning",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m5d3",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 10,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "e10m5d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 11,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "community_explicit_order",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e10.asset",
+          "bundle": "Data/Bundles/Windows/main/a828edd98931e0d79c23b369.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
         }
       ],
-      "version_mapping_status": "derived_between_official_boundaries",
+      "version_candidates": [
+        "1.2",
+        "1.3"
+      ],
+      "version_title": "春晓时",
+      "version_mapping_status": "derived",
       "version_evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
-        },
-        {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/0751",
-          "claim": "Main Mission available up to Chapter II Process 6; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.3, absent from client 1.1"
         },
         {
           "kind": "derivation",
-          "urls": [
-            "https://endfield.gryphline.com/en-us/news/8907",
-            "https://endfield.gryphline.com/en-us/news/0751"
-          ],
-          "claim": "Previous confirmed endpoint III, current endpoint VI: IV-VI are the intervening main-story units; version titles/numbers follow user confirmation."
+          "claim": "the data bounds this process to 1.2 / 1.3; the guides of 1.3 name no main-story process"
         }
       ]
     },
     {
       "id": "chapter2-process7",
+      "episode_id": "main_e11",
       "title": "墟烟",
       "aliases": [
         "Ruins in the Miasma",
-        "长风破浪",
-        "墟烟"
+        "长风破浪"
       ],
-      "title_status": "localized_community_process_title",
+      "title_status": "game_text",
       "title_en": "Ruins in the Miasma",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 7,
+      "process_label": "进程VII",
       "order": 12,
       "collection_names": [
         "长风破浪",
@@ -2376,7 +3199,8 @@
         "异乡归人",
         "拨云见日",
         "“归途”",
-        "余晖未却"
+        "余晖未却",
+        "自由开拓"
       ],
       "summary_title": "长风破浪 · 剧情总结",
       "summary_titles": [
@@ -2506,6 +3330,23 @@
           "name_alias_of": null
         },
         {
+          "id": "e11m7d5",
+          "name": "“归途”",
+          "english_name": "\"Homecoming\"",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e11m7d5.json",
+          "name_key": "e11m7_name",
+          "export_type": "e",
+          "export_series": "e11",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m7"
+        },
+        {
           "id": "e11m8",
           "name": "余晖未却",
           "english_name": "Stubbornly Lingers the Setting Sun",
@@ -2521,19 +3362,88 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e11m8d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e11m8d5.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e11",
+          "export_level": "summarize",
+          "has_local_story": true,
+          "char_linked": false,
+          "name_alias_of": null
+        },
+        {
+          "id": "e11m8d7",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e11m8d7.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e11",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m8d5"
+        },
+        {
+          "id": "e11m8d8",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e11m8d8.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e11",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m8d5"
+        },
+        {
+          "id": "e11m8d9",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e11m8d9.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e11",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m8d5"
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          12
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "community_explicit_order",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
       "version": "1.4",
       "missions": [
@@ -2542,114 +3452,163 @@
           "name": "长风破浪",
           "english_name": "Bravely Breach the Hostile Winds",
           "order": 1,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
         },
         {
           "id": "e11m2",
           "name": "归途之始",
           "english_name": "Thus Begins the Homeward March",
           "order": 2,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
         },
         {
           "id": "e11m3",
           "name": "谈剑问迹",
           "english_name": "A Past Shared by the Swordmancers",
           "order": 3,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
         },
         {
           "id": "e11m4",
           "name": "物非人是",
           "english_name": "Same Old Faces in a Place Transformed",
           "order": 4,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
         },
         {
           "id": "e11m5",
           "name": "异乡归人",
           "english_name": "Warily Returns the Wandering Vigile",
           "order": 5,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
         },
         {
           "id": "e11m6",
           "name": "拨云见日",
           "english_name": "Finally Breaks the Hanging Clouds",
           "order": 6,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
         },
         {
           "id": "e11m7",
           "name": "“归途”",
           "english_name": "\"Homecoming\"",
           "order": 7,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "e11m7d5",
+          "name": "“归途”",
+          "english_name": "\"Homecoming\"",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
         },
         {
           "id": "e11m8",
           "name": "余晖未却",
           "english_name": "Stubbornly Lingers the Setting Sun",
-          "order": 8,
-          "order_source": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "has_local_story": true
-        }
-      ],
-      "unresolved_missions": [
-        {
           "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "e11m8d5",
+          "name": "自由开拓",
           "english_name": "Freedom of Expansion",
-          "candidate_ids": [
-            "e10m5",
-            "e11m8d5",
-            "e6m5d5",
-            "e7m4d5"
-          ],
-          "reason": "ambiguous_name"
+          "order": 10,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "e11m8d7",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 11,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        },
+        {
+          "id": "e11m8d8",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 12,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.5"
+        },
+        {
+          "id": "e11m8d9",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 13,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.5"
         }
       ],
-      "mission_order_status": "community_explicit_order",
+      "unresolved_missions": [],
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Mission/Main?oldid=63259",
-          "claim": "chapter/process and explicit mission list order"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e11.asset",
+          "bundle": "Data/Bundles/Windows/main/2130fbdfb6a6a411be623d5c.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
         }
       ],
-      "version_mapping_status": "official_supported",
+      "version_title": "向渊行",
+      "version_mapping_status": "game_data",
       "version_evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.4, absent from client 1.3"
         },
         {
-          "kind": "official",
-          "url": "https://endfield.gryphline.com/en-us/news/5200",
-          "claim": "Main Mission available up to Chapter II Process 7; announcement is a cumulative endpoint, not an explicit list of newly introduced processes."
+          "kind": "version_guide",
+          "table": "ActivityVersionGuideStageTable",
+          "id": "activity_map02_guide_008",
+          "prefab": "ActivityGuideNorthPreserve_V1d4",
+          "opens": "2026-07-15 18:00 (UTC+8)",
+          "claim": "北观禁土（1.4，by prefab tag）：完成主线任务：第二章 - 进程Ⅶ - 归途之始"
         }
       ]
     },
     {
       "id": "chapter2-process8",
-      "title": "着新墨",
+      "episode_id": "main_e12",
+      "title": "离渊",
       "aliases": [
-        "Paint with Fresh Ink",
-        "入丹青",
-        "着新墨"
+        "Sanctuary from the Rift",
+        "入丹青"
       ],
-      "title_status": "localized_community_process_title",
-      "title_en": "Paint with Fresh Ink",
+      "title_status": "game_text",
+      "title_en": "Sanctuary from the Rift",
       "chapter_number": 2,
+      "chapter_label": "第二章",
       "chapter_title": "临渊记",
       "process_number": 8,
+      "process_label": "进程VIII",
       "order": 13,
       "collection_names": [
         "入丹青",
@@ -2750,19 +3709,156 @@
           "has_local_story": true,
           "char_linked": false,
           "name_alias_of": null
+        },
+        {
+          "id": "e12m3d1",
+          "name": "见纵横",
+          "english_name": "Witness the Game Unfold",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m3d1.json",
+          "name_key": "e12m3_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e12m3"
+        },
+        {
+          "id": "e12m4d1",
+          "name": "洞我执",
+          "english_name": "See Through the Self",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m4d1.json",
+          "name_key": "e12m4_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e12m4"
+        },
+        {
+          "id": "e12m5d5",
+          "name": "着新墨",
+          "english_name": "Paint with Fresh Ink",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m5d5.json",
+          "name_key": "e12m5_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e12m5"
+        },
+        {
+          "id": "e12m5d7",
+          "name": "着新墨",
+          "english_name": "Paint with Fresh Ink",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m5d7.json",
+          "name_key": "e12m5_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e12m5"
+        },
+        {
+          "id": "e12m5d8",
+          "name": "着新墨",
+          "english_name": "Paint with Fresh Ink",
+          "mission_type": 0,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m5d8.json",
+          "name_key": "e12m5_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e12m5"
+        },
+        {
+          "id": "e12m6",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m6.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m8d5"
+        },
+        {
+          "id": "e12m6d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m6d5.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m8d5"
+        },
+        {
+          "id": "e12m6d7",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "mission_type": 12,
+          "chapter_bitmask": 2,
+          "char_id": "",
+          "sort_id": 0,
+          "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/e12m6d7.json",
+          "name_key": "e11m8d5_name",
+          "export_type": "e",
+          "export_series": "e12",
+          "export_level": "skip",
+          "has_local_story": false,
+          "char_linked": false,
+          "name_alias_of": "e11m8d5"
         }
       ],
       "classification": {
         "basis": "MissionRuntimeAsset.missionType",
         "game_mission_types": [
-          0
+          0,
+          12
         ],
         "export_types": [
           "e"
         ],
         "char_linked_mission_ids": []
       },
-      "collection_order": "unknown",
+      "collection_order": "official_table_order",
       "summary_coverage_note": "Exported series summaries: one series may cover several processes; one process may use several series.",
       "version": "1.6",
       "missions": [
@@ -2770,68 +3866,1396 @@
           "id": "e12m1",
           "name": "入丹青",
           "english_name": "Enter the Painted World",
-          "order": null,
-          "order_source": null,
-          "has_local_story": true
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
         },
         {
           "id": "e12m2",
           "name": "知兴衰",
           "english_name": "Learn of Rise and Fall",
-          "order": null,
-          "order_source": null,
-          "has_local_story": true
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
         },
         {
           "id": "e12m3",
           "name": "见纵横",
           "english_name": "Witness the Game Unfold",
-          "order": null,
-          "order_source": null,
-          "has_local_story": true
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
         },
         {
           "id": "e12m4",
           "name": "洞我执",
           "english_name": "See Through the Self",
-          "order": null,
-          "order_source": null,
-          "has_local_story": true
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
         },
         {
           "id": "e12m5",
           "name": "着新墨",
           "english_name": "Paint with Fresh Ink",
-          "order": null,
-          "order_source": null,
-          "has_local_story": true
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m3d1",
+          "name": "见纵横",
+          "english_name": "Witness the Game Unfold",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m4d1",
+          "name": "洞我执",
+          "english_name": "See Through the Self",
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m5d5",
+          "name": "着新墨",
+          "english_name": "Paint with Fresh Ink",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m5d7",
+          "name": "着新墨",
+          "english_name": "Paint with Fresh Ink",
+          "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m5d8",
+          "name": "着新墨",
+          "english_name": "Paint with Fresh Ink",
+          "order": 10,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m6",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 11,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m6d5",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 12,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "e12m6d7",
+          "name": "自由开拓",
+          "english_name": "Freedom of Expansion",
+          "order": 13,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.7"
         }
       ],
       "unresolved_missions": [],
-      "mission_order_status": "unavailable_membership_only",
+      "mission_order_status": "official_table_order",
       "classification_source": "MissionRuntimeAsset.missionType; export_type/series are separate ID-pattern grouping metadata",
       "evidence": [
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Sanctuary_of_Ink?oldid=65256",
-          "claim": "Chapter II Process VIII; local mission membership only, no mission order claimed"
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/main_e12.asset",
+          "bundle": "Data/Bundles/Windows/main/38d18f487d531fd43feab13a.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "chapter number, process number, process name and member missions in order"
         }
       ],
-      "version_mapping_status": "community_supported",
+      "version_title": "丹青渡",
+      "version_mapping_status": "game_data",
       "version_evidence": [
         {
-          "kind": "user_confirmed",
-          "claim": "version number and Chinese title"
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.6, absent from client 1.5"
         },
         {
-          "kind": "community",
-          "url": "https://endfield.wiki.gg/wiki/Sanctuary_of_Ink?oldid=65256",
-          "claim": "version 1.6, Chinese 丹青渡, Main Mission up to Chapter II Process VIII"
+          "kind": "version_guide",
+          "table": "ActivityVersionGuideStageTable",
+          "id": "activity_map02_guide_010",
+          "prefab": "ActivityGuidePicture_v1d6",
+          "opens": "2026-10-14 18:00 (UTC+8)",
+          "claim": "墨分诸彩（1.6，by prefab tag）：完成主线任务：第二章 - 进程Ⅷ - 知兴衰"
+        }
+      ]
+    }
+  ],
+  "character_episodes": [
+    {
+      "id": "chr_0006_wolfgd_e1",
+      "character_id": "chr_0006_wolfgd",
+      "title": "狼卫纪事",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "离群之狼",
+      "title_en": "Wulfgard's Log",
+      "episode_title_en": "Lone Wolf",
+      "collection_names": [
+        "离群之狼"
+      ],
+      "missions": [
+        {
+          "id": "c6m1",
+          "name": "离群之狼",
+          "english_name": "Lone Wolf",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c6m2",
+          "name": "离群之狼",
+          "english_name": "Lone Wolf",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c6m3",
+          "name": "离群之狼",
+          "english_name": "Lone Wolf",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        }
+      ],
+      "opens": "2025-12-09 04:00 (UTC+8)",
+      "version": "1.0",
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_wolfgd_mission_time",
+          "claim": "character story opens 2025-12-09 04:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0006_wolfgd_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/0168e0ca7bb12f8e61c96161.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0016_laevat_e1",
+      "character_id": "chr_0016_laevat",
+      "title": "莱万汀",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "燃尽记忆之灰",
+      "title_en": "Laevatain",
+      "episode_title_en": "Let Fire Consume the Ashen Past",
+      "collection_names": [
+        "追忆之痕",
+        "迷失之影",
+        "前尘之魇",
+        "记忆之灰"
+      ],
+      "missions": [
+        {
+          "id": "c16m1",
+          "name": "追忆之痕",
+          "english_name": "Echoes Of Then",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m1d5",
+          "name": "追忆之痕",
+          "english_name": "Echoes Of Then",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m2",
+          "name": "迷失之影",
+          "english_name": "A Stray Silhouette",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m2d5",
+          "name": "迷失之影",
+          "english_name": "A Stray Silhouette",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m3",
+          "name": "前尘之魇",
+          "english_name": "The Haunting of Yesteryear",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m3d5",
+          "name": "前尘之魇",
+          "english_name": "The Haunting of Yesteryear",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m4",
+          "name": "记忆之灰",
+          "english_name": "The Ashen Past",
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c16m4d5",
+          "name": "记忆之灰",
+          "english_name": "The Ashen Past",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        }
+      ],
+      "opens": "2025-12-09 04:00 (UTC+8)",
+      "version": "1.0",
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_laevat_mission_time",
+          "claim": "character story opens 2025-12-09 04:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0016_laevat_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/236bd5a4cb8febbe5e4b85a4.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0017_yvonne_e1",
+      "character_id": "chr_0017_yvonne",
+      "title": "伊冯",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "爱，呐喊和原型机",
+      "title_en": "Yvonne",
+      "episode_title_en": "Love, Scream & The Prototype",
+      "collection_names": [
+        "迟来的色彩刚刚好",
+        "获得的伙伴在身边",
+        "笑容连续迭代"
+      ],
+      "missions": [
+        {
+          "id": "c17m1",
+          "name": "迟来的色彩刚刚好",
+          "english_name": "Finally, in Full Color",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c17m2",
+          "name": "获得的伙伴在身边",
+          "english_name": "Together, as We Are",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c17m3",
+          "name": "笑容连续迭代",
+          "english_name": "Algorithm of Joy",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c17m3d5",
+          "name": "迟来的色彩刚刚好",
+          "english_name": "Finally, in Full Color",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        }
+      ],
+      "opens": "2026-01-30 12:00 (UTC+8)",
+      "version": "1.0",
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_yvonne_mission_time",
+          "claim": "character story opens 2026-01-30 12:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0017_yvonne_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/6f8a216933fe696f5bac42dd.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0013_aglina_e1",
+      "character_id": "chr_0013_aglina",
+      "title": "洁尔佩塔纪事",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "信使的信",
+      "title_en": "Gilberta's Log",
+      "episode_title_en": "Letter From a Messenger",
+      "collection_names": [
+        "谷地佳音",
+        "三件小事",
+        "穿过记忆的薄雾"
+      ],
+      "missions": [
+        {
+          "id": "c13m1",
+          "name": "谷地佳音",
+          "english_name": "Melody of the Valley",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c13m2",
+          "name": "三件小事",
+          "english_name": "Three Small Things",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c13m2d5",
+          "name": "三件小事",
+          "english_name": "Three Small Things",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c13m3",
+          "name": "穿过记忆的薄雾",
+          "english_name": "Where the Mist Parts",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        }
+      ],
+      "opens": "2026-02-06 12:00 (UTC+8)",
+      "version": "1.0",
+      "version_title": "零号委托",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_aglina_mission_time",
+          "claim": "character story opens 2026-02-06 12:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0013_aglina_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/5ccbfad240395f5a7e00b2ee.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0028_wulfa_e1",
+      "character_id": "chr_0028_wulfa",
+      "title": "洛茜",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "红骑士",
+      "title_en": "Rossi",
+      "episode_title_en": "The Red Knight",
+      "collection_names": [
+        "跟着红色的影子",
+        "公爵与宝物",
+        "国王与骑士"
+      ],
+      "missions": [
+        {
+          "id": "c28m1",
+          "name": "跟着红色的影子",
+          "english_name": "Follow the Red Shadow",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c28m2",
+          "name": "公爵与宝物",
+          "english_name": "Ducal Treasures",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        },
+        {
+          "id": "c28m3",
+          "name": "国王与骑士",
+          "english_name": "The King and the Knight",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.1"
+        }
+      ],
+      "opens": "2026-03-29 12:00 (UTC+8)",
+      "version": "1.1",
+      "version_title": "新潮起，故渊离",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_wulfa_mission_time",
+          "claim": "character story opens 2026-03-29 12:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0028_wulfa_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/c3150c40bd93bf64edda00da.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0031_mifu_e1",
+      "character_id": "chr_0031_mifu",
+      "title": "弭弗",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "以拳问心",
+      "title_en": "Mi Fu",
+      "episode_title_en": "A Fistful of Reflections",
+      "collection_names": [
+        "疑云",
+        "挑战",
+        "拳心"
+      ],
+      "missions": [
+        {
+          "id": "c31m1",
+          "name": "疑云",
+          "english_name": "The Captain's Mystery",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c31m2",
+          "name": "挑战",
+          "english_name": "The Pugilist's Challenge",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c31m3",
+          "name": "拳心",
+          "english_name": "The Warrior's Ambition",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c31m1d5",
+          "name": "疑云",
+          "english_name": "The Captain's Mystery",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c31m2d3",
+          "name": "挑战",
+          "english_name": "The Pugilist's Challenge",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c31m2d6",
+          "name": "挑战",
+          "english_name": "The Pugilist's Challenge",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c31m3d5",
+          "name": "拳心",
+          "english_name": "The Warrior's Ambition",
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        }
+      ],
+      "opens": "2026-06-04 18:00 (UTC+8)",
+      "version": "1.3",
+      "version_title": "寻遗散记",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_mifu_mission_time",
+          "claim": "character story opens 2026-06-04 18:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.3, absent from client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0031_mifu_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/76d35dca7a487134b192dbbd.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0033_camille_e1",
+      "character_id": "chr_0033_camille",
+      "title": "卡缪",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "亡者之舞",
+      "title_en": "Camille",
+      "episode_title_en": "Danse Macabre",
+      "collection_names": [
+        "血色的叩问",
+        "必将复还"
+      ],
+      "missions": [
+        {
+          "id": "c33m1",
+          "name": "血色的叩问",
+          "english_name": "Sanguine Inquiry",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c33m2",
+          "name": "必将复还",
+          "english_name": "Promise of Repayment",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.3"
+        },
+        {
+          "id": "c33m1d5",
+          "name": "血色的叩问",
+          "english_name": "Sanguine Inquiry",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.3"
+        }
+      ],
+      "opens": "2026-06-26 12:00 (UTC+8)",
+      "version": "1.3",
+      "version_title": "寻遗散记",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_camille_mission_time",
+          "claim": "character story opens 2026-06-26 12:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.3, absent from client 1.1"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0033_camille_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/dc30a0b2aba9121cd8a7d48a.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0035_liino_e1",
+      "character_id": "chr_0035_liino",
+      "title": "梨诺",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "如同流星飞越边界",
+      "title_en": "Liino",
+      "episode_title_en": "Like a Star Streaking Through the Boundaries",
+      "collection_names": [
+        "晨星降临",
+        "筹划序曲",
+        "孤注邀请",
+        "曳空流星"
+      ],
+      "missions": [
+        {
+          "id": "c35m1",
+          "name": "晨星降临",
+          "english_name": "Spotlight of the Morning Star",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m1d5",
+          "name": "晨星降临",
+          "english_name": "Spotlight of the Morning Star",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m1d7",
+          "name": "筹划序曲",
+          "english_name": "Prelude to the Plan",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m2",
+          "name": "筹划序曲",
+          "english_name": "Prelude to the Plan",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m2d5",
+          "name": "筹划序曲",
+          "english_name": "Prelude to the Plan",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m3",
+          "name": "孤注邀请",
+          "english_name": "A Bold Invitation",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m3d5",
+          "name": "孤注邀请",
+          "english_name": "A Bold Invitation",
+          "order": 7,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m3d7",
+          "name": "曳空流星",
+          "english_name": "Brightest Star Above",
+          "order": 8,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m4",
+          "name": "曳空流星",
+          "english_name": "Brightest Star Above",
+          "order": 9,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.4"
+        },
+        {
+          "id": "c35m4d5",
+          "name": "曳空流星",
+          "english_name": "Brightest Star Above",
+          "order": 10,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.4"
+        }
+      ],
+      "opens": "2026-08-09 12:00 (UTC+8)",
+      "version": "1.4",
+      "version_title": "向渊行",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_liino_mission_time",
+          "claim": "character story opens 2026-08-09 12:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.4, absent from client 1.3"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0035_liino_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/48354fa41273c816ba998aab.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0034_typhoea_e1",
+      "character_id": "chr_0034_typhoea",
+      "title": "提弗洛斯",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "雾隐冬梦深林中",
+      "title_en": "Typhoeus",
+      "episode_title_en": "A Winter Dream Fogged Deep in the Woods",
+      "collection_names": [
+        "迷雾藏起松林",
+        "噩梦潜入雪地",
+        "长箭划破梦境"
+      ],
+      "missions": [
+        {
+          "id": "c34m1",
+          "name": "迷雾藏起松林",
+          "english_name": "A Forest Shrouded in Mist",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.5"
+        },
+        {
+          "id": "c34m2",
+          "name": "噩梦潜入雪地",
+          "english_name": "A Snowy Realm Touched by Nightmares",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.5"
+        },
+        {
+          "id": "c34m2d5",
+          "name": "噩梦潜入雪地",
+          "english_name": "A Snowy Realm Touched by Nightmares",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.5"
+        },
+        {
+          "id": "c34m3",
+          "name": "长箭划破梦境",
+          "english_name": "A Dreamscape Shattered by Her Arrow",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.5"
+        },
+        {
+          "id": "c34m3d5",
+          "name": "长箭划破梦境",
+          "english_name": "A Dreamscape Shattered by Her Arrow",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.5"
+        },
+        {
+          "id": "c34m3d6",
+          "name": "长箭划破梦境",
+          "english_name": "A Dreamscape Shattered by Her Arrow",
+          "order": 6,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.5"
+        }
+      ],
+      "opens": "2026-09-01 18:00 (UTC+8)",
+      "version": "1.5",
+      "version_title": "雪凇幽梦",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_typhoea_mission_time",
+          "claim": "character story opens 2026-09-01 18:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.5, absent from client 1.4"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0034_typhoea_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/36d5639d9d40c044abd1b888.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0037_minghe_e1",
+      "character_id": "chr_0037_minghe",
+      "title": "夜明河",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "归野",
+      "title_en": "Ye Minghe",
+      "episode_title_en": "Back to the Rustics",
+      "collection_names": [
+        "拨草",
+        "燃薪",
+        "寻枝"
+      ],
+      "missions": [
+        {
+          "id": "c37m1",
+          "name": "拨草",
+          "english_name": "Parting Grass",
+          "order": 1,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
+        },
+        {
+          "id": "c37m2",
+          "name": "燃薪",
+          "english_name": "Kindling the Fire",
+          "order": 2,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
+        },
+        {
+          "id": "c37m2d5",
+          "name": "燃薪",
+          "english_name": "Kindling the Fire",
+          "order": 3,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        },
+        {
+          "id": "c37m3",
+          "name": "寻枝",
+          "english_name": "Seeking the Branch",
+          "order": 4,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": true,
+          "first_client": "1.6"
+        },
+        {
+          "id": "c37m3d5",
+          "name": "寻枝",
+          "english_name": "Seeking the Branch",
+          "order": 5,
+          "order_source": "game:ChapterTable.missionIdList",
+          "has_local_story": false,
+          "first_client": "1.6"
+        }
+      ],
+      "opens": "2026-11-05 12:00 (UTC+8)",
+      "version": "1.6",
+      "version_title": "丹青渡",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_minghe_mission_time",
+          "claim": "character story opens 2026-11-05 12:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.6, absent from client 1.5"
+        }
+      ],
+      "source": "game_asset",
+      "evidence": [
+        {
+          "kind": "game_asset",
+          "asset": "assets/beyond/dynamicassets/gameplay/mission/episode/chr_0037_minghe_e1.asset",
+          "bundle": "Data/Bundles/Windows/main/3dc0304b8afa466b3f695226.ab",
+          "client": "1.7.2_12026241-3",
+          "claim": "character, story title and member missions in order"
+        }
+      ]
+    },
+    {
+      "id": "chr_0040_sweetpie_e1",
+      "character_id": "chr_0040_sweetpie",
+      "title": "小刻",
+      "episode_label": "篇章Ⅰ",
+      "episode_title": "蜜饼是我的祈愿",
+      "title_en": "Kay",
+      "episode_title_en": "I Dream of Honey Waffles",
+      "collection_names": [
+        "彩蕈蜜境·奇遇",
+        "彩蕈蜜境·冒险",
+        "彩蕈蜜境·归来"
+      ],
+      "missions": [
+        {
+          "id": "c40m1",
+          "name": "彩蕈蜜境·奇遇",
+          "english_name": "Waffles to the Rescue: Encounter",
+          "order": 1,
+          "order_source": "derived:mission-id",
+          "has_local_story": true,
+          "first_client": "1.7"
+        },
+        {
+          "id": "c40m2",
+          "name": "彩蕈蜜境·冒险",
+          "english_name": "Waffles to the Rescue: Adventure",
+          "order": 2,
+          "order_source": "derived:mission-id",
+          "has_local_story": true,
+          "first_client": "1.7"
+        },
+        {
+          "id": "c40m3",
+          "name": "彩蕈蜜境·归来",
+          "english_name": "Waffles to the Rescue: Return",
+          "order": 3,
+          "order_source": "derived:mission-id",
+          "has_local_story": true,
+          "first_client": "1.7"
+        },
+        {
+          "id": "c40m3d1",
+          "name": "彩蕈蜜境·归来",
+          "english_name": "Waffles to the Rescue: Return",
+          "order": 4,
+          "order_source": "derived:mission-id",
+          "has_local_story": false,
+          "first_client": "1.7"
+        }
+      ],
+      "opens": "2026-11-24 18:00 (UTC+8)",
+      "version": "1.7",
+      "version_title": "穿越甚大蘑境与你相逢",
+      "version_mapping_status": "game_data",
+      "version_evidence": [
+        {
+          "kind": "game_table",
+          "table": "TimeRangeTable",
+          "id": "CharacterGuide_sweetpie_mission_time",
+          "claim": "character story opens 2026-11-24 18:00 (UTC+8)"
+        },
+        {
+          "kind": "mission_snapshots",
+          "claim": "missions first present in client 1.7, absent from client 1.6"
+        }
+      ],
+      "source": "derived",
+      "evidence": [
+        {
+          "kind": "derived",
+          "claim": "character story rebuilt from MissionRuntimeAsset charId and missionType; the table entry was not located"
         }
       ]
     }
   ],
   "mission_metadata": [
+    {
+      "id": "c13m1",
+      "name": "谷地佳音",
+      "english_name": "Melody of the Valley",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0013_aglina",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c13m1.json",
+      "name_key": "c13m1_name",
+      "export_type": "c",
+      "export_series": "c13",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c13m2",
+      "name": "三件小事",
+      "english_name": "Three Small Things",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0013_aglina",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c13m2.json",
+      "name_key": "c13m2_name",
+      "export_type": "c",
+      "export_series": "c13",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c13m2d5",
+      "name": "三件小事",
+      "english_name": "Three Small Things",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0013_aglina",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c13m2d5.json",
+      "name_key": "c13m2_name",
+      "export_type": "c",
+      "export_series": "c13",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c13m2"
+    },
+    {
+      "id": "c13m3",
+      "name": "穿过记忆的薄雾",
+      "english_name": "Where the Mist Parts",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0013_aglina",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c13m3.json",
+      "name_key": "c13m3_name",
+      "export_type": "c",
+      "export_series": "c13",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c16m1",
+      "name": "追忆之痕",
+      "english_name": "Echoes Of Then",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m1.json",
+      "name_key": "c16m1_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c16m1d5",
+      "name": "追忆之痕",
+      "english_name": "Echoes Of Then",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m1d5.json",
+      "name_key": "c16m1_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c16m1"
+    },
+    {
+      "id": "c16m2",
+      "name": "迷失之影",
+      "english_name": "A Stray Silhouette",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m2.json",
+      "name_key": "c16m2_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c16m2d5",
+      "name": "迷失之影",
+      "english_name": "A Stray Silhouette",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m2d5.json",
+      "name_key": "c16m2_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c16m2"
+    },
+    {
+      "id": "c16m3",
+      "name": "前尘之魇",
+      "english_name": "The Haunting of Yesteryear",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m3.json",
+      "name_key": "c16m3_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c16m3d5",
+      "name": "前尘之魇",
+      "english_name": "The Haunting of Yesteryear",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m3d5.json",
+      "name_key": "c16m3_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c16m3"
+    },
+    {
+      "id": "c16m4",
+      "name": "记忆之灰",
+      "english_name": "The Ashen Past",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m4.json",
+      "name_key": "c16m4_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c16m4d5",
+      "name": "记忆之灰",
+      "english_name": "The Ashen Past",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0016_laevat",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c16m4d5.json",
+      "name_key": "c16m4_name",
+      "export_type": "c",
+      "export_series": "c16",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c16m4"
+    },
+    {
+      "id": "c17m1",
+      "name": "迟来的色彩刚刚好",
+      "english_name": "Finally, in Full Color",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0017_yvonne",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c17m1.json",
+      "name_key": "c17m1_name",
+      "export_type": "c",
+      "export_series": "c17",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c17m2",
+      "name": "获得的伙伴在身边",
+      "english_name": "Together, as We Are",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0017_yvonne",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c17m2.json",
+      "name_key": "c17m2_name",
+      "export_type": "c",
+      "export_series": "c17",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c17m3",
+      "name": "笑容连续迭代",
+      "english_name": "Algorithm of Joy",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0017_yvonne",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c17m3.json",
+      "name_key": "c17m3_name",
+      "export_type": "c",
+      "export_series": "c17",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c17m3d5",
+      "name": "迟来的色彩刚刚好",
+      "english_name": "Finally, in Full Color",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0017_yvonne",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c17m3d5.json",
+      "name_key": "c17m1_name",
+      "export_type": "c",
+      "export_series": "c17",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c17m1"
+    },
     {
       "id": "c27m1",
       "name": "风平水不静",
@@ -2950,6 +5374,703 @@
       "has_local_story": true,
       "char_linked": true,
       "name_alias_of": null
+    },
+    {
+      "id": "c28m1",
+      "name": "跟着红色的影子",
+      "english_name": "Follow the Red Shadow",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0028_wulfa",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c28m1.json",
+      "name_key": "c28m1_name",
+      "export_type": "c",
+      "export_series": "c28",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c28m2",
+      "name": "公爵与宝物",
+      "english_name": "Ducal Treasures",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0028_wulfa",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c28m2.json",
+      "name_key": "c28m2_name",
+      "export_type": "c",
+      "export_series": "c28",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c28m3",
+      "name": "国王与骑士",
+      "english_name": "The King and the Knight",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0028_wulfa",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c28m3.json",
+      "name_key": "c28m3_name",
+      "export_type": "c",
+      "export_series": "c28",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c31m1",
+      "name": "疑云",
+      "english_name": "The Captain's Mystery",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m1.json",
+      "name_key": "c31m1_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c31m1d5",
+      "name": "疑云",
+      "english_name": "The Captain's Mystery",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m1d5.json",
+      "name_key": "c31m1_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c31m1"
+    },
+    {
+      "id": "c31m2",
+      "name": "挑战",
+      "english_name": "The Pugilist's Challenge",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m2.json",
+      "name_key": "c31m2_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c31m2d3",
+      "name": "挑战",
+      "english_name": "The Pugilist's Challenge",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m2d3.json",
+      "name_key": "c31m2_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c31m2"
+    },
+    {
+      "id": "c31m2d6",
+      "name": "挑战",
+      "english_name": "The Pugilist's Challenge",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m2d6.json",
+      "name_key": "c31m2_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c31m2"
+    },
+    {
+      "id": "c31m3",
+      "name": "拳心",
+      "english_name": "The Warrior's Ambition",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m3.json",
+      "name_key": "c31m3_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c31m3d5",
+      "name": "拳心",
+      "english_name": "The Warrior's Ambition",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0031_mifu",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c31m3d5.json",
+      "name_key": "c31m3_name",
+      "export_type": "c",
+      "export_series": "c31",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c31m3"
+    },
+    {
+      "id": "c33m1",
+      "name": "血色的叩问",
+      "english_name": "Sanguine Inquiry",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0033_camille",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c33m1.json",
+      "name_key": "c33m1_name",
+      "export_type": "c",
+      "export_series": "c33",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c33m1d5",
+      "name": "血色的叩问",
+      "english_name": "Sanguine Inquiry",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0033_camille",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c33m1d5.json",
+      "name_key": "c33m1_name",
+      "export_type": "c",
+      "export_series": "c33",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c33m1"
+    },
+    {
+      "id": "c33m2",
+      "name": "必将复还",
+      "english_name": "Promise of Repayment",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0033_camille",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c33m2.json",
+      "name_key": "c33m2_name",
+      "export_type": "c",
+      "export_series": "c33",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c34m1",
+      "name": "迷雾藏起松林",
+      "english_name": "A Forest Shrouded in Mist",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0034_typhoea",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c34m1.json",
+      "name_key": "c34m1_name",
+      "export_type": "c",
+      "export_series": "c34",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c34m2",
+      "name": "噩梦潜入雪地",
+      "english_name": "A Snowy Realm Touched by Nightmares",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0034_typhoea",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c34m2.json",
+      "name_key": "c34m2_name",
+      "export_type": "c",
+      "export_series": "c34",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c34m2d5",
+      "name": "噩梦潜入雪地",
+      "english_name": "A Snowy Realm Touched by Nightmares",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0034_typhoea",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c34m2d5.json",
+      "name_key": "c34m2_name",
+      "export_type": "c",
+      "export_series": "c34",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c34m2"
+    },
+    {
+      "id": "c34m3",
+      "name": "长箭划破梦境",
+      "english_name": "A Dreamscape Shattered by Her Arrow",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0034_typhoea",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c34m3.json",
+      "name_key": "c34m3_name",
+      "export_type": "c",
+      "export_series": "c34",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c34m3d5",
+      "name": "长箭划破梦境",
+      "english_name": "A Dreamscape Shattered by Her Arrow",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0034_typhoea",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c34m3d5.json",
+      "name_key": "c34m3_name",
+      "export_type": "c",
+      "export_series": "c34",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c34m3"
+    },
+    {
+      "id": "c34m3d6",
+      "name": "长箭划破梦境",
+      "english_name": "A Dreamscape Shattered by Her Arrow",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0034_typhoea",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c34m3d6.json",
+      "name_key": "c34m3_name",
+      "export_type": "c",
+      "export_series": "c34",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c34m3"
+    },
+    {
+      "id": "c35m1",
+      "name": "晨星降临",
+      "english_name": "Spotlight of the Morning Star",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m1.json",
+      "name_key": "c35m1_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c35m1d5",
+      "name": "晨星降临",
+      "english_name": "Spotlight of the Morning Star",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m1d5.json",
+      "name_key": "c35m1_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c35m1"
+    },
+    {
+      "id": "c35m1d7",
+      "name": "筹划序曲",
+      "english_name": "Prelude to the Plan",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m1d7.json",
+      "name_key": "c35m2_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c35m2"
+    },
+    {
+      "id": "c35m2",
+      "name": "筹划序曲",
+      "english_name": "Prelude to the Plan",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m2.json",
+      "name_key": "c35m2_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c35m2d5",
+      "name": "筹划序曲",
+      "english_name": "Prelude to the Plan",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m2d5.json",
+      "name_key": "c35m2_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c35m2"
+    },
+    {
+      "id": "c35m3",
+      "name": "孤注邀请",
+      "english_name": "A Bold Invitation",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m3.json",
+      "name_key": "c35m3_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c35m3d5",
+      "name": "孤注邀请",
+      "english_name": "A Bold Invitation",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m3d5.json",
+      "name_key": "c35m3_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c35m3"
+    },
+    {
+      "id": "c35m3d7",
+      "name": "曳空流星",
+      "english_name": "Brightest Star Above",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m3d7.json",
+      "name_key": "c35m4_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c35m4"
+    },
+    {
+      "id": "c35m4",
+      "name": "曳空流星",
+      "english_name": "Brightest Star Above",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m4.json",
+      "name_key": "c35m4_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c35m4d5",
+      "name": "曳空流星",
+      "english_name": "Brightest Star Above",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0035_liino",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c35m4d5.json",
+      "name_key": "c35m4_name",
+      "export_type": "c",
+      "export_series": "c35",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c35m4"
+    },
+    {
+      "id": "c37m1",
+      "name": "拨草",
+      "english_name": "Parting Grass",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0037_minghe",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c37m1.json",
+      "name_key": "c37m1_name",
+      "export_type": "c",
+      "export_series": "c37",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c37m2",
+      "name": "燃薪",
+      "english_name": "Kindling the Fire",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0037_minghe",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c37m2.json",
+      "name_key": "c37m2_name",
+      "export_type": "c",
+      "export_series": "c37",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c37m2d5",
+      "name": "燃薪",
+      "english_name": "Kindling the Fire",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0037_minghe",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c37m2d5.json",
+      "name_key": "c37m2_name",
+      "export_type": "c",
+      "export_series": "c37",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c37m2"
+    },
+    {
+      "id": "c37m3",
+      "name": "寻枝",
+      "english_name": "Seeking the Branch",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0037_minghe",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c37m3.json",
+      "name_key": "c37m3_name",
+      "export_type": "c",
+      "export_series": "c37",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c37m3d5",
+      "name": "寻枝",
+      "english_name": "Seeking the Branch",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0037_minghe",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c37m3d5.json",
+      "name_key": "c37m3_name",
+      "export_type": "c",
+      "export_series": "c37",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c37m3"
+    },
+    {
+      "id": "c40m1",
+      "name": "彩蕈蜜境·奇遇",
+      "english_name": "Waffles to the Rescue: Encounter",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0040_sweetpie",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c40m1.json",
+      "name_key": "c40m1_name",
+      "export_type": "c",
+      "export_series": "c40",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c40m2",
+      "name": "彩蕈蜜境·冒险",
+      "english_name": "Waffles to the Rescue: Adventure",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0040_sweetpie",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c40m2.json",
+      "name_key": "c40m2_name",
+      "export_type": "c",
+      "export_series": "c40",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c40m3",
+      "name": "彩蕈蜜境·归来",
+      "english_name": "Waffles to the Rescue: Return",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0040_sweetpie",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c40m3.json",
+      "name_key": "c40m3_name",
+      "export_type": "c",
+      "export_series": "c40",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c40m3d1",
+      "name": "彩蕈蜜境·归来",
+      "english_name": "Waffles to the Rescue: Return",
+      "mission_type": 1,
+      "chapter_bitmask": 2,
+      "char_id": "chr_0040_sweetpie",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c40m3d1.json",
+      "name_key": "c40m3_name",
+      "export_type": "c",
+      "export_series": "c40",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c40m3"
+    },
+    {
+      "id": "c6m1",
+      "name": "离群之狼",
+      "english_name": "Lone Wolf",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0006_wolfgd",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c6m1.json",
+      "name_key": "c6m1_name",
+      "export_type": "c",
+      "export_series": "c6",
+      "export_level": "summarize",
+      "has_local_story": true,
+      "char_linked": true,
+      "name_alias_of": null
+    },
+    {
+      "id": "c6m2",
+      "name": "离群之狼",
+      "english_name": "Lone Wolf",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0006_wolfgd",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c6m2.json",
+      "name_key": "c6m1_name",
+      "export_type": "c",
+      "export_series": "c6",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c6m1"
+    },
+    {
+      "id": "c6m3",
+      "name": "离群之狼",
+      "english_name": "Lone Wolf",
+      "mission_type": 1,
+      "chapter_bitmask": 1,
+      "char_id": "chr_0006_wolfgd",
+      "sort_id": 0,
+      "source": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset/c6m3.json",
+      "name_key": "c6m1_name",
+      "export_type": "c",
+      "export_series": "c6",
+      "export_level": "skip",
+      "has_local_story": false,
+      "char_linked": true,
+      "name_alias_of": "c6m1"
     },
     {
       "id": "e0m0",
@@ -4669,20 +7790,180 @@
       "name_alias_of": "e9m2"
     }
   ],
-  "ordering_note": "Display order and pre-1.6 mission order cite community explicit tables. Latest mission order is unknown. Serialization, ID suffixes, sortId=0 and fragment order do not establish chronology.",
-  "classification_note": "Original mission_type is independent of export_type/series. c27 has mission_type=0 and char_id=chr_0027_tangtang despite export_type=c. chapter_bitmask is not a chapter ID.",
+  "ordering_note": "Chapters, processes and the missions inside them follow the game's chapter table (ChapterTable → episode missionIdList). Fragment order inside a mission is not established.",
+  "classification_note": "Original mission_type is independent of export_type/series. c27 has mission_type=0 and char_id=chr_0027_tangtang despite export_type=c; the chapter table lists c27 inside Chapter II Process III. missionChapterBitmask marks the chapter (1, 2, 4 → chapters 1, 2, 3), not the process.",
+  "version_derivation": {
+    "snapshot_clients": {
+      "1.1": 323,
+      "1.3": 442,
+      "1.4": 501,
+      "1.5": 531,
+      "1.6": 566,
+      "1.7": 587
+    },
+    "guides": [
+      {
+        "id": "activity_guide_wuling",
+        "prefab": "ActivityGuideWuling",
+        "name": "烟光武陵",
+        "version": "1.0",
+        "version_source": "open time",
+        "opens": "2026-02-07 12:00 (UTC+8)",
+        "main_story_stages": [
+          "完成主线任务：第二章 - 进程Ⅱ - 穆如清风"
+        ]
+      },
+      {
+        "id": "activity_map02_guide_003",
+        "prefab": "ActivityGuideQingbozhai_V1d1",
+        "name": "泉流无声",
+        "version": "1.1",
+        "version_source": "prefab tag",
+        "opens": "2026-03-11 18:00 (UTC+8)",
+        "main_story_stages": [
+          "完成主线任务：第二章 - 进程Ⅲ - 分道扬镳"
+        ]
+      },
+      {
+        "id": "activity_map02_guide_004",
+        "prefab": "ActivityGuideShoudun_V1d2",
+        "name": "镇绥蚀海",
+        "version": "1.2",
+        "version_source": "prefab tag",
+        "opens": "2026-04-16 18:00 (UTC+8)",
+        "main_story_stages": [
+          "完成主线任务：第二章 - 进程Ⅳ - 致命邀约"
+        ]
+      },
+      {
+        "id": "activity_map02_guide_005",
+        "prefab": "ActivityGuideShengtaixiaoqu_V1d2",
+        "name": "息壤妙用",
+        "version": "1.2",
+        "version_source": "prefab tag",
+        "opens": "2026-05-14 12:00 (UTC+8)",
+        "main_story_stages": []
+      },
+      {
+        "id": "activity_map02_guide_006",
+        "prefab": "ActivityGuideZhujiangu_V1d3",
+        "name": "寻剑幽谷",
+        "version": "1.3",
+        "version_source": "prefab tag",
+        "opens": "2026-06-04 18:00 (UTC+8)",
+        "main_story_stages": []
+      },
+      {
+        "id": "activity_map02_guide_008",
+        "prefab": "ActivityGuideNorthPreserve_V1d4",
+        "name": "北观禁土",
+        "version": "1.4",
+        "version_source": "prefab tag",
+        "opens": "2026-07-15 18:00 (UTC+8)",
+        "main_story_stages": [
+          "完成主线任务：第二章 - 进程Ⅶ - 归途之始"
+        ]
+      },
+      {
+        "id": "activity_map02_guide_009",
+        "prefab": "ActivityGuideCedarForest_V1d5",
+        "name": "雪降深林",
+        "version": "1.5",
+        "version_source": "prefab tag",
+        "opens": "2026-09-01 18:00 (UTC+8)",
+        "main_story_stages": []
+      },
+      {
+        "id": "activity_map02_guide_010",
+        "prefab": "ActivityGuidePicture_v1d6",
+        "name": "墨分诸彩",
+        "version": "1.6",
+        "version_source": "prefab tag",
+        "opens": "2026-10-14 18:00 (UTC+8)",
+        "main_story_stages": [
+          "完成主线任务：第二章 - 进程Ⅷ - 知兴衰",
+          "完成主线任务：第二章 - 进程Ⅷ - 洞我执"
+        ]
+      },
+      {
+        "id": "activity_map02_guide_011",
+        "prefab": "ActivityGuidePicture_V1d7",
+        "name": "蘑菇！蕈类！真菌！",
+        "version": "1.7",
+        "version_source": "prefab tag",
+        "opens": "2026-11-24 18:00 (UTC+8)",
+        "main_story_stages": []
+      },
+      {
+        "id": "activity_map02_guide_dg016",
+        "prefab": "ActivityGuideSnowCity_V1d5",
+        "name": "于钟鸣的旧城",
+        "version": "1.5",
+        "version_source": "prefab tag",
+        "opens": "2026-09-24 12:00 (UTC+8)",
+        "main_story_stages": []
+      }
+    ],
+    "guide_checks": [
+      {
+        "guide": "activity_guide_wuling",
+        "version": "1.0",
+        "chapter_id": "chapter2-process2",
+        "within_snapshot_bounds": true
+      },
+      {
+        "guide": "activity_map02_guide_003",
+        "version": "1.1",
+        "chapter_id": "chapter2-process3",
+        "within_snapshot_bounds": true
+      },
+      {
+        "guide": "activity_map02_guide_004",
+        "version": "1.2",
+        "chapter_id": "chapter2-process4",
+        "within_snapshot_bounds": true
+      },
+      {
+        "guide": "activity_map02_guide_008",
+        "version": "1.4",
+        "chapter_id": "chapter2-process7",
+        "within_snapshot_bounds": true
+      },
+      {
+        "guide": "activity_map02_guide_010",
+        "version": "1.6",
+        "chapter_id": "chapter2-process8",
+        "within_snapshot_bounds": true
+      },
+      {
+        "guide": "activity_map02_guide_010",
+        "version": "1.6",
+        "chapter_id": "chapter2-process8",
+        "within_snapshot_bounds": true
+      }
+    ],
+    "versions_whose_guides_name_no_process": [
+      "1.3",
+      "1.5",
+      "1.7"
+    ]
+  },
   "sources": {
+    "chapter_table": "/home/cloudstack/ai-data/prts.chat/prts-terrarchive/resources/endfield-episodes.json",
     "task_index": "/home/cloudstack/ai-data/prts.chat/var/data_updates/endfield-1.7.2-12026241-3/wiki_generation/export/task_index.json",
     "mission_runtime_directory": "/home/cloudstack/sda/endfieldgamedata/json/1.7.2_12026241-3/Data/Json/MissionRuntimeAsset",
     "text_table": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/TextTable.json",
     "i18n_cn": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/I18nTextTable_CN.json",
     "i18n_en": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/I18nTextTable_EN.json",
-    "chapter_bridge": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/ChapterMissionChapterTable.json"
+    "activity_table": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/ActivityTable.json",
+    "time_range_table": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/TimeRangeTable.json",
+    "version_guide_tables": "/home/cloudstack/sda/endfieldgamedata/tables/1.7.2_12026241-3/Table/ActivityVersionGuideStageTable.json",
+    "mission_snapshots": "/home/cloudstack/sda/endfieldgamedata/json",
+    "extra_snapshots": [
+      "1.1=/home/cloudstack/ai-data/enfielddata/公测数据/Table1.1/Json/MissionRuntimeAsset"
+    ]
   },
   "gaps": [
-    "No runtime chapter/process membership table located in this snapshot.",
-    "Version-to-process mapping remains unconfirmed for 1.0/1.3/1.5; unknown does not mean no new main story. Official notices give cumulative endpoints, while chapter_ids records new navigation units; 1.2 IV-VI is derived from adjacent confirmed endpoints.",
-    "Work Preparation and Freedom of Expansion preserve same-name ambiguity.",
-    "No cross-mission ordering evidence for e12; five story members have null order."
+    "1 chapter-table entry was not located in the client bundles; 1 character story is rebuilt from mission character ids instead (chr_0040_sweetpie_e1): membership by charId and missionType, order by mission id."
   ]
 }

@@ -126,9 +126,12 @@ function select(catalog, query) {
     : catalog.versions.find((row) => [row.title, ...(row.aliases || [])].some((title) => [query, target].includes(normalize(title))))
   if (versionMatch || version) return { mode: 'version', version, rows: version
     ? catalog.chapters.filter((row) => version.chapter_ids.includes(row.id)) : [],
-    status: version?.chapter_ids.length ? 'ok' : 'unmapped',
+    // A version the data shows brought no process is an answer, not a gap in the catalog.
+    status: version?.chapter_ids.length || version?.mapping_status === 'no_new_main_process' ? 'ok' : 'unmapped',
     message: !version ? `当前目录没有版本 ${versionMatch[1]} 的主线映射，不能猜测该版本新增剧情。`
-      : version.chapter_ids.length ? undefined : '该版本 chapter_ids 为空；仅表示当前目录没有映射条目，不能据此判断无主线更新，请参考 evidence 和 mapping_status。' }
+      : version.chapter_ids.length ? undefined
+        : version.mapping_status === 'no_new_main_process' ? '游戏数据显示该版本没有新增主线进程（依据见 evidence）；该版本开放的角色任务见 character_episodes。'
+          : '该版本 chapter_ids 为空；仅表示当前目录没有映射条目，不能据此判断无主线更新，请参考 evidence 和 mapping_status。' }
   const compact = query.replace(/\s+/gu, '').replace(/^终末地/u, '').replace(/^主线/u, '')
   const unit = '[0-9零一二三四五六七八九两十百IVXLCDMivxlcdm]+'
   const chapter = new RegExp(`^第?(${unit})章(?:第?(${unit})进程)?$`, 'u').exec(compact)
@@ -190,7 +193,10 @@ function entry(row, catalog, documents, store) {
     .filter((mission) => missionIds.has(mission.id) || missionIds.has(mission.name_alias_of))
   return { id: row.id, title: row.title, aliases: row.aliases ?? [], title_en: row.title_en ?? null,
     chapter_title: row.chapter_title ?? null, chapter_number: row.chapter_number, process_number: row.process_number,
-    order: row.order, version: row.version ?? null, evidence: row.evidence ?? null,
+    chapter_label: row.chapter_label ?? null, process_label: row.process_label ?? null,
+    order: row.order, version: row.version ?? null, version_title: row.version_title ?? null,
+    version_mapping_status: row.version_mapping_status ?? null, version_candidates: row.version_candidates ?? null,
+    version_evidence: row.version_evidence ?? null, evidence: row.evidence ?? null,
     summary_title: row.summary_title ?? null, summary_titles: summaries.map((item) => item.title),
     summary_coverage_note: row.summary_coverage_note ?? null, collection_names: [...row.collection_names],
     collection_order: row.collection_order ?? (row.mission_order_status === 'community_explicit_order' ? 'community_explicit_order' : 'unknown'),
@@ -268,7 +274,9 @@ export async function executeNavigation(store, raw, { allowedGames = ['arknights
         latest_available_chapter_id: latestAvailable?.id ?? null,
         latest_available_version: [...catalog.versions].reverse().find((row) => row.chapter_ids.includes(latestAvailable?.id))?.version ?? null,
         note: '仅为当前资料目录覆盖边界；不代表实时游戏最新。' },
-      warnings, versions, ...(selection.version ? { version: versions.find((row) => row.version === selection.version.version) } : {}),
+      warnings, versions, ...(selection.version ? { version: versions.find((row) => row.version === selection.version.version),
+        // The character stories that opened in that version (each: title, missions, opening time, evidence).
+        character_episodes: (catalog.character_episodes || []).filter((row) => row.version === selection.version.version) } : {}),
       ...(selection.anchor ? { anchor: selection.anchor } : {}), entries,
       ...(selection.message ? { message: selection.message } : {}) }
   } catch (error) {
@@ -292,7 +300,8 @@ export function renderNavigation(args, value) {
     lines.push('目录按源表明确的章/进程 order 排列；任务数仅表示集合成员数量，不表示严格任务顺序。来源与任务分类证据见条目详情。')
     lines.push(`版本映射：${result.versions.map((row) => `${row.version}:${row.mapping_status}`).join('；').slice(0, 1200)}`)
     for (const row of result.entries) {
-      const label = `第${row.chapter_number}章${row.process_number === null ? '' : `·第${row.process_number}进程`}`
+      const label = row.chapter_label ? `${row.chapter_label}${row.process_label ? `·${row.process_label}` : ''}${row.version ? `（${row.version}）` : ''}`
+        : `第${row.chapter_number}章${row.process_number === null ? '' : `·第${row.process_number}进程`}`
       const alias = row.aliases.length ? `（别名：${row.aliases.slice(0, 2).join('、').slice(0, 80)}）` : ''
       const line = `${label} ${row.title.slice(0, 160)}${alias} · ${row.collections.length}任务 [${row.availability.status}] collection_order=${row.collection_order}；corpus_navigate(${JSON.stringify({ query: row.id })})`
       if (lines.join('\n').length + line.length > 7800) { lines.push('更多条目请按明确章节/进程查询；完整目录保留在 JSON 结果中。'); break }
@@ -303,10 +312,11 @@ export function renderNavigation(args, value) {
   const versions = result.version ? [result.version] : result.versions
   for (const version of versions) {
     const evidence = compactEvidence(version.evidence)
-    lines.push(`版本 ${version.version} ${version.title}：mapping_status=${version.mapping_status}${evidence ? `；依据：${evidence}` : ''}`)
+    lines.push(`版本 ${version.version} ${version.title}${version.starts ? `（${version.starts} 起）` : ''}：mapping_status=${version.mapping_status}${evidence ? `；依据：${evidence}` : ''}`)
   }
+  for (const story of result.character_episodes || []) lines.push(`角色任务 ${story.title} · ${story.episode_title}（${story.opens ?? '开放时间未知'} 开放）：${(story.collection_names || []).join('、').slice(0, 200)}；corpus_search(${JSON.stringify({ games: ['endfield'], collection_names: (story.collection_names || []).slice(0, 6), resource_types: ['original_story'] })})`)
   for (const row of result.entries) {
-    lines.push(`${row.order}. ${row.title}（第${row.chapter_number}章${row.process_number === null ? '' : ` · 第${row.process_number}进程`}；${row.version ?? '版本未映射'}）[${row.availability.status}]`)
+    lines.push(`${row.order}. ${row.title}（${row.chapter_label ? `${row.chapter_label}${row.process_label ? ` · ${row.process_label}` : ''}` : `第${row.chapter_number}章${row.process_number === null ? '' : ` · 第${row.process_number}进程`}`}；${row.version ? `版本 ${row.version}${row.version_title ? `「${row.version_title}」` : ''}${row.version_mapping_status === 'derived' ? '（推定）' : ''}` : '版本未映射'}）[${row.availability.status}]`)
     const metadata = compactMissionMetadata(row.mission_metadata)
     const orderEvidence = compactEvidence(row.evidence)
     lines.push(`任务元数据：${metadata || '无'}${row.classification?.basis ? `；分类依据 ${row.classification.basis}` : ''}。${row.classification_note}`)
