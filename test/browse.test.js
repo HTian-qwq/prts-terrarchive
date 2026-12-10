@@ -221,3 +221,20 @@ test('Endfield fragments follow the corpus story order; only a hand-checked orde
   assert.equal(located.previous.document_id, 'endfield:story:radio_e1m1_1')
   assert.equal(located.next.document_id, 'endfield:story:dlg_e1m1_1')
 })
+
+test('a group reports what it lists directly, apart from the documents below it', () => {
+  const store = makeStore('counts-v1')
+  const game = browseNode(store, { node: 'ak' }, options)
+  const main = game.items.find(item => item.id === 'ak/main')
+  // Two chapters hold four documents: a reader can say "2 chapters" instead of "4 documents".
+  assert.deepEqual([main.count, main.children, main.child_groups], [4, 2, 2])
+  const chapters = browseNode(store, { node: 'ak/main' }, options)
+  assert.deepEqual([chapters.node.count, chapters.node.children, chapters.node.child_groups], [4, 2, 2])
+  const chapter = chapters.items.find(item => item.title.includes('黑暗时代·上'))
+  const stage = browseNode(store, { node: chapter.id }, options).items.find(item => item.type === 'group')
+  const stageNode = browseNode(store, { node: stage.id }, options)
+  // A stage lists documents only: its direct count is its document count.
+  assert.equal(stageNode.node.child_groups, 0)
+  assert.equal(stageNode.node.children, stageNode.node.count)
+  assert.equal(stageNode.items.every(item => item.type === 'document'), true)
+})

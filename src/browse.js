@@ -472,7 +472,14 @@ const pathOf = (node) => {
 const gameOf = (node) => { let current = node; while (current?.parent?.id) current = current.parent; return current?.game }
 const normalize = (value) => String(value ?? '').normalize('NFKC').toLowerCase()
 
+/**
+ * A group as a list row. `count` is every document below it; `children` is what the group lists
+ * directly (chapters of a section, stages of a chapter) and `child_groups` how many of those are
+ * groups themselves. A reader that wants "18 chapters" rather than "427 documents" uses `children`
+ * when all of them are groups.
+ */
 const groupView = (node) => ({ type: 'group', id: node.id, title: node.title, ...(node.subtitle ? { subtitle: node.subtitle } : {}), count: node.count,
+  children: node.items.length, child_groups: node.items.reduce((total, item) => total + (item.items ? 1 : 0), 0),
   ...(node.order ? { order: node.order } : {}), ...(node.section ? { section: node.section } : {}) })
 const leafView = (leaf) => ({ type: 'document', id: `doc:${leaf.documentId}`, document_id: leaf.documentId, title: leaf.title,
   ...(leaf.subtitle ? { subtitle: leaf.subtitle } : {}), kind: leaf.kind, lines: leaf.lines, ...(leaf.synopsisId ? { synopsis_document_id: leaf.synopsisId, synopsis_lines: leaf.synopsisLines } : {}) })
@@ -499,7 +506,8 @@ export function browseNode(store, { node = '', filter = '', offset = 0, limit = 
   const page = items.slice(start, start + size)
   return {
     data_version: tree.dataVersion,
-    node: { id: target.id, title: target.title, ...(target.subtitle ? { subtitle: target.subtitle } : {}), ...(target.order ? { order: target.order } : {}), count: target.count, path: pathOf(target) },
+    node: { id: target.id, title: target.title, ...(target.subtitle ? { subtitle: target.subtitle } : {}), ...(target.order ? { order: target.order } : {}), count: target.count,
+      children: target.items.length, child_groups: target.items.reduce((total, item) => total + (item.items ? 1 : 0), 0), path: pathOf(target) },
     items: page.map(item => item.items ? groupView(item) : leafView(item)),
     total: items.length,
     next_offset: start + page.length < items.length ? start + page.length : null,
