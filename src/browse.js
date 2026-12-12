@@ -335,10 +335,14 @@ const ENDFIELD_KIND_CLASSES = { wiki: 'wiki', mail: 'mail', responsive: 'respons
 // the table above is only for corpora built before that. Shelf family -> section of the tree.
 const ENDFIELD_SHELF_SECTIONS = { region: 'regions', interaction: 'interactions', encyclopedia: 'encyclopedia', system: 'system', item: 'items' }
 
-/** "过场 2d1", "环境对话 10": the type plus the scene id, which tells variants of one scene apart. */
+/** "过场 2d1", "环境对话 10": the type plus the scene id, which tells variants of one scene apart.
+ *  A fragment the game names (a note, a letter: "水火不容 · 巨兽研究天师的留言") is "弹出文本 · 巨兽研究天师的留言". */
 function fragmentTitle(document) {
   const parts = clean(document.display_title).split(' · ')
   const label = clean(document.kind_label) || (parts.length > 1 ? parts.at(-1).replace(/\s*\d+$/u, '') : '') || clean(document.content_type)
+  const tail = parts.length > 1 ? parts.at(-1) : ''
+  const named = tail && !/\d$/u.test(tail) && tail !== label && !tail.startsWith(`${label} `)
+  if (named) return label ? `${label} · ${tail}` : tail
   return [label, fragmentId(document)].filter(Boolean).join(' ') || document.document_id
 }
 /** The scene id; a source name like misc_dlg_e1m1_4d2 is more specific than its scene number 4. */

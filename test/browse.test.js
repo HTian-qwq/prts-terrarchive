@@ -31,6 +31,8 @@ const DOCUMENTS = [
   efFragment('e1m1', '基地解围', 'misc_dlg_e1m1_1d2', 'dialogue', 1, '对话'),
   efFragment('e1m1', '基地解围', 'dlg_e1m1_1', 'dialogue', 1, '对话'),
   efFragment('e1m1', '基地解围', 'cutscene_e1m1_1', 'cutscene', 1, '过场'),
+  // A fragment the game names keeps that name (a note, a letter), after its type.
+  { ...efFragment('e1m1', '基地解围', 'text_e1m1_1', 'popup_text', 1, '弹出文本'), display_title: '基地解围 · 巨兽研究天师的留言' },
   efFragment('sm1l1m1', '无色印记·发现', 'dlg_sm1l1m1_1', 'dialogue', 1, '对话'),
 ]
 const RESOURCES = {
@@ -60,7 +62,8 @@ test('the directory places every document once, with chapters, releases and miss
   assert.deepEqual(titles(browseNode(store, { node: 'ak/side/act12side/~E6~B4~BB~E5~8A~A8~E6~95~99~E7~A8~8B' }, options)), ['正文 · a', '正文 · b'], 'repeated titles gain their source name')
   assert.deepEqual(titles(browseNode(store, { node: 'ak/operators/char_002_amiya' }, options)), ['干员档案', '干员语音'])
   const mission = browseNode(store, { node: 'ef/main/chapter1-process1/e1m1' }, options)
-  assert.deepEqual(titles(mission), ['对话 1', '对话 1d2', '对话 2', '过场 1'], 'scene variants follow their base scene within a content type')
+  assert.deepEqual(titles(mission), ['对话 1', '对话 1d2', '对话 2', '过场 1', '弹出文本 · 巨兽研究天师的留言'],
+    'scene variants follow their base scene within a content type; a named fragment keeps its name')
   assert.equal(mission.node.order, 'inferred')
   assert.deepEqual(titles(browseNode(store, { node: 'ef/missions' }, options)), ['支线任务'])
 })
