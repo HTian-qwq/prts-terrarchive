@@ -27,7 +27,7 @@ PRTS.chat 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness
 2. 在「包名或地址」里填（只填包名，不要填安装命令）：
 
    ```text
-   prts-terrarchive@0.2.5
+   prts-terrarchive@0.3.0
    ```
 
 3. 安装源按网络选「npm 官方源」或「中国大陆镜像源」，点 **安装**，再点 **立即启用**。
@@ -43,7 +43,7 @@ PRTS.chat 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness
 ### Web 版
 
 ```bash
-dsh plugin --profile web add prts-terrarchive@0.2.5
+dsh plugin --profile web add prts-terrarchive@0.3.0
 ```
 
 然后重启 `dsh web`。卸载用 `dsh plugin --profile web remove prts-terrarchive`。
@@ -81,6 +81,8 @@ Windows 下需要能找到 `dsh.cmd`（也可用环境变量 `DSH` 指定其绝�
 | `corpus_i18n` | 终末地官方多语言原文与名称对照 |
 | `timeline_search` | 检索活动时间线（《泰拉年表》），可反查出处 |
 | `corpus_navigate` | 终末地主线目录与「最新主线」定位 |
+| `investigation_open` / `investigation_update` / `investigation_stage` / `investigation_publish` / `investigation_get` | 调查板：建板、整理线索与关系、把资料放进证据盒、发布调查报告、查看已有的板 |
+| `cite_sources` | 登记本轮回答实际用到的资料，显示在侧栏的「回答依据」里 |
 | `cloud_search` / `cloud_inspect` | PRTS.chat 云端检索与结果复查（可选） |
 | `web_search` / `web_fetch` | DSH 自带的网页搜索与读取 |
 
@@ -110,6 +112,14 @@ PRTS 模式在 DSH **标准模式**的全部能力（终端、文件、子 Agent
 ```
 
 Agent 会通过内置的 `prts-retrieval` 技能自己选用这些组合，一般不需要你手写。
+
+### 侧栏
+
+PRTS 模式的会话头部有资料入口，在右侧栏打开（所有皮肤都可用）：
+
+- **检索 / 阅读**：直接搜原句，点结果打开原文并定位到那一行。
+- **资料浏览**：按剧情顺序浏览全部资料，明日方舟按章节与活动，终末地按主线进程、任务与游戏内分类；可以连续阅读一整个任务。
+- **调查工作台**：本轮的回答依据，以及证据盒里「关键 / 相关 / 已读」的资料和待整理数。
 
 ## 设置
 

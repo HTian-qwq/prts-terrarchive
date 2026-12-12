@@ -27,7 +27,7 @@ Requires DSH **0.2.0** or later. The web edition also needs Node.js **22.19** or
 2. Enter the package name with its version (the name only, not an install command):
 
    ```text
-   prts-terrarchive@0.2.5
+   prts-terrarchive@0.3.0
    ```
 
 3. Pick the npm registry or the mainland China mirror, click **Install**, then **Enable**.
@@ -44,7 +44,7 @@ Downloaded corpus data and sessions are kept.
 ### Web
 
 ```bash
-dsh plugin --profile web add prts-terrarchive@0.2.5
+dsh plugin --profile web add prts-terrarchive@0.3.0
 ```
 
 Restart `dsh web`. Remove with `dsh plugin --profile web remove prts-terrarchive`.
@@ -82,6 +82,8 @@ PRTS mode works before the corpus is installed; local tools will ask you to down
 | `corpus_i18n` | Official Endfield multilingual text and name lookup |
 | `timeline_search` | Activity timeline search and source lookup |
 | `corpus_navigate` | Endfield main-story directory and “latest main story” lookup |
+| `investigation_open` / `investigation_update` / `investigation_stage` / `investigation_publish` / `investigation_get` | Investigation boards: open a board, organise clues and relations, put material in the evidence box, publish a report, list boards |
+| `cite_sources` | Record the material an answer actually used, shown under “Sources” in the side panel |
 | `cloud_search` / `cloud_inspect` | Optional PRTS.chat cloud retrieval and result inspection |
 | `web_search` / `web_fetch` | DSH built-in web tools |
 
@@ -89,6 +91,15 @@ PRTS mode adds these on top of everything in DSH's **standard mode**. To add the
 or see the [composition guide](skills/prts-composition/SKILL.md).
 
 The full parameter reference is in [docs/tools.md](docs/tools.md) (Chinese).
+
+### Side panel
+
+PRTS-mode sessions have an archive button in the session header that opens the right side panel (every skin):
+
+- **Search / Read**: search for a phrase; a result opens the text at its line.
+- **Browse**: the whole archive in story order — Arknights by chapter and event, Endfield by main-story process,
+  mission and the game's own categories; a mission can be read as one text.
+- **Workbench**: this turn's sources, and the evidence box's key / related / read material with what is left to file.
 
 ## Settings
 
