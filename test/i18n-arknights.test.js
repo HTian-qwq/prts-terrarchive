@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { CorpusStore, documentUid } from '../src/store.js'
 import { applyReadLocalization, executeI18n, normalizeI18nRequest } from '../src/i18n.js'
 import { executeRead } from '../src/read.js'
@@ -121,4 +121,24 @@ test('方舟阅读器按语言显示整行译文并把说话人从行内前缀�
   const japanese = await applyReadLocalization(store, structuredClone(opened), { language: 'JP' })
   assert.equal(japanese.content.lines[1].text, AK_LINES[1])
   assert.equal(japanese.localization.missing_lines, 1)
+})
+
+test('服务端 release 的 optional 目录附件无需再复制进官方包目录即可查询', async (t) => {
+  const data = await fixture(t, { optional: true })
+  for (const [relative, bytes] of data.optionalBuffers) {
+    const target = join(data.releasesDir, data.release.release_id, relative)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, bytes)
+  }
+  const result = await executeI18n(data.store, {
+    game: 'arknights', query: AK_LINES[0], languages: ['EN'],
+  }, { enabledGames: ['arknights'] })
+  assert.equal(result.status, 'ok')
+  assert.equal(result.matches[0].translations.EN.text, 'Amiya: Good morning, Doctor.')
+  const reader = await applyReadLocalization(data.store, await executeRead(data.store, {
+    intent_id: 'ak-optional-bundle', locator: { document_id: AK_DOC },
+    selection: { mode: 'document' }, limits: { max_lines: 20, max_chars: 20000 },
+  }, {}), { language: 'EN' })
+  assert.equal(reader.localization.available, true)
+  assert.equal(reader.content.lines[0].text, 'Good morning, Doctor.')
 })

@@ -862,8 +862,20 @@ export async function readInstalledOptionalLocalization(releasesDir, featureId =
     const checked = validateOptionalManifest(manifest, feature, resolvedReleaseId, manifest.data_version)
     if (dataVersion != null && manifest.data_version !== dataVersion) return null
     for (const asset of checked.assets) {
-      const file = await lstat(join(releasesDir, resolvedReleaseId, feature.packId, asset.path))
-      if (!file.isFile() || file.isSymbolicLink() || file.size !== asset.compressed_size) return null
+      let found = false
+      // A downloaded attachment is installed beside the pack; a server-side
+      // release may keep the downloadable bundle under optional/<feature>/.
+      for (const root of [join(releasesDir, resolvedReleaseId, feature.packId),
+        join(releasesDir, resolvedReleaseId, 'optional', feature.id)]) {
+        try {
+          const file = await lstat(join(root, asset.path))
+          if (file.isFile() && !file.isSymbolicLink() && file.size === asset.compressed_size) {
+            found = true
+            break
+          }
+        } catch { /* try the other supported layout */ }
+      }
+      if (!found) return null
     }
     return manifest
   } catch {

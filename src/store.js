@@ -11,7 +11,7 @@
  * 文档、引用、自然标题与关卡代号索引。正文分片按 LRU 缓存，避免重复解压。
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { dirname, join } from 'node:path'
@@ -838,7 +838,27 @@ export class CorpusStore {
   async _readPacked(packId, shardPath, releaseId = this.releaseId, descriptor = null) {
     const baseDir = join(this.releasesDir, releaseId, packId)
     descriptor ??= this.packs.get(packId)?.shards?.find((item) => item.path === shardPath) ?? null
-    return this._gunzipBounded(join(baseDir, shardPath), descriptor)
+    let targetPath = join(baseDir, shardPath)
+    if (shardPath.startsWith('localization/')) {
+      try {
+        await lstat(targetPath)
+      } catch (error) {
+        if (error?.code === 'ENOENT') {
+          try {
+            for (const entry of await readdir(join(this.releasesDir, releaseId, 'optional'),
+              { withFileTypes: true })) {
+              if (!entry.isDirectory()) continue
+              const candidate = join(this.releasesDir, releaseId, 'optional', entry.name, shardPath)
+              try {
+                const info = await lstat(candidate)
+                if (info.isFile() && !info.isSymbolicLink()) { targetPath = candidate; break }
+              } catch { /* try another optional bundle */ }
+            }
+          } catch { /* no optional bundle for this release */ }
+        }
+      }
+    }
+    return this._gunzipBounded(targetPath, descriptor)
   }
 
   /** Optional localization metadata installed beside the active release, if any. */
