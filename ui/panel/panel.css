@@ -171,6 +171,10 @@
   flex: 1; min-width: 0; height: 100%; padding: 0 4px; border: 0; outline: none;
   background: transparent; color: inherit; font-size: 12px; cursor: pointer;
 }
+.prts-language-field select option {
+  background: var(--dsw-alias-bg-base, #2f2f2f);
+  color: var(--dsw-alias-label-primary, #eee);
+}
 .prts-reader-scroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 8px 8px 24px 0; }
 .prts-reader-page { width: calc(100% - 16px); margin: 4px 8px; }
 .prts-reader-end { padding: 16px 0 4px; text-align: center; color: var(--p-dim); font-size: 11px; letter-spacing: .1em; }
