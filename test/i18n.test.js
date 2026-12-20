@@ -4,7 +4,8 @@ import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CorpusStore, documentUid, naturalDocumentTitle } from '../src/store.js'
-import { executeI18n, normalizeI18nRequest, renderI18n } from '../src/i18n.js'
+import { applyReadLocalization, executeI18n, normalizeI18nRequest, renderI18n } from '../src/i18n.js'
+import { executeRead } from '../src/read.js'
 import { ensureCorpusRelease, validateLocalRelease } from '../src/installer.js'
 import { localizationFixture, FIRST_ID, SECOND_ID, PROFILE_ID, DOC } from './fixtures/localization.js'
 
@@ -126,4 +127,29 @@ test('附件经真实安装器下载校验，修改语言元数据不能绕过 r
   changed.localization.text_count += 1
   await writeFile(path, JSON.stringify(changed))
   await assert.rejects(validateLocalRelease(root, data.release.release_id), /逐文件哈希/)
+})
+
+test('阅读结果可按语言覆盖，缺少译文时回退原文并保留源行号', async (t) => {
+  const { store, profile } = await fixture(t)
+  const opened = await executeRead(store, {
+    intent_id: 'reader-en', locator: { document_id: DOC },
+    selection: { mode: 'document' }, limits: { max_lines: 20, max_chars: 20000 },
+  }, {})
+  assert.equal(opened.status, 'ok')
+  const english = await applyReadLocalization(store, structuredClone(opened), { language: 'EN' })
+  assert.equal(english.localization.language, 'EN')
+  assert.equal(english.localization.document_mapped, true)
+  assert.deepEqual(english.content.lines.map((line) => line.text),
+    ['First translation.', 'Different translation.', '无映射'])
+  assert.deepEqual(english.content.lines.map((line) => line.line_number), [1, 2, 3])
+  const japanese = await applyReadLocalization(store, structuredClone(opened), { language: 'JP' })
+  assert.equal(japanese.content.lines[0].text, '相同原文')
+  assert.equal(japanese.content.lines[1].text, '異なる訳文')
+  assert.equal(japanese.localization.missing_lines, 1)
+  const nonStory = await executeRead(store, {
+    intent_id: 'reader-profile', locator: { document_id: profile.document_id },
+    selection: { mode: 'document' }, limits: { max_lines: 20, max_chars: 20000 },
+  }, {})
+  const untouched = await applyReadLocalization(store, nonStory, { language: 'EN' })
+  assert.equal(untouched.content.lines[0].text, '第一段')
 })

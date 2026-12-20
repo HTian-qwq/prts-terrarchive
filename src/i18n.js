@@ -10,6 +10,9 @@ const GAME_LABELS = { endfield: '终末地', arknights: '明日方舟' }
 const states = new WeakMap()
 const fields = ['text', 'name', 'title', 'actor', 'hint']
 const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+/** Synthetic Arknights identity: document_id + the Chinese anchor line number. */
+export const arknightsStoryTextId = (documentId, lineNumber) =>
+  'ak1:' + sha256(`${String(documentId)}\0${String(lineNumber)}`).slice(0, 24)
 const normalize = (value) => String(value)
   .replace(/<image[^>]*>[\s\S]*?<\/image>|<image\s*=\s*[^>]*>/giu, '')
   .replace(/<br\s*\/?>/giu, '\n')
@@ -155,6 +158,16 @@ function stateFor(store) {
     states.set(store, state)
   }
   return state
+}
+
+async function localizationMetaFor(store, game) {
+  const packId = PACKS[game]
+  const pack = store.packs.get(packId)
+  let meta = pack?.localization
+  if (!meta && game === 'arknights' && typeof store.readOptionalLocalization === 'function') {
+    meta = await store.readOptionalLocalization('arknights-story-i18n')
+  }
+  return { packId, meta }
 }
 
 async function loadRows(store, snapshot, asset, packId) {
@@ -362,11 +375,7 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   const game = request.game, packId = PACKS[game]
   const base = { game, data_version: snapshot.dataVersion,
     source_language: request.source_language, languages: request.languages }
-  const pack = store.packs.get(packId)
-  let meta = pack?.localization
-  if (!meta && game === 'arknights' && typeof store.readOptionalLocalization === 'function') {
-    meta = await store.readOptionalLocalization('arknights-story-i18n')
-  }
+  const { meta } = await localizationMetaFor(store, game)
   if (!meta) return { ...base, status: 'unavailable', matches: [],
     message: game === 'arknights'
       ? '当前明日方舟官方资料包未安装可选的剧情多语言附件，请在 PRTS 语料设置中下载。'
@@ -486,6 +495,115 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
     page: { has_more: hasMore, continuation: hasMore ? { ...compactIdentity(identity),
       after: { data_version: shortDataVersion(snapshot.dataVersion),
         request_hash: requestHash.slice(0, 12), position, text_offset: offset } } : null } }
+}
+
+/** Split an Arknights serialized script line without leaking a speaker prefix into the body. */
+function splitArknightsLocalizedLine(sourceLine, value) {
+  const speaker = String(sourceLine?.speaker_raw || '').trim()
+  if (!speaker) return { speaker_raw: String(sourceLine?.speaker_raw || ''), text: value }
+  const escaped = speaker.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  const hasPrefix = new RegExp(`^\\s*${escaped}\\s*[：:]\\s*`, 'u').test(String(sourceLine?.text || ''))
+  if (!hasPrefix) return { speaker_raw: String(sourceLine?.speaker_raw || ''), text: value }
+  const match = /^\s*([^:：\n]{1,80})\s*[：:]\s*([\s\S]*)$/u.exec(value)
+  if (match && match[2].trim()) {
+    return { speaker_raw: match[1].trim(), text: match[2].trimStart() }
+  }
+  return { speaker_raw: String(sourceLine?.speaker_raw || ''), text: value }
+}
+
+/**
+ * Overlay one installed official localization onto a successful read result.
+ * The source line numbers remain the Chinese anchors; only the visible body and
+ * speaker text are replaced, so pagination and citations stay stable.
+ */
+export async function applyReadLocalization(store, result,
+  { language: requestedLanguage = null, signal } = {}) {
+  if (!result || result.status !== 'ok' || !result.document) return result
+  const game = documentGame(result.document)
+  if (!Object.hasOwn(PACKS, game)) return result
+  await store.ready()
+  const snapshot = corpusVersionSnapshot(store)
+  checkpoint(store, snapshot, signal)
+  const { packId, meta } = await localizationMetaFor(store, game)
+  const info = {
+    game, available: Boolean(meta),
+    source_language: meta?.source_language ?? 'CN',
+    languages: meta ? Object.keys(meta.languages) : [],
+    ...(meta?.game_version ? { game_version: meta.game_version } : {}),
+  }
+  result.localization = info
+  if (!meta || result.document?.document_kind !== 'story'
+      || requestedLanguage == null || requestedLanguage === '') return result
+  let requested
+  try { requested = language(requestedLanguage) } catch {
+    info.message = '不支持的语言'
+    return result
+  }
+  if (requested === meta.source_language) { info.language = requested; return result }
+  if (!meta.languages[requested] || result.content?.format !== 'lines'
+      || !Array.isArray(result.content.lines)) {
+    info.message = '当前资料未安装该语言。'
+    return result
+  }
+  info.language = requested
+  const state = stateFor(store)
+  const catalog = await catalogFor(store, state, meta, snapshot, game, packId)
+  checkpoint(store, snapshot, signal)
+  const dictionary = await dictionaryFor(store, state, meta, catalog, requested, snapshot, game, packId)
+  checkpoint(store, snapshot, signal)
+  if (!dictionary) { info.message = '当前资料未安装该语言。'; return result }
+  const documentId = String(result.document.document_id || '')
+  const found = documentId ? await store.getDocument(documentId) : null
+  const sourceLines = found?.record?.lines ?? found?.lines ?? []
+  let translated = 0, missing = 0, missingSpeakers = 0
+  const localizedLines = []
+  for (const line of result.content.lines) {
+    const next = { ...line }
+    const source = sourceLines[Number(line.line_number) - 1]
+    if (source) {
+      if (game === 'arknights') {
+        const id = arknightsStoryTextId(documentId, line.line_number)
+        if (catalog.hasId(id)) {
+          const value = dictionaryValue(dictionary, catalog, id)
+          if (typeof value === 'string' && value.trim()) {
+            const split = splitArknightsLocalizedLine(source, value)
+            next.speaker_raw = split.speaker_raw
+            next.text = split.text
+            translated += 1
+          } else missing += 1
+        } else if (String(source.text || '').trim()) {
+          missing += 1
+        }
+      } else {
+        const textId = source.localization?.text?.text_id
+        if (typeof textId === 'string') {
+          if (catalog.hasId(textId)) {
+            const value = dictionaryValue(dictionary, catalog, textId)
+            if (typeof value === 'string' && value.trim()) {
+              next.text = value
+              translated += 1
+            } else missing += 1
+          } else if (String(source.text || '').trim()) {
+            missing += 1
+          }
+        }
+        const actorId = source.localization?.actor?.text_id
+        if (typeof actorId === 'string' && catalog.hasId(actorId)) {
+          const value = dictionaryValue(dictionary, catalog, actorId)
+          if (typeof value === 'string' && value.trim()) next.speaker_raw = value
+          else if (next.speaker_raw) missingSpeakers += 1
+        }
+      }
+    }
+    localizedLines.push(next)
+  }
+  result.content.lines = localizedLines
+  info.document_mapped = translated > 0
+  info.translated_lines = translated
+  info.missing_lines = missing
+  if (missingSpeakers) info.missing_speakers = missingSpeakers
+  checkpoint(store, snapshot, signal)
+  return result
 }
 
 /** 续页调用只保留用户实际给出的参数，默认值不重复回显。 */

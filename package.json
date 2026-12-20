@@ -36,6 +36,7 @@
     "THIRD_PARTY_NOTICES.md",
     "LICENSE",
     "ui/rhine",
+    "ui/languages.ts",
     "vite.rhine.config.ts",
     "tsconfig.rhine.json",
     "bin/preview-rhine.mjs",

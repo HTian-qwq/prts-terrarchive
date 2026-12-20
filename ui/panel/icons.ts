@@ -17,6 +17,7 @@ export const ICONS = {
   left: svg('<path d="m9.5 4.5-3.5 3.5 3.5 3.5"/>'),
   right: svg('<path d="m6.5 4.5 3.5 3.5-3.5 3.5"/>'),
   sliders: svg('<path d="M3 4.5h6M12 4.5h1M3 11.5h1M7 11.5h6"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>'),
+  language: svg('<path d="M2.5 4h6M5.5 2.5V4M7.5 4c-.3 2.3-1.7 4.4-4 5.5"/><path d="M3 6.8c1 1.7 2.4 2.8 4.3 3.4"/><path d="m9 13.5 2.2-5 2.2 5M9.8 11.8h3"/>'),
   alert: svg('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.5M8 10.8v.2"/>'),
 } as const;
 

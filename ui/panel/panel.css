@@ -163,7 +163,14 @@
 .prts-reader-heading { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .prts-reader-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .prts-reader-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--p-label-3); font-size: 11px; }
-.prts-reader-actions { grid-column: 1 / -1; display: flex; gap: 2px; margin: 4px 0 -4px -6px; }
+.prts-reader-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 -4px -6px; }
+.prts-language-field {
+  flex: none; min-width: 126px; height: 28px; padding: 0 4px 0 8px; margin-right: 4px;
+}
+.prts-language-field select {
+  flex: 1; min-width: 0; height: 100%; padding: 0 4px; border: 0; outline: none;
+  background: transparent; color: inherit; font-size: 12px; cursor: pointer;
+}
 .prts-reader-scroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 8px 8px 24px 0; }
 .prts-reader-page { width: calc(100% - 16px); margin: 4px 8px; }
 .prts-reader-end { padding: 16px 0 4px; text-align: center; color: var(--p-dim); font-size: 11px; letter-spacing: .1em; }

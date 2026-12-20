@@ -23,8 +23,10 @@ export function localizationFixture({ releaseId = 'test-i18n', english = 'First 
     return { path, sha256: hash(bytes), compressed_size: bytes.length, uncompressed_size: plain.length }
   }
   const lines = [
-    { line_number: 1, line_type: 'dialogue', text: '相同原文', speaker_raw: '佩丽卡' },
-    { line_number: 2, line_type: 'dialogue', text: '相同原文', speaker_raw: '管理员' },
+    { line_number: 1, line_type: 'dialogue', text: '相同原文', speaker_raw: '佩丽卡',
+      localization: { text: { text_id: FIRST_ID } } },
+    { line_number: 2, line_type: 'dialogue', text: '相同原文', speaker_raw: '管理员',
+      localization: { text: { text_id: SECOND_ID } } },
     { line_number: 3, line_type: 'narration', text: '无映射', speaker_raw: '' },
   ]
   const profileLines = ['第一段', '第二段', '第三段'].map((text, index) => ({

@@ -11,6 +11,7 @@ import { ModelViewer } from './original/model-viewer';
 // TEMPORARY RHINE PROFILER
 import { mountTemporaryPerformancePanel } from './temporary-performance-panel';
 import { renderSourceMarkdown, renderReportMarkdown, type ReportHeading } from './report-markdown';
+import { languageLabel } from '../languages';
 import type { EvidenceBoardTool } from './evidence-board-model';
 import { mountEvidenceBoardPanel } from './evidence-board-panel';
 import { mountInvestigationBoard, type InvestigationContext } from './investigation-board';
@@ -156,6 +157,7 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
   let readerCursor: string | undefined;
   let readerVersion: string | undefined;
   let readerBusy = false;
+  let readerLanguage = '', readerLanguageSignature = '', readerLocalization: any = null;
   let sourceSignature = '';
   let toastTimeout: number | undefined;
   let lastFocus: HTMLElement | null = null;
@@ -267,7 +269,7 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
           <h2 class="rhine-reader-title" tabindex="-1"></h2>
           <div class="rhine-reader-meta detail-title-cn"></div><div class="detail-rule"></div>
           <div class="rhine-reader-provenance"></div>
-          <label class="rhine-evidence-target"><span>证据盒归属</span><select aria-label="证据盒归属" disabled><option>正在读取调查板…</option></select></label><div class="rhine-reader-actions"><button type="button" class="rhine-read-save">＋ 收藏到档案架</button><button type="button" class="rhine-read-pin">＋ 放入重点证据盒</button><button type="button" class="rhine-extract-selection">摘录选中文字 ↗</button></div>
+          <label class="rhine-evidence-target"><span>证据盒归属</span><select aria-label="证据盒归属" disabled><option>正在读取调查板…</option></select></label><label class="rhine-evidence-target rhine-reader-language" hidden><span>剧情语言</span><select aria-label="剧情显示语言"></select></label><div class="rhine-reader-actions"><button type="button" class="rhine-read-save">＋ 收藏到档案架</button><button type="button" class="rhine-read-pin">＋ 放入重点证据盒</button><button type="button" class="rhine-extract-selection">摘录选中文字 ↗</button></div>
           <div class="rhine-reader-ranges" aria-label="原文相关位置"></div>
           <div class="rhine-reader-body" tabindex="0" aria-label="资料正文"></div>
           <div class="rhine-reader-footer"><span class="rhine-reader-status" role="status"></span><button type="button" class="rhine-reader-more" hidden>继续读取 ↓</button></div>
@@ -314,6 +316,8 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
   const agentInput = $<HTMLInputElement>('#rhine-agent-question');
   const reader = $('.rhine-reader');
   const readerBody = $('.rhine-reader-body');
+  const readerLanguageLabel = $('.rhine-reader-language');
+  const readerLanguageSelect = $<HTMLSelectElement>('.rhine-reader-language select');
   const resultsPanel = $('.rhine-results');
   const basket = $('.rhine-basket');
   const log = $('.rhine-log');
@@ -1403,6 +1407,7 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
     scene?.select(source.id);
     renderDesk();
     updateReaderAnnotations();
+    updateReaderLanguageControl(null);
     pendingDetailFocus = $('.rhine-reader-title');
     if (reducedMotion.matches || !scene) { pendingDetailFocus.focus({ preventScroll: true }); pendingDetailFocus = null; }
     if (!hasLocator(source)) {
@@ -1451,7 +1456,47 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
       readerAnnotationSignature = signature;
     });
   }
-  async function loadReader(more: boolean, startLine = 1) {
+  function updateReaderLanguageControl(data: any) {
+    const info = data?.localization;
+    const languages = Array.isArray(info?.languages)
+      ? info.languages.filter((code: unknown) => typeof code === 'string' && code !== info.source_language)
+      : [];
+    const show = data?.document?.document_kind === 'story' && Boolean(info?.available) && languages.length > 0;
+    readerLanguageLabel.hidden = !show;
+    if (!show) return;
+    if (readerLanguage && !languages.includes(readerLanguage)) readerLanguage = '';
+    const signature = `${info.source_language || 'CN'}:${languages.join(',')}`;
+    if (signature !== readerLanguageSignature) {
+      const options: HTMLElement[] = [node('option', '', '原文')];
+      (options[0] as HTMLOptionElement).value = '';
+      for (const code of languages) {
+        const option = node('option', '', languageLabel(code));
+        option.value = code;
+        options.push(option);
+      }
+      readerLanguageSelect.replaceChildren(...options);
+      readerLanguageSignature = signature;
+    }
+    readerLanguageSelect.value = readerLanguage;
+  }
+  function readerLocalizationNote() {
+    if (!readerLanguage || !readerLocalization || readerLocalization.language !== readerLanguage) return '';
+    if (!readerLocalization.translated_lines) return ` · 暂无${languageLabel(readerLanguage)}译文`;
+    if (readerLocalization.missing_lines > 0) return ` · ${readerLocalization.missing_lines} 行暂无译文`;
+    return '';
+  }
+  function readerFirstVisibleLine() {
+    const box = readerBody.getBoundingClientRect();
+    for (const row of readerBody.querySelectorAll<HTMLElement>('.rhine-reader-line')) {
+      if (row.getBoundingClientRect().bottom > box.top + 8) return Number(row.dataset.line);
+    }
+    return undefined;
+  }
+  function startReaderLanguageSwitch(anchor: number) {
+    if (readerBusy) { setTimeout(() => { if (!disposed && readerLanguage) startReaderLanguageSwitch(anchor); }, 80); return; }
+    void loadReader(false, Math.max(1, anchor - 5), { anchorLine: anchor });
+  }
+  async function loadReader(more: boolean, startLine = 1, options: { anchorLine?: number } = {}) {
     const source = selectedSource;
     if (!source || readerBusy || !hasLocator(source)) return;
     if (!more) cancelReaderPosition();
@@ -1466,6 +1511,7 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
       const payload = {
         locator: source.documentId ? { document_id: source.documentId } : { source_ref: source.sourceRef },
         ...(readerVersion ? { data_version: readerVersion } : {}),
+        ...(readerLanguage ? { language: readerLanguage } : {}),
         selection: { mode: 'document', ...(more && readerCursor ? { cursor: readerCursor } : startLine > 1 ? { start_line: startLine } : {}) },
         max_lines: 150, max_chars: 24000,
       };
@@ -1476,6 +1522,8 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
       const lines: ReaderLine[] = data?.content?.lines || [];
       if (!Array.isArray(lines)) throw new Error('资料响应格式不正确');
       readerVersion = data?.data_version || readerVersion;
+      readerLocalization = data?.localization ?? null;
+      updateReaderLanguageControl(data);
       const finishPresent = performancePanel.capture.beginWork('reader-present');
       try {
         readerMeasure('dom', () => {
@@ -1495,10 +1543,16 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
           readerCursor = data?.page?.has_more ? data.page.next_cursor : undefined;
           moreButton.hidden = !readerCursor;
           const firstLine = readerBody.querySelector<HTMLElement>('.rhine-reader-line')?.dataset.line || '1';
-          $('.rhine-reader-status').textContent = lines.length ? `L${firstLine}–${lines[lines.length - 1].line_number}${readerCursor ? ' · 下方继续读取' : ' · 已至文末'}` : '此范围没有可显示的正文。';
+          $('.rhine-reader-status').textContent = lines.length
+            ? `L${firstLine}–${lines[lines.length - 1].line_number}${readerCursor ? ' · 下方继续读取' : ' · 已至文末'}${readerLocalizationNote()}`
+            : '此范围没有可显示的正文。';
           const hit = !more && rows.find(row => row.classList.contains('is-hit'));
+          const anchor = options.anchorLine
+            ? rows.find(row => Number(row.dataset.line) <= options.anchorLine!
+              && Number(row.dataset.lineEnd || row.dataset.line) >= options.anchorLine!)
+            : undefined;
           if (!more) {
-            readerPosition = { row: hit || undefined, source, controller, finish: finishPresent };
+            readerPosition = { row: anchor || hit || undefined, source, controller, finish: finishPresent };
             scheduleReaderPosition();
           } else finishPresent?.(true, true);
         }, { lines: lines.length, append: more });
@@ -2027,6 +2081,14 @@ export function mountRhineWorkbench(host: HTMLElement, options: RhineOptions): R
   $('[data-action="inspect"]').addEventListener('click', openModelViewer);
   for (const panel of panels) panel.addEventListener('click', event => { if (event.target === panel) closeModals(() => panelReturnFocus(panel).focus()); });
   $('.rhine-read-save').addEventListener('click', () => { if (selectedSource) addToDesk(selectedSource); });
+  readerLanguageSelect.addEventListener('change', () => {
+    const nextLanguage = readerLanguageSelect.value;
+    if (nextLanguage === readerLanguage) return;
+    readerLanguage = nextLanguage;
+    readerLocalization = null;
+    const anchor = readerFirstVisibleLine() || readerLines[0]?.line_number || 1;
+    startReaderLanguageSwitch(anchor);
+  });
   $('.rhine-read-pin').addEventListener('click', () => { if (selectedSource) pinToBoard(selectedSource); });
   $('.rhine-extract-selection').addEventListener('mousedown', event => event.preventDefault());
   $('.rhine-extract-selection').addEventListener('click', extractSelection);

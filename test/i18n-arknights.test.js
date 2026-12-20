@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CorpusStore, documentUid } from '../src/store.js'
-import { executeI18n, normalizeI18nRequest } from '../src/i18n.js'
+import { applyReadLocalization, executeI18n, normalizeI18nRequest } from '../src/i18n.js'
+import { executeRead } from '../src/read.js'
 import { ensureCorpusRelease, ensureOptionalLocalization,
   readInstalledOptionalLocalization, validateLocalRelease } from '../src/installer.js'
 import { arknightsLocalizationFixture, AK_DOC, AK_ID, AK_LINES } from './fixtures/arknights-localization.js'
@@ -93,5 +94,31 @@ test('方舟剧情多语言作为可选附件安装后才可用，重复请求�
     siteBaseUrl: 'https://prts.chat', fetchImpl: data.fetchImpl })
   assert.equal(again.status, 'present')
   assert.equal(again.files, 0)
+  const opened = await executeRead(data.store, {
+    intent_id: 'ak-optional-reader', locator: { document_id: AK_DOC },
+    selection: { mode: 'document' }, limits: { max_lines: 20, max_chars: 20000 },
+  }, {})
+  const reader = await applyReadLocalization(data.store, opened, { language: 'EN' })
+  assert.equal(reader.localization.available, true)
+  assert.equal(reader.content.lines[0].text, 'Good morning, Doctor.')
   await validateLocalRelease(data.releasesDir, data.release.release_id, { verifyHashes: true })
+})
+
+test('方舟阅读器按语言显示整行译文并把说话人从行内前缀拆出', async (t) => {
+  const { store } = await fixture(t)
+  const opened = await executeRead(store, {
+    intent_id: 'ak-reader', locator: { document_id: AK_DOC },
+    selection: { mode: 'document' }, limits: { max_lines: 20, max_chars: 20000 },
+  }, {})
+  const english = await applyReadLocalization(store, structuredClone(opened), { language: 'EN' })
+  assert.equal(english.localization.language, 'EN')
+  assert.equal(english.localization.document_mapped, true)
+  assert.equal(english.content.lines[0].speaker_raw, 'Amiya')
+  assert.equal(english.content.lines[0].text, 'Good morning, Doctor.')
+  assert.equal(english.content.lines[1].text, 'Chernobog is in chaos.')
+  assert.equal(english.content.lines[2].speaker_raw, 'Dobermann')
+  assert.equal(english.content.lines[2].text, 'How could this be...')
+  const japanese = await applyReadLocalization(store, structuredClone(opened), { language: 'JP' })
+  assert.equal(japanese.content.lines[1].text, AK_LINES[1])
+  assert.equal(japanese.localization.missing_lines, 1)
 })

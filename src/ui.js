@@ -28,6 +28,7 @@ import { ensureCorpusRelease, ensureOptionalLocalization, missingEnabledGamePack
   withReleaseMutationLock } from './installer.js'
 import { redactConfig } from './state.js'
 import { executeRead } from './read.js'
+import { applyReadLocalization } from './i18n.js'
 import { executeSearch } from './search.js'
 import { assertCorpusVersion, corpusVersionSnapshot, documentGame } from './store.js'
 import { localArchivePresentation } from './archive-presentation.js'
@@ -1064,8 +1065,20 @@ export function buildApi(shared, env = {}) {
             }, { logger: env.logger, signal })
             assertIdentityRequestActive(signal)
             if (result.status !== 'ok') break
-            const lines = result.content?.lines ?? []
-            parts.push({ ...fragment, document: result.document, content: { lines }, total_lines: Number(result.document?.line_count) || lines.length })
+            let localized = result
+            if (body?.language) {
+              try {
+                localized = await applyReadLocalization(store, result,
+                  { language: body.language, signal })
+              } catch (error) {
+                if (error?.code === 'PACKAGE_VERSION_MISMATCH') throw new ApiError(409, error.message)
+                if (error?.code === 'INDEX_CORRUPT') throw new ApiError(500, '本地化附件不可用，请重新下载或检查资料')
+                if (error?.code === 'CANCELLED') throw new ApiError(400, '资料读取已取消')
+                throw error
+              }
+            }
+            const lines = localized.content?.lines ?? []
+            parts.push({ ...fragment, document: localized.document, content: { lines }, total_lines: Number(localized.document?.line_count) || lines.length })
             budget -= lines.length
           }
           value.parts = direction === 'previous' ? parts.reverse() : parts
@@ -1203,7 +1216,17 @@ export function buildApi(shared, env = {}) {
       if (result.status !== 'ok') {
         return { status: 200, json: { ok: false, error: result.error } }
       }
-      return { status: 200, json: { ok: true, response: result } }
+      let localized = result
+      try {
+        localized = await applyReadLocalization(store, result, { language: body?.language, signal })
+      } catch (error) {
+        if (error?.code === 'PACKAGE_VERSION_MISMATCH') throw new ApiError(409, error.message)
+        if (error?.code === 'CANCELLED') throw new ApiError(400, '资料读取已取消')
+        if (error?.code === 'INDEX_CORRUPT') throw new ApiError(500, '本地化附件不可用，请重新下载或检查资料')
+        throw error
+      }
+      assertIdentityRequestActive(signal)
+      return { status: 200, json: { ok: true, response: localized } }
     }
     if (method === 'GET' && route === 'status') {
       const store = shared.store

@@ -11,7 +11,7 @@ The corpus is downloaded once and searched offline. Optional PRTS.chat cloud ret
 ## What you get
 
 - **Search both games** — story text, operator profiles, voice lines, modules, records, Endfield missions and archives, and the reviewed wiki, through one tool.
-- **Read with line numbers** — open a stage (e.g. `15-17`), an operator record, a character or an activity directly, or read a whole activity / mission in sequence.
+- **Read with line numbers** — open a stage (e.g. `15-17`), an operator record, a character or an activity directly, or read a whole activity / mission in sequence. Story readers can switch between the source and any installed official language, including speaker names.
 - **Activity timeline** — search the PRTS Wiki *Terra Timeline*, with character aliases expanded automatically.
 - **Endfield localization** — official text and names in 14 languages.
 - **Cloud retrieval (optional)** — natural-language search over PRTS.chat's graph, archives, story text and wiki, mapped back to local text for verification.

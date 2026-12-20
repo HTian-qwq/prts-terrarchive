@@ -51,6 +51,8 @@ python agent/scripts/build_arknights_optional_release.py \
 - 插件设置页的「资料库」卡片单独提供「下载可选附件」入口；未下载时 `corpus_i18n(game:"arknights")`
   返回 `unavailable`，普通检索、阅读和朗读不受影响。下载按 release 的 data_version 校验，
   文件写入当前 release 的 `official_game/localization/`，可选清单写入 `optional/`。
+- 默认面板、莱茵皮肤和网站档案阅读器的剧情页会显示语言选择框；切换后逐行替换正文与说话人，
+  中文行号仍作为定位锚点。缺译的行保留原文。
 - 下载入口只从 PRTS.chat 读取可选清单并校验逐文件 SHA-256；目前不随 ModelScope 镜像分发。
 - 方舟目录只保留 ID、文档/行号和按文档索引，不常驻完整目录对象。
 - 语言字典只保留按目录顺序排列的译文数组；exact 索引在首次按原句查询时按需建立，literal 查询按需扫描。
