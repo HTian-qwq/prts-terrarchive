@@ -362,9 +362,15 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   const game = request.game, packId = PACKS[game]
   const base = { game, data_version: snapshot.dataVersion,
     source_language: request.source_language, languages: request.languages }
-  const pack = store.packs.get(packId), meta = pack?.localization
+  const pack = store.packs.get(packId)
+  let meta = pack?.localization
+  if (!meta && game === 'arknights' && typeof store.readOptionalLocalization === 'function') {
+    meta = await store.readOptionalLocalization('arknights-story-i18n')
+  }
   if (!meta) return { ...base, status: 'unavailable', matches: [],
-    message: `当前${GAME_LABELS[game]}官方资料包未包含多语言附件，请安装带本地化数据的版本。`,
+    message: game === 'arknights'
+      ? '当前明日方舟官方资料包未安装可选的剧情多语言附件，请在 PRTS 语料设置中下载。'
+      : `当前${GAME_LABELS[game]}官方资料包未包含多语言附件，请安装带本地化数据的版本。`,
     page: { has_more: false, continuation: null } }
   base.game_version = meta.game_version
   const state = stateFor(store)

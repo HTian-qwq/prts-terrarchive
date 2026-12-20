@@ -68,6 +68,7 @@ On Windows, `dsh.cmd` must be on `PATH` (or set `DSH` to its absolute path), and
 1. Restart DSH (desktop or `dsh web`).
 2. Open **Settings → PRTS Corpus**, download the corpus under *Version management*, and choose a skin.
    To search only one game, keep just that game under *Enabled games* for a smaller download; enabling the other later and clicking *Update* fetches the missing packs.
+   Arknights official story translations are a separate optional attachment; download it from the *Datasets* card only if you need multilingual lookup.
 3. Start a new session and pick **PRTS mode** in the mode selector.
 4. Ask a question.
 

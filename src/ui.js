@@ -22,7 +22,8 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { brotliDecompress, gunzip } from 'node:zlib'
-import { ensureCorpusRelease, missingEnabledGamePacks, RELEASE_ID_PATTERN,
+import { ensureCorpusRelease, ensureOptionalLocalization, missingEnabledGamePacks,
+  OPTIONAL_LOCALIZATION_FEATURES, readInstalledOptionalLocalization, RELEASE_ID_PATTERN,
   readCurrentReleasePointer, resolveTrustedCurrentRelease, validateLocalRelease,
   withReleaseMutationLock } from './installer.js'
 import { redactConfig } from './state.js'
@@ -958,6 +959,55 @@ export function buildApi(shared, env = {}) {
     })()
     return { started: true, releaseId: target }
   }
+
+  const startOptionalDownload = async ({ featureId } = {}) => {
+    const feature = OPTIONAL_LOCALIZATION_FEATURES.find((item) => item.id === featureId)
+    if (!feature) throw new ApiError(400, '可选资料不存在')
+    const config = shared.effective()
+    if (!config.enabledGames.includes(feature.game)) {
+      throw new ApiError(400, '请先启用对应游戏的资料')
+    }
+    const progress = shared.download
+    if (progress.active) throw new ApiError(409, '已有下载任务在进行中')
+    progress.active = true
+    progress.phase = 'listing'
+    progress.source = null
+    progress.releaseId = null
+    progress.filesDone = 0
+    progress.filesTotal = null
+    progress.bytesDone = 0
+    progress.error = null
+    progress.finishedAt = null
+    shared.notifyRuntime()
+    void (async () => {
+      try {
+        const result = await ensureOptionalLocalization({
+          releasesDir: shared.releasesDir, featureId: feature.id,
+          siteBaseUrl: config.downloadSiteBaseUrl, fetchImpl,
+          logger: env.logger,
+          onProgress: (update) => {
+            progress.phase = update.phase
+            progress.source = update.source
+            progress.releaseId = update.releaseId
+            progress.filesDone = update.filesDone
+            progress.filesTotal = update.filesTotal
+            progress.bytesDone = update.bytesDone
+          },
+        })
+        progress.releaseId = result.releaseId
+        progress.phase = result.status === 'present' ? 'present' : 'done'
+      } catch (error) {
+        progress.phase = 'error'
+        progress.error = `${error?.code ?? 'ERROR'}: ${error?.message ?? error}`
+        env.logger?.warn?.(`prts-corpus: 可选资料下载失败 ${progress.error}`)
+      } finally {
+        progress.active = false
+        progress.finishedAt = new Date().toISOString()
+        shared.notifyRuntime()
+      }
+    })()
+    return { started: true, featureId: feature.id }
+  }
   // 供启动清理调用（不进入路由，不暴露给 UI）。
 
   /** 原始路由分发：ApiError/配置校验错误转为响应，其余向上抛给 HTTP 层。 */
@@ -1164,11 +1214,14 @@ export function buildApi(shared, env = {}) {
       let installedGames = []
       let installedPackIds = []
       let missingGames = []
+      let releaseId = null
+      let releaseDataVersion = null
       try {
         const pointer = await readCurrentReleasePointer(shared.releasesDir)
-        const releaseId = String(pointer.release_id || '')
+        releaseId = String(pointer.release_id || '')
         const validated = await validateLocalRelease(shared.releasesDir, releaseId, { details: true, allowPartial: true })
         const { manifest } = validated
+        releaseDataVersion = manifest.data_version
         installedGames = validated.installedGames ?? []
         installedPackIds = validated.installedPackIds ?? manifest.packs.map((pack) => pack.pack_id)
         missingGames = missingEnabledGamePacks(manifest, config.enabledGames, installedPackIds)
@@ -1189,7 +1242,17 @@ export function buildApi(shared, env = {}) {
           releaseId: store.releaseId, dataVersion: store.dataVersion,
           documentCount: store.documents.size, packCount: store.packs.size }
       }
-      return { status: 200, json: { store: storeInfo, download: { ...shared.download }, config: redactConfig(config) } }
+      const optional = []
+      for (const feature of OPTIONAL_LOCALIZATION_FEATURES) {
+        if (!config.enabledGames.includes(feature.game)) continue
+        const manifest = await readInstalledOptionalLocalization(shared.releasesDir, feature.id,
+          { releaseId, dataVersion: releaseDataVersion })
+        optional.push({ id: feature.id, game: feature.game, label: feature.label,
+          description: feature.description, installed: Boolean(manifest),
+          compressedSize: manifest?.compressed_size ?? null })
+      }
+      return { status: 200, json: { store: storeInfo, download: { ...shared.download },
+        config: redactConfig(config), optional } }
     }
     if (method === 'GET' && route === 'releases') {
       const { activeId, previousId, releases } = await readLocalReleases(shared, sizeCache)
@@ -1208,6 +1271,11 @@ export function buildApi(shared, env = {}) {
     if (method === 'POST' && route === 'download') {
       return withReleaseMutation(async () => ({
         status: 202, json: await startDownload(body ?? {}),
+      }))
+    }
+    if (method === 'POST' && route === 'download-optional') {
+      return withReleaseMutation(async () => ({
+        status: 202, json: await startOptionalDownload(body ?? {}),
       }))
     }
     if (method === 'POST' && route === 'activate') {
@@ -1345,6 +1413,7 @@ export function applyUi(ctx, shared) {
     'config.get': ['GET', '/api/prts-corpus/config'],
     'config.update': ['PUT', '/api/prts-corpus/config'],
     download: ['POST', '/api/prts-corpus/download'],
+    'download-optional': ['POST', '/api/prts-corpus/download-optional'],
     activate: ['POST', '/api/prts-corpus/activate'],
     delete: ['POST', '/api/prts-corpus/delete'],
     prune: ['POST', '/api/prts-corpus/prune'],

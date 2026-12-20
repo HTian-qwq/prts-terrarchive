@@ -31,18 +31,28 @@ python agent/scripts/build_arknights_localization.py \
   --game-data-root <包含 cn/en/jp/kr/tw/gamedata/story 的目录> \
   --output <新的 official_game 包目录> \
   --languages EN,JP,KR,TC
-python agent/scripts/compose_endfield_i18n_release.py \
+python agent/scripts/build_arknights_optional_release.py \
   --base-release <base release> \
-  --endfield-pack <新的 official_game 包目录> \
-  --pack-id official_game \
+  --localized-pack <新的 official_game 包目录> \
   --output <新的 release 目录>
 ```
 
-构建器只处理附件和官方包清单；候选 release 不自动切换或发布。目标脚本与基准包共用不可变资源，只有 `pack-manifest.json` 必须复制为独立文件，不能硬链接回基准包。
+可选版本保持基准 `official_game` 包及其清单不变；多语言文件与元数据放在
+`optional/arknights-story-i18n/`，有自己的 `optional-manifest.json` 和逐文件摘要。
+因此基础资料下载量与普通版本相同，候选 release 不自动切换或发布。
+目标脚本与基准包共用不可变资源，但可选清单和发布清单必须写成独立文件，
+不能硬链接回基准包。
+
+当前候选（2026-12-20）基础 release 为 281.8 MB，可选方舟剧情多语言附件另为
+116.4 MB；附件压缩格式与解压后大小、哈希都以 `optional-manifest.json` 为准。
 
 ## 运行时
 
+- 插件设置页的「资料库」卡片单独提供「下载可选附件」入口；未下载时 `corpus_i18n(game:"arknights")`
+  返回 `unavailable`，普通检索、阅读和朗读不受影响。下载按 release 的 data_version 校验，
+  文件写入当前 release 的 `official_game/localization/`，可选清单写入 `optional/`。
+- 下载入口只从 PRTS.chat 读取可选清单并校验逐文件 SHA-256；目前不随 ModelScope 镜像分发。
 - 方舟目录只保留 ID、文档/行号和按文档索引，不常驻完整目录对象。
 - 语言字典只保留按目录顺序排列的译文数组；exact 索引在首次按原句查询时按需建立，literal 查询按需扫描。
 - 对同一候选 release 的本地测量：四语言首次文档行查询约 5 秒，常驻 Node heap 约 335 MB；缓存后的同查询约 1 毫秒。该数字随 Node/机器和资料版本变化。
-- 旧资料包没有附件时仍可搜索和阅读，`corpus_i18n` 返回 `unavailable`。
+- 旧资料包没有附件或未下载可选附件时仍可搜索和阅读，`corpus_i18n` 返回 `unavailable`。

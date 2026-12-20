@@ -786,6 +786,170 @@ export async function validateLocalRelease(releasesDir, releaseId,
     installedGames: [...new Set(installedPackIds.map(gameForPack))].sort() } : manifest
 }
 
+/** Optional attachments that can be installed separately from the base corpus. */
+export const OPTIONAL_LOCALIZATION_FEATURES = Object.freeze([
+  Object.freeze({
+    id: 'arknights-story-i18n', game: 'arknights', packId: 'official_game',
+    label: '明日方舟官方剧情多语言', description: '官方剧情的中、英、日、韩、繁对照（独立附件）',
+  }),
+])
+
+function optionalFeatureFor(featureId) {
+  const feature = OPTIONAL_LOCALIZATION_FEATURES.find((item) => item.id === featureId)
+  if (!feature) throw new InstallerFault('INVALID_REQUEST', '未知的可选资料')
+  return feature
+}
+
+function validateOptionalManifest(manifest, feature, releaseId, dataVersion) {
+  if (!manifest || manifest.schema_version !== 1 || manifest.feature_id !== feature.id
+      || manifest.game !== feature.game || manifest.pack_id !== feature.packId
+      || manifest.release_id !== releaseId || manifest.data_version !== dataVersion
+      || !manifest.localization || typeof manifest.localization !== 'object') {
+    throw new InstallerFault('INVALID_MANIFEST', '可选资料清单与当前资料版本不匹配')
+  }
+  let assets
+  try {
+    assets = localizationAssets({
+      pack_id: feature.packId, game_version: manifest.localization.game_version,
+      localization: manifest.localization,
+    }, (message) => { throw new InstallerFault('INVALID_MANIFEST', message) })
+  } catch (error) {
+    if (error instanceof InstallerFault) throw error
+    throw new InstallerFault('INVALID_MANIFEST', error?.message || '可选资料清单无效')
+  }
+  if (manifest.localization.game !== feature.game
+      || manifest.text_count !== manifest.localization.text_count
+      || manifest.compressed_size !== assets.reduce((sum, item) => sum + item.compressed_size, 0)
+      || manifest.uncompressed_size !== assets.reduce((sum, item) => sum + item.uncompressed_size, 0)) {
+    throw new InstallerFault('INVALID_MANIFEST', '可选资料清单的摘要不一致')
+  }
+  return { assets, localization: manifest.localization }
+}
+
+async function ensureOptionalFeatureDirectory(releaseDir, featureId) {
+  let parent = releaseDir
+  for (const segment of ['optional', featureId]) {
+    const child = join(parent, segment)
+    await mkdir(child, { recursive: false, mode: 0o700 }).catch((error) => {
+      if (error?.code !== 'EEXIST') throw error
+    })
+    const link = await lstat(child)
+    if (!link.isDirectory() || link.isSymbolicLink()) {
+      throw new InstallerFault('INVALID_RELEASE', `可选资料目录不是受管目录: ${segment}`)
+    }
+    if (!isContainedPath(releaseDir, await realpath(child))) {
+      throw new InstallerFault('INVALID_RELEASE', `可选资料目录越出 release: ${segment}`)
+    }
+    parent = child
+  }
+  return parent
+}
+
+/** Read the locally installed optional attachment for a release. Never downloads. */
+export async function readInstalledOptionalLocalization(releasesDir, featureId = 'arknights-story-i18n',
+  { releaseId = null, dataVersion = null } = {}) {
+  const feature = optionalFeatureFor(featureId)
+  let resolvedReleaseId = releaseId
+  if (!resolvedReleaseId) {
+    try {
+      resolvedReleaseId = (await readCurrentReleasePointer(releasesDir)).release_id
+    } catch { return null }
+  }
+  if (!RELEASE_ID_PATTERN.test(String(resolvedReleaseId || ''))) return null
+  try {
+    const manifest = JSON.parse(await readFile(join(releasesDir, resolvedReleaseId,
+      'optional', feature.id, 'optional-manifest.json'), 'utf8'))
+    const checked = validateOptionalManifest(manifest, feature, resolvedReleaseId, manifest.data_version)
+    if (dataVersion != null && manifest.data_version !== dataVersion) return null
+    for (const asset of checked.assets) {
+      const file = await lstat(join(releasesDir, resolvedReleaseId, feature.packId, asset.path))
+      if (!file.isFile() || file.isSymbolicLink() || file.size !== asset.compressed_size) return null
+    }
+    return manifest
+  } catch {
+    return null
+  }
+}
+
+/** Download one optional attachment into the active local release. */
+export async function ensureOptionalLocalization(options) {
+  const { releasesDir, signal, logger } = options
+  const feature = optionalFeatureFor(options.featureId ?? 'arknights-story-i18n')
+  const fetchImpl = options.fetchImpl ?? fetch
+  const env = { fetchImpl, signal }
+  const siteBaseUrl = normalizeSiteBaseUrl(options.siteBaseUrl ?? DEFAULT_SITE_BASE_URL)
+  return withReleaseMutationLock(releasesDir, async () => {
+    const pointer = await readCurrentReleasePointer(releasesDir)
+    const releaseId = String(pointer.release_id || '')
+    if (!RELEASE_ID_PATTERN.test(releaseId)
+        || (options.releaseId != null && String(options.releaseId) !== releaseId)) {
+      throw new InstallerFault('RELEASE_NOT_CURRENT', '可选资料必须属于当前激活版本')
+    }
+    const local = await validateLocalRelease(releasesDir, releaseId,
+      { details: true, allowPartial: true })
+    if (!(local.installedPackIds ?? []).includes(feature.packId)) {
+      throw new InstallerFault('MISSING_GAME_PACK', '请先安装对应游戏的基础资料')
+    }
+    const prefix = `${siteBaseUrl}/api/agent/data/releases/${releaseId}/optional/${feature.id}/`
+    options.onProgress?.({ phase: 'listing', source: 'site', releaseId,
+      filesDone: 0, filesTotal: null, bytesDone: 0 })
+    const remote = await fetchJson(prefix + 'optional-manifest.json', env)
+    const { assets } = validateOptionalManifest(remote, feature, releaseId, local.manifest.data_version)
+    const pending = []
+    for (const asset of assets) {
+      const targetPath = await prepareAssetTarget(local.releaseDir,
+        `${feature.packId}/${asset.path}`)
+      let ready = false
+      try {
+        const existing = await lstat(targetPath)
+        if (!existing.isFile() || existing.isSymbolicLink()) {
+          throw new InstallerFault('INVALID_RELEASE',
+            `现有可选资料不是受管普通文件: ${feature.packId}/${asset.path}`)
+        }
+        ready = existing.size === asset.compressed_size
+          && await sha256File(targetPath) === asset.sha256
+      } catch (error) {
+        if (error instanceof InstallerFault) throw error
+      }
+      if (!ready) pending.push({ asset, targetPath, url: prefix + asset.path })
+    }
+    const queue = [...pending]
+    let bytes = 0, files = 0, failure = null
+    options.onProgress?.({ phase: 'downloading', source: 'site', releaseId,
+      filesDone: 0, filesTotal: pending.length, bytesDone: 0 })
+    const worker = async () => {
+      for (;;) {
+        if (failure || signal?.aborted) return
+        const entry = queue.shift()
+        if (!entry) return
+        try {
+          const downloadedBytes = await downloadVerified(entry.url, entry.targetPath,
+            { sha256: entry.asset.sha256, size: entry.asset.compressed_size }, env)
+          // 不要写成 `bytes += await ...`：复合赋值会在 await 前读取旧值，
+          // 多个 worker 交错完成时会丢进度。文件大小仍由 downloadVerified 校验。
+          bytes += downloadedBytes
+        } catch (error) {
+          failure = error
+          return
+        }
+        files += 1
+        options.onProgress?.({ phase: 'downloading', source: 'site', releaseId,
+          filesDone: files, filesTotal: pending.length, bytesDone: bytes })
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(3, pending.length) }, worker))
+    if (failure) throw failure
+    if (signal?.aborted) throw new InstallerFault('CANCELLED', '资料下载已取消')
+    const optionalDir = await ensureOptionalFeatureDirectory(local.releaseDir, feature.id)
+    await writeJsonAtomically(join(optionalDir, 'optional-manifest.json'), remote)
+    options.onProgress?.({ phase: 'done', source: 'site', releaseId,
+      filesDone: files, filesTotal: pending.length, bytesDone: bytes })
+    logger?.info?.(`prts-corpus: 可选资料就绪 ${feature.label}（新下载 ${files} 个文件，${Math.round(bytes / 1048576)} MiB）`)
+    return { status: pending.length ? 'downloaded' : 'present', releaseId,
+      featureId: feature.id, files, bytes }
+  })
+}
+
 async function fetchJson(url, { fetchImpl, signal }) {
   // 显式超时 + 响应体大小上限：慢速/恶意的清单源不能无限占用下载流程，
   // 也不能借超大清单把进程内存或磁盘当缓冲区。

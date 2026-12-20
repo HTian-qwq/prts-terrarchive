@@ -16,7 +16,7 @@ import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { dirname, join } from 'node:path'
 import { CORPUS_RESOURCE_LIMITS, readCurrentReleasePointer,
-  validateLocalRelease } from './installer.js'
+  readInstalledOptionalLocalization, validateLocalRelease } from './installer.js'
 
 const gunzipAsync = promisify(gunzip)
 
@@ -839,6 +839,18 @@ export class CorpusStore {
     const baseDir = join(this.releasesDir, releaseId, packId)
     descriptor ??= this.packs.get(packId)?.shards?.find((item) => item.path === shardPath) ?? null
     return this._gunzipBounded(join(baseDir, shardPath), descriptor)
+  }
+
+  /** Optional localization metadata installed beside the active release, if any. */
+  async readOptionalLocalization(featureId = 'arknights-story-i18n') {
+    if (!this.releaseId) return null
+    try {
+      const manifest = await readInstalledOptionalLocalization(this.releasesDir, featureId,
+        { releaseId: this.releaseId, dataVersion: this.dataVersion })
+      return manifest?.localization ?? null
+    } catch {
+      return null
+    }
   }
 
   async _gunzipBounded(path, descriptor) {

@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CorpusStore, documentUid } from '../src/store.js'
 import { executeI18n, normalizeI18nRequest } from '../src/i18n.js'
-import { ensureCorpusRelease } from '../src/installer.js'
+import { ensureCorpusRelease, ensureOptionalLocalization,
+  readInstalledOptionalLocalization, validateLocalRelease } from '../src/installer.js'
 import { arknightsLocalizationFixture, AK_DOC, AK_ID, AK_LINES } from './fixtures/arknights-localization.js'
 
 async function fixture(t, options) {
@@ -73,4 +74,24 @@ test('老版本方舟包没有附件时仍可阅读，查询返回 unavailable',
   const result = await executeI18n(store, { game: 'arknights', query: AK_LINES[0], languages: ['EN'] }, { enabledGames: ['arknights'] })
   assert.equal(result.status, 'unavailable')
   assert.ok(await store.getDocument(AK_DOC))
+})
+
+test('方舟剧情多语言作为可选附件安装后才可用，重复请求不会重下', async (t) => {
+  const data = await fixture(t, { optional: true })
+  const before = await executeI18n(data.store, { game: 'arknights', query: AK_LINES[0], languages: ['EN'] },
+    { enabledGames: ['arknights'] })
+  assert.equal(before.status, 'unavailable')
+  const first = await ensureOptionalLocalization({ releasesDir: data.releasesDir,
+    siteBaseUrl: 'https://prts.chat', fetchImpl: data.fetchImpl })
+  assert.equal(first.status, 'downloaded')
+  assert.ok(await readInstalledOptionalLocalization(data.releasesDir))
+  const result = await executeI18n(data.store, { title: '0-1 坍塌 · 行动前', line: 3, languages: ['EN'] },
+    { enabledGames: ['arknights'] })
+  assert.equal(result.status, 'ok')
+  assert.equal(result.matches[0].translations.EN.text, 'Dobermann: How could this be...')
+  const again = await ensureOptionalLocalization({ releasesDir: data.releasesDir,
+    siteBaseUrl: 'https://prts.chat', fetchImpl: data.fetchImpl })
+  assert.equal(again.status, 'present')
+  assert.equal(again.files, 0)
+  await validateLocalRelease(data.releasesDir, data.release.release_id, { verifyHashes: true })
 })
