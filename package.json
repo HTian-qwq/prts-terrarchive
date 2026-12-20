@@ -42,6 +42,7 @@
     "bin/bake-rhine-details.mjs",
     "bin/rhine-detail-baker.ts",
     "docs/endfield-official-i18n.md",
+    "docs/arknights-official-i18n.md",
     "docs/web-access.md",
     "bin/build-mainline-catalog.py",
     "bin/extract-endfield-episodes.py",

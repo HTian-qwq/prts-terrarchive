@@ -103,7 +103,7 @@ test('重置后不复用旧版本语言缓存，未带附件的旧包继续可�
 test('读取附件期间切版会拒绝混合结果，取消和模块限制均生效', async (t) => {
   const { store } = await fixture(t)
   const args = { text_ids: [FIRST_ID], languages: ['EN'] }
-  await assert.rejects(executeI18n(store, args, { enabledGames: ['arknights'] }), /未启用/)
+  await assert.rejects(executeI18n(store, { ...args, game: 'endfield' }, { enabledGames: ['arknights'] }), /未启用/)
   await assert.rejects(executeI18n(store, args, { signal: AbortSignal.abort() }), { code: 'CANCELLED' })
   const original = store._readPacked.bind(store)
   t.mock.method(store, '_readPacked', async (...params) => {

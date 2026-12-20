@@ -572,7 +572,8 @@ function validatePackManifest(packId, pack, descriptor, totals, code = 'INVALID_
     invalid(code, `pack-manifest document_catalog 非法: ${packId}`)
   }
   const catalogAssets = catalog ? [catalog] : []
-  if (pack.localization && packId !== 'endfield_official_game') invalid(code, '本地化附件只能属于终末地官方资料')
+  if (pack.localization && !['official_game', 'endfield_official_game'].includes(packId)) invalid(code, '本地化附件只能属于官方资料包')
+  if (pack.localization && pack.localization.game !== gameForPack(packId)) invalid(code, '本地化附件与资料包游戏不一致')
   const localizedAssets = localizationAssets(pack, (message) => invalid(code, message))
   if (pack.shards.length + searchShards.length + catalogAssets.length + localizedAssets.length
         > CORPUS_RESOURCE_LIMITS.maxAssets

@@ -35,7 +35,9 @@
 
 ## `corpus_i18n`
 
-查询终末地官方本地化文本，不生成翻译。主定位四选一：`query`、`title`、`document_uid`、`text_ids`；必须指定 `languages`（1–4 种）。有原文定位时优先 `{title, line, languages:["EN","JP"]}` 或 `{document_uid, line, languages:["EN"]}`；仅有名称/原句时用 `{query, languages:["EN"]}`。`source_language` 默认 `CN`，外语反查可用 `EN/JP/KR` 或 `en/ja/ko`。`query` 默认精确匹配，短片段加 `match_mode:"literal"`。
+查询明日方舟或终末地官方本地化文本，不生成翻译。主定位四选一：`query`、`title`、`document_uid`、`text_ids`；必须指定 `languages`（1–4 种）。`game` 可选 `endfield`/`arknights`；当前会话只启用一个游戏时可省略。有原文定位时优先 `{title, line, languages:["EN","JP"]}` 或 `{document_uid, line, languages:["EN"]}`；仅有名称/原句时用 `{query, languages:["EN"]}`。`source_language` 默认 `CN`，外语反查可用 `EN/JP/KR/TC` 或 `en/ja/ko/zh-TW`。`query` 默认精确匹配，短片段加 `match_mode:"literal"`。
+
+明日方舟第一版只覆盖官方剧情脚本（中、英、日、韩、繁）。它没有统一的官方文本 ID，运行时按相同剧情脚本路径和清洗后行序逐行对齐；无法证明行数一致的文档不会生成映射，返回 `unmapped_source`。方舟清洗后的整行包含说话人前缀（如 `Dobermann: How could this be...`），按台词片段反查要加 `match_mode:"literal"`。方舟结果的 `field` 是 `text`，`alignment` 是 `text`，中文行号只是定位锚点。干员语音、档案、模组等第二阶段数据不在第一版范围内。
 
 默认无需请求底层 ID。需要核验时才设 `include_ids:true`，返回的 `text_id` 必须当作字符串使用，后续可传 `text_ids`。同文不同译保留候选，按 references 中的篇章和中文定位消歧，不能任选第一个。每个结果最多列出 8 个引用；`reference_count` 表示总数。
 
@@ -43,7 +45,7 @@
 
 结果以文本展示。按名称查询时，原文与所有请求语言译文完全相同的条目合并为一组，出处汇总为“共 N 处，示例”；只有译文确有不同才分成多组。
 
-`missing_localization`（显示为“该语言无对应译文”）表示该语言官方文本为空；`unmapped_source` 表示没有建立来源映射；`unavailable` 表示附件/语言未安装。均不能自行翻译后当成官方文本。旧资料包仍能正常搜索和阅读，但需要安装带本地化附件的版本才能使用此工具。
+`missing_localization`（显示为“该语言无对应译文或未建立可靠对齐”）表示该语言官方文本为空，方舟也可能表示该篇未建立可靠对齐；`unmapped_source` 表示没有建立来源映射；`unavailable` 表示附件/语言未安装。均不能自行翻译后当成官方文本。旧资料包仍能正常搜索和阅读，但需要安装带本地化附件的版本才能使用此工具。
 
 ## `timeline_search`
 

@@ -4,7 +4,9 @@ import { assertCorpusVersion, corpusVersionSnapshot, documentGame, documentUid,
   naturalDocumentTitle, DATA_VERSION_REF_PATTERN, dataVersionMatches, shortDataVersion } from './store.js'
 import { LOCALIZATION_LANGUAGES } from './localization-format.js'
 
-const PACK = 'endfield_official_game'
+const PACKS = { endfield: 'endfield_official_game', arknights: 'official_game' }
+const ID_PATTERNS = { endfield: /^-?[0-9]{1,20}$/u, arknights: /^ak1:[0-9a-f]{24}$/u }
+const GAME_LABELS = { endfield: '终末地', arknights: '明日方舟' }
 const states = new WeakMap()
 const fields = ['text', 'name', 'title', 'actor', 'hint']
 const sha256 = (value) => createHash('sha256').update(value).digest('hex')
@@ -13,7 +15,7 @@ const normalize = (value) => String(value)
   .replace(/<br\s*\/?>/giu, '\n')
   .replace(/<@[^>]*>|<\/>|<\/?(?:color|b|i|size)(?:=[^>]*)?>/giu, '')
   .normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim()
-const aliases = { 'zh-cn': 'CN', 'zh-hans': 'CN', en: 'EN', ja: 'JP', ko: 'KR',
+const aliases = { 'zh-cn': 'CN', 'zh-hans': 'CN', en: 'EN', ja: 'JP', ko: 'KR', tw: 'TC',
   'zh-tw': 'TC', 'zh-hant': 'TC', 'es-mx': 'MX', 'pt-br': 'BR', fr: 'FR', de: 'DE',
   ru: 'RU', it: 'IT', id: 'ID', th: 'TH', vi: 'VN' }
 for (const [locale, code] of Object.entries({ 'en-us': 'EN', 'ja-jp': 'JP', 'ko-kr': 'KR',
@@ -23,12 +25,12 @@ for (const [locale, code] of Object.entries({ 'en-us': 'EN', 'ja-jp': 'JP', 'ko-
 const fault = (code, message) => Object.assign(new Error(message), { code,
   retryable: code === 'PACKAGE_VERSION_MISMATCH' })
 
-export const I18N_DESCRIPTION = '查询终末地官方本地化原文。query/title/document_uid/text_ids 四选一；同文异译按来源消歧，中文行号不是译文行号。续页原样提交返回的“续页”调用。原文与各语言译文完全相同的条目会合并为一组并汇总出处。'
+export const I18N_DESCRIPTION = '查询明日方舟或终末地官方本地化原文。query/title/document_uid/text_ids 四选一；同文异译按来源消歧，中文行号不是译文行号。明日方舟第一版只覆盖官方剧情，按相同脚本的清洗后行序逐行对齐，片段用 literal；终末地使用官方文本 ID。续页原样提交返回的“续页”调用。原文与各语言译文完全相同的条目会合并为一组并汇总出处。'
 
 export const I18N_PARAMETERS = {
   type: 'object', additionalProperties: false, required: ['languages'],
   properties: {
-    game: { type: 'string', enum: ['endfield'], description: '当前支持终末地官方资料' },
+    game: { type: 'string', enum: ['endfield', 'arknights'], description: '查询哪个游戏；单游戏会话可省略，默认 endfield' },
     query: { type: 'string', description: '名称或原句' },
     title: { type: 'string', description: '已有结果的完整篇章标题' },
     document_uid: { type: 'string', description: '已有结果的文档定位' },
@@ -77,20 +79,23 @@ function integer(value, minimum, maximum, name) {
   return value
 }
 
-export function normalizeI18nRequest(args) {
+export function normalizeI18nRequest(args, { defaultGame = 'endfield' } = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)
       || Object.keys(args).some((key) => !Object.hasOwn(I18N_PARAMETERS.properties, key))) {
     throw fault('INVALID_REQUEST', 'corpus_i18n 包含不支持的参数')
   }
-  if (args.game !== undefined && args.game !== 'endfield') throw fault('INVALID_REQUEST', '当前仅支持终末地官方本地化')
+  const game = args.game ?? defaultGame
+  if (typeof game !== 'string' || !Object.hasOwn(PACKS, game)) throw fault('INVALID_REQUEST', 'game 只支持 arknights 或 endfield')
   const locators = ['query', 'title', 'document_uid', 'text_ids'].filter((key) => args[key] !== undefined)
   if (locators.length !== 1) throw fault('INVALID_REQUEST', 'query/title/document_uid/text_ids 必须且只能提供一种')
   const locator = locators[0]
-  const request = { game: 'endfield' }
+  const request = { game }
   if (locator === 'text_ids') {
     if (!Array.isArray(args.text_ids) || !args.text_ids.length || args.text_ids.length > 20
-        || args.text_ids.some((id) => typeof id !== 'string' || !/^-?[0-9]{1,20}$/u.test(id))) {
-      throw fault('INVALID_REQUEST', 'text_ids 必须是 1–20 个十进制字符串 ID，不能使用数字')
+        || args.text_ids.some((id) => typeof id !== 'string' || !ID_PATTERNS[game].test(id))) {
+      throw fault('INVALID_REQUEST', game === 'arknights'
+        ? 'text_ids 必须是 1–20 个方舟本地化文本 ID 字符串，不能使用数字'
+        : 'text_ids 必须是 1–20 个十进制字符串 ID，不能使用数字')
     }
     request.text_ids = [...new Set(args.text_ids)]
   } else {
@@ -146,15 +151,15 @@ function stateFor(store) {
   let state = states.get(store)
   if (!state || state.generation !== store._generation || state.version !== store.dataVersion) {
     state = { generation: store._generation, version: store.dataVersion,
-      catalog: null, languages: new Map(), pending: new Map() }
+      catalogs: new Map(), languages: new Map(), pending: new Map() }
     states.set(store, state)
   }
   return state
 }
 
-async function loadRows(store, snapshot, asset) {
+async function loadRows(store, snapshot, asset, packId) {
   try {
-    const bytes = await store._readPacked(PACK, asset.path, store.releaseId, asset)
+    const bytes = await store._readPacked(packId, asset.path, store.releaseId, asset)
     assertCorpusVersion(store, snapshot)
     return bytes.toString('utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
   } catch (error) {
@@ -163,72 +168,163 @@ async function loadRows(store, snapshot, asset) {
   }
 }
 
-async function catalogFor(store, state, meta, snapshot) {
-  if (!state.catalog) {
-    state.catalog = (async () => {
-      const rows = await loadRows(store, snapshot, meta.catalog)
-      const byId = new Map(), byDocument = new Map()
-      for (const entry of rows) {
-        if (typeof entry.text_id !== 'string' || !/^-?[0-9]{1,20}$/u.test(entry.text_id)
-            || byId.has(entry.text_id) || !Array.isArray(entry.references) || !entry.references.length
-            || !Array.isArray(entry.sources)) throw fault('INDEX_CORRUPT', '本地化目录记录无效')
-        byId.set(entry.text_id, entry)
-        for (const ref of entry.references) {
-          const doc = store.documents.get(ref.document_id)?.document
-          if (!doc || documentGame(doc) !== 'endfield'
-              || store.documents.get(ref.document_id)?.packId !== PACK
-              || !Number.isSafeInteger(ref.line_start) || !Number.isSafeInteger(ref.line_end)
-              || ref.line_start < 1 || ref.line_end < ref.line_start || ref.line_end > doc.line_count
-              || (ref.source_order !== undefined && (!Number.isSafeInteger(ref.source_order) || ref.source_order < 1))
-              || !fields.includes(ref.field) || !['text', 'record', 'document'].includes(ref.alignment)) {
-            throw fault('INDEX_CORRUPT', '本地化目录指向无效的官方来源')
-          }
-          const ids = byDocument.get(ref.document_id) || new Set()
-          ids.add(entry.text_id)
-          byDocument.set(ref.document_id, ids)
-        }
-      }
-      if (rows.length !== meta.text_count) throw fault('INDEX_CORRUPT', '本地化目录数量不一致')
-      return { rows, byId, byDocument }
-    })().catch((error) => { state.catalog = null; throw error })
+async function archiveCatalogFor(store, snapshot, meta, game, packId) {
+  const bytes = await store._readPacked(packId, meta.catalog.path, store.releaseId, meta.catalog)
+  assertCorpusVersion(store, snapshot)
+  const ids = [], documentIds = [], lineNumbers = [], byId = new Map(), byDocument = new Map()
+  for (const raw of bytes.toString('utf8').split('\n')) {
+    if (!raw) continue
+    const entry = JSON.parse(raw)
+    if (typeof entry.text_id !== 'string' || !ID_PATTERNS.arknights.test(entry.text_id)
+        || byId.has(entry.text_id) || !Array.isArray(entry.references) || entry.references.length !== 1
+        || !Array.isArray(entry.sources)) throw fault('INDEX_CORRUPT', '方舟本地化目录记录无效')
+    const ref = entry.references[0]
+    const found = store.documents.get(ref.document_id), doc = found?.document
+    if (!doc || documentGame(doc) !== game || found.packId !== packId
+        || ref.field !== 'text' || ref.alignment !== 'text'
+        || !Number.isSafeInteger(ref.line_start) || ref.line_start !== ref.line_end
+        || ref.line_start < 1 || ref.line_start > doc.line_count) {
+      throw fault('INDEX_CORRUPT', '方舟本地化目录指向无效的官方来源')
+    }
+    const index = ids.length
+    byId.set(entry.text_id, index); ids.push(entry.text_id)
+    documentIds.push(ref.document_id); lineNumbers.push(ref.line_start)
+    const list = byDocument.get(ref.document_id)
+    if (list) list.push(index); else byDocument.set(ref.document_id, [index])
   }
-  return state.catalog
+  if (ids.length !== meta.text_count) throw fault('INDEX_CORRUPT', '本地化目录数量不一致')
+  return {
+    rows: null, byId, byDocument, ids,
+    hasId: (id) => byId.has(id),
+    entry: (id) => {
+      const index = byId.get(id), documentId = documentIds[index]
+      const doc = store.documents.get(documentId).document
+      return { text_id: id, sources: [{ table: 'story_script', source_story_id: doc.source_story_id || '',
+        line: lineNumbers[index] }], references: [{ document_id: documentId, line_start: lineNumbers[index],
+        line_end: lineNumbers[index], field: 'text', alignment: 'text' }] }
+    },
+    idsForDocument: (documentId) => (byDocument.get(documentId) || []).map((index) => ids[index]),
+  }
 }
 
-async function dictionaryFor(store, state, meta, catalog, lang, snapshot) {
+async function catalogFor(store, state, meta, snapshot, game, packId) {
+  if (!state.catalogs.has(game)) {
+    const promise = (game === 'arknights'
+      ? archiveCatalogFor(store, snapshot, meta, game, packId)
+      : (async () => {
+          const rows = await loadRows(store, snapshot, meta.catalog, packId)
+          const byId = new Map(), byDocument = new Map()
+          for (const entry of rows) {
+            if (typeof entry.text_id !== 'string' || !ID_PATTERNS[game].test(entry.text_id)
+                || byId.has(entry.text_id) || !Array.isArray(entry.references) || !entry.references.length
+                || !Array.isArray(entry.sources)) throw fault('INDEX_CORRUPT', '本地化目录记录无效')
+            byId.set(entry.text_id, entry)
+            for (const ref of entry.references) {
+              const doc = store.documents.get(ref.document_id)?.document
+              if (!doc || documentGame(doc) !== game
+                  || store.documents.get(ref.document_id)?.packId !== packId
+                  || !Number.isSafeInteger(ref.line_start) || !Number.isSafeInteger(ref.line_end)
+                  || ref.line_start < 1 || ref.line_end < ref.line_start || ref.line_end > doc.line_count
+                  || (ref.source_order !== undefined && (!Number.isSafeInteger(ref.source_order) || ref.source_order < 1))
+                  || !fields.includes(ref.field) || !['text', 'record', 'document'].includes(ref.alignment)) {
+                throw fault('INDEX_CORRUPT', '本地化目录指向无效的官方来源')
+              }
+              const ids = byDocument.get(ref.document_id) || new Set()
+              ids.add(entry.text_id)
+              byDocument.set(ref.document_id, ids)
+            }
+          }
+          if (rows.length !== meta.text_count) throw fault('INDEX_CORRUPT', '本地化目录数量不一致')
+          return { rows, byId, byDocument, hasId: (id) => byId.has(id), entry: (id) => byId.get(id),
+            idsForDocument: (documentId) => [...(byDocument.get(documentId) || [])] }
+        })()
+    ).catch((error) => { state.catalogs.delete(game); throw error })
+    state.catalogs.set(game, promise)
+  }
+  return state.catalogs.get(game)
+}
+
+async function dictionaryFor(store, state, meta, catalog, lang, snapshot, game, packId) {
   if (!meta.languages[lang]) return null
-  if (state.languages.has(lang)) {
-    const cached = state.languages.get(lang)
-    state.languages.delete(lang); state.languages.set(lang, cached)
+  const cacheKey = `${game}\0${lang}`
+  if (state.languages.has(cacheKey)) {
+    const cached = state.languages.get(cacheKey)
+    state.languages.delete(cacheKey); state.languages.set(cacheKey, cached)
     return cached
   }
-  if (!state.pending.has(lang)) {
+  if (!state.pending.has(cacheKey)) {
     const promise = (async () => {
-      const rows = await loadRows(store, snapshot, meta.languages[lang])
-      const byId = new Map(), exact = new Map(), search = []
-      for (const row of rows) {
-        if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string'
-            || typeof row[1] !== 'string' || !catalog.byId.has(row[0]) || byId.has(row[0])) {
-          throw fault('INDEX_CORRUPT', '本地化字典记录无效')
-        }
-        const [id, text] = row
-        byId.set(id, text)
-        const key = normalize(text)
-        if (key) {
-          const ids = exact.get(key) || []; ids.push(id); exact.set(key, ids)
-          search.push([id, key])
-        }
-      }
-      if (byId.size !== meta.text_count) throw fault('INDEX_CORRUPT', '本地化字典数量不一致')
+      const value = game === 'arknights'
+        ? await loadArknightsDictionary(store, snapshot, meta, catalog, lang, packId)
+        : await loadEndfieldDictionary(store, snapshot, meta, catalog, lang, packId)
       assertCorpusVersion(store, snapshot)
-      const value = { byId, exact, search }
-      state.languages.set(lang, value)
+      state.languages.set(cacheKey, value)
       while (state.languages.size > 4) state.languages.delete(state.languages.keys().next().value)
       return value
-    })().finally(() => state.pending.delete(lang))
-    state.pending.set(lang, promise)
+    })().finally(() => state.pending.delete(cacheKey))
+    state.pending.set(cacheKey, promise)
   }
-  return state.pending.get(lang)
+  return state.pending.get(cacheKey)
+}
+
+async function loadEndfieldDictionary(store, snapshot, meta, catalog, lang, packId) {
+  const rows = await loadRows(store, snapshot, meta.languages[lang], packId)
+  const byId = new Map(), exact = new Map(), search = []
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string'
+        || typeof row[1] !== 'string' || !catalog.hasId(row[0]) || byId.has(row[0])) {
+      throw fault('INDEX_CORRUPT', '本地化字典记录无效')
+    }
+    const [id, text] = row
+    byId.set(id, text)
+    const key = normalize(text)
+    if (key) {
+      const ids = exact.get(key) || []; ids.push(id); exact.set(key, ids)
+      search.push([id, key])
+    }
+  }
+  if (byId.size !== meta.text_count) throw fault('INDEX_CORRUPT', '本地化字典数量不一致')
+  return { byId, exact, search }
+}
+
+async function loadArknightsDictionary(store, snapshot, meta, catalog, lang, packId) {
+  // Keep only the aligned value array. Exact/literal query indexes are built on
+  // demand, so document+line lookups do not pay for 430k normalized map keys.
+  const bytes = await store._readPacked(packId, meta.languages[lang].path, store.releaseId, meta.languages[lang])
+  const texts = new Array(meta.text_count)
+  let count = 0
+  for (const raw of bytes.toString('utf8').split('\n')) {
+    if (!raw) continue
+    const row = JSON.parse(raw)
+    if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string' || typeof row[1] !== 'string') {
+      throw fault('INDEX_CORRUPT', '本地化字典记录无效')
+    }
+    const index = catalog.byId.get(row[0])
+    if (index === undefined || texts[index] !== undefined) throw fault('INDEX_CORRUPT', '本地化字典记录无效')
+    texts[index] = row[1]; count += 1
+  }
+  if (count !== meta.text_count) throw fault('INDEX_CORRUPT', '本地化字典数量不一致')
+  return { compact: true, texts }
+}
+
+function dictionaryValue(dictionary, catalog, id) {
+  if (!dictionary) return undefined
+  if (dictionary.compact) return dictionary.texts[catalog.byId.get(id)]
+  return dictionary.byId.get(id)
+}
+
+function compactExact(dictionary, catalog) {
+  if (!dictionary.exact) {
+    const exact = new Map()
+    for (let index = 0; index < dictionary.texts.length; index += 1) {
+      const key = normalize(dictionary.texts[index])
+      if (!key) continue
+      const ids = exact.get(key) || []
+      ids.push(catalog.ids[index]); exact.set(key, ids)
+    }
+    dictionary.exact = exact
+  }
+  return dictionary.exact
 }
 
 function publicReference(store, ref) {
@@ -250,8 +346,9 @@ function chunk(text, offset, width, available) {
 }
 
 export async function executeI18n(store, raw, { signal, enabledGames = ['endfield'] } = {}) {
-  const request = normalizeI18nRequest(raw)
-  if (!enabledGames.includes('endfield')) throw fault('INVALID_REQUEST', '当前未启用终末地资料')
+  const enabled = [...new Set(enabledGames)].filter((game) => Object.hasOwn(PACKS, game))
+  const request = normalizeI18nRequest(raw, { defaultGame: enabled.length === 1 ? enabled[0] : 'endfield' })
+  if (!enabled.includes(request.game)) throw fault('INVALID_REQUEST', `当前未启用${GAME_LABELS[request.game]}资料`)
   await store.ready()
   const snapshot = corpusVersionSnapshot(store)
   checkpoint(store, snapshot, signal)
@@ -262,19 +359,20 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   const { after, data_version: _version, ...identity } = request
   const requestHash = sha256(JSON.stringify(identity))
   if (after?.request_hash && !requestHash.startsWith(after.request_hash)) throw fault('INVALID_REQUEST', '续页参数与原查询不一致')
-  const base = { game: 'endfield', data_version: snapshot.dataVersion,
+  const game = request.game, packId = PACKS[game]
+  const base = { game, data_version: snapshot.dataVersion,
     source_language: request.source_language, languages: request.languages }
-  const pack = store.packs.get(PACK), meta = pack?.localization
+  const pack = store.packs.get(packId), meta = pack?.localization
   if (!meta) return { ...base, status: 'unavailable', matches: [],
-    message: '当前终末地官方资料包未包含多语言附件，请安装带本地化数据的版本。',
+    message: `当前${GAME_LABELS[game]}官方资料包未包含多语言附件，请安装带本地化数据的版本。`,
     page: { has_more: false, continuation: null } }
   base.game_version = meta.game_version
   const state = stateFor(store)
-  const catalog = await catalogFor(store, state, meta, snapshot)
+  const catalog = await catalogFor(store, state, meta, snapshot, game, packId)
   checkpoint(store, snapshot, signal)
   const requestedLanguages = [...new Set([request.source_language, ...request.languages])]
   const dictionaries = new Map(await Promise.all(requestedLanguages.map(async (lang) =>
-    [lang, await dictionaryFor(store, state, meta, catalog, lang, snapshot)])))
+    [lang, await dictionaryFor(store, state, meta, catalog, lang, snapshot, game, packId)])))
   checkpoint(store, snapshot, signal)
   const source = dictionaries.get(request.source_language)
   if (!source) return { ...base, status: 'unavailable', matches: [],
@@ -282,7 +380,15 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   let ids = [], documentId = null
   if (request.query) {
     const query = normalize(request.query)
-    if (request.match_mode === 'exact') ids = source.exact.get(query) || []
+    if (source.compact) {
+      if (request.match_mode === 'exact') ids = compactExact(source, catalog).get(query) || []
+      else {
+        for (let i = 0; i < source.texts.length; i += 1) {
+          if ((i & 4095) === 0) { await new Promise((resolve) => setImmediate(resolve)); checkpoint(store, snapshot, signal) }
+          if (normalize(source.texts[i]).includes(query)) ids.push(catalog.ids[i])
+        }
+      }
+    } else if (request.match_mode === 'exact') ids = source.exact.get(query) || []
     else {
       for (let i = 0; i < source.search.length; i += 1) {
         if ((i & 2047) === 0) { await new Promise((resolve) => setImmediate(resolve)); checkpoint(store, snapshot, signal) }
@@ -290,20 +396,20 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
         if (text.includes(query)) ids.push(id)
       }
     }
-  } else if (request.text_ids) ids = request.text_ids.filter((id) => catalog.byId.has(id))
+  } else if (request.text_ids) ids = request.text_ids.filter((id) => catalog.hasId(id))
   else {
     const found = request.document_uid ? await store.getDocumentByUid(request.document_uid)
       : await store.getDocumentByTitle(request.title)
     checkpoint(store, snapshot, signal)
     if (!found) throw fault('DOCUMENT_NOT_FOUND', '找不到指定资料，请使用检索结果中的完整定位')
-    if (found.packId !== PACK) throw fault('INVALID_REQUEST', '该资料不是终末地官方原文')
+    if (found.packId !== packId) throw fault('INVALID_REQUEST', `该资料不是${GAME_LABELS[game]}官方原文`)
     documentId = found.record.document.document_id
     if (request.line && request.line > found.record.lines.length) throw fault('LINE_RANGE_INVALID', '中文定位行号超出文档范围')
-    ids = [...(catalog.byDocument.get(documentId) || [])].filter((id) => {
-      const text = source.byId.get(id) || ''
+    ids = catalog.idsForDocument(documentId).filter((id) => {
+      const text = dictionaryValue(source, catalog, id) || ''
       // An absent source translation still has a valid identity. Omit only
       // image/markup-only blocks, retaining explicit missing_localization.
-      return (!text.trim() || normalize(text)) && catalog.byId.get(id).references.some((ref) => ref.document_id === documentId
+      return (!text.trim() || normalize(text)) && catalog.entry(id).references.some((ref) => ref.document_id === documentId
         && (!request.line || (ref.line_start <= request.line && ref.line_end >= request.line)))
     })
     const sourceOrder = (entry) => {
@@ -316,7 +422,7 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
       return [ref.source_order ?? 0, 0, '']
     }
     ids.sort((left, right) => {
-      const a = sourceOrder(catalog.byId.get(left)), b = sourceOrder(catalog.byId.get(right))
+      const a = sourceOrder(catalog.entry(left)), b = sourceOrder(catalog.entry(right))
       return a[0] - b[0] || a[1] - b[1] || a[2].localeCompare(b[2], 'en', { numeric: true })
     })
   }
@@ -326,7 +432,10 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   if (request.query && ids.length > 1) {
     const bySignature = new Map()
     for (const id of ids) {
-      const signature = JSON.stringify(requestedLanguages.map((lang) => dictionaries.get(lang)?.byId.get(id) ?? null))
+      const signature = JSON.stringify(requestedLanguages.map((lang) => {
+        const value = dictionaryValue(dictionaries.get(lang), catalog, id)
+        return value === undefined ? null : value
+      }))
       const representative = bySignature.get(signature)
       if (representative === undefined) { bySignature.set(signature, id); groupMembers.set(id, [id]) }
       else groupMembers.get(representative).push(id)
@@ -340,16 +449,16 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   let budget = request.max_chars
   while (position < ids.length && matches.length < request.max_matches && budget >= 100) {
     checkpoint(store, snapshot, signal)
-    const id = ids[position], entry = catalog.byId.get(id)
+    const id = ids[position], entry = catalog.entry(id)
     const width = Math.floor(budget / (request.languages.length + 1))
-    const sourceValue = chunk(source.byId.get(id), offset, width, true)
+    const sourceValue = chunk(dictionaryValue(source, catalog, id), offset, width, true)
     const translations = Object.fromEntries(request.languages.map((lang) => [lang,
-      chunk(dictionaries.get(lang)?.byId.get(id), offset, width, Boolean(dictionaries.get(lang)))]))
+      chunk(dictionaryValue(dictionaries.get(lang), catalog, id), offset, width, Boolean(dictionaries.get(lang)))]))
     const values = [sourceValue, ...Object.values(translations)]
-    const maximumLength = Math.max(...requestedLanguages.map((lang) => [...(dictionaries.get(lang)?.byId.get(id) || '')].length))
+    const maximumLength = Math.max(...requestedLanguages.map((lang) => [...(dictionaryValue(dictionaries.get(lang), catalog, id) || '')].length))
     if (offset && offset >= maximumLength) throw fault('INVALID_REQUEST', '记录续页偏移超出正文')
     const members = groupMembers.get(id) || [id]
-    const refs = members.flatMap((member) => catalog.byId.get(member).references)
+    const refs = members.flatMap((member) => catalog.entry(member).references)
       .filter((ref) => !documentId || ref.document_id === documentId)
     matches.push({ source: { language: request.source_language, ...sourceValue }, translations,
       ...(members.length > 1 ? { merged_text_count: members.length } : {}),
@@ -364,8 +473,10 @@ export async function executeI18n(store, raw, { signal, enabledGames = ['endfiel
   const hasMore = position < ids.length
   return { ...base, status: ids.length ? 'ok' : documentId ? 'unmapped_source' : 'not_found',
     matches, total_matches: ids.length,
-    ...(request.text_ids ? { missing_text_ids: request.text_ids.filter((id) => !catalog.byId.has(id)) } : {}),
-    note: '返回官方本地化原文；引用请注明语言。中文行号仅用于定位，record/document 对齐不表示跨语言逐行对应。',
+    ...(request.text_ids ? { missing_text_ids: request.text_ids.filter((id) => !catalog.hasId(id)) } : {}),
+    note: game === 'arknights'
+      ? '返回明日方舟官方剧情脚本的本地化原文；引用请注明语言。中英日韩繁按相同剧情脚本的清洗后行序对齐，中文行号仅为定位锚点；未可靠对齐的文档不会猜测译文。'
+      : '返回官方本地化原文；引用请注明语言。中文行号仅用于定位，record/document 对齐不表示跨语言逐行对应。',
     page: { has_more: hasMore, continuation: hasMore ? { ...compactIdentity(identity),
       after: { data_version: shortDataVersion(snapshot.dataVersion),
         request_hash: requestHash.slice(0, 12), position, text_offset: offset } } : null } }
@@ -381,7 +492,7 @@ function compactIdentity(identity) {
 function renderValue(value) {
   if (!value) return '（无）'
   if (value.status === 'unavailable') return '（未安装该语言）'
-  if (value.status === 'missing_localization') return '（该语言无对应译文）'
+  if (value.status === 'missing_localization') return '（该语言无对应译文或未建立可靠对齐）'
   const range = value.truncated || value.character_start
     ? ` 〔第 ${value.character_start + 1}–${value.character_end} 字 / 共 ${value.total_characters} 字〕` : ''
   return `${value.text}${range}`
@@ -390,10 +501,11 @@ function renderValue(value) {
 /** 文本投影：与其他检索工具一致，按条目分块展示原文、译文与出处，不直接回显 JSON。 */
 export function renderI18n(_args, value) {
   if (!value || typeof value !== 'object') return [{ type: 'text', text: '[corpus_i18n:error] 无法投影本地化结果' }]
-  const lines = [`# 终末地官方本地化（${value.game_version || '版本未知'}）：${value.source_language} → ${(value.languages || []).join('/')}`]
+  const gameLabel = GAME_LABELS[value.game] || '官方'
+  const lines = [`# ${gameLabel}官方本地化（${value.game_version || '版本未知'}）：${value.source_language} → ${(value.languages || []).join('/')}`]
   if (value.status !== 'ok') {
     lines.push(value.message || (value.status === 'not_found'
-      ? '未找到匹配原文。名称默认 exact 精确匹配整条文本；片段请设 match_mode="literal"。本工具只收录终末地官方本地化，明日方舟文本不在范围内。'
+      ? '未找到匹配原文。默认 exact 精确匹配整条文本；片段请设 match_mode="literal"。明日方舟第一版只覆盖官方剧情。'
       : value.status === 'unmapped_source' ? '该定位没有可对齐的本地化文本。' : `状态：${value.status}`))
   }
   if (value.total_matches) {

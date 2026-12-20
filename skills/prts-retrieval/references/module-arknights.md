@@ -2,6 +2,8 @@
 
 调用本地或云端检索时使用 `games:["arknights"]`，除非运行时上下文表明问题还涉及终末地。
 
+官方其他语言对照用 `corpus_i18n`（当前只覆盖官方剧情台词的中英日韩繁）。有原文定位时优先传 `title` 或 `document_uid` 加 `line`，片段反查加 `match_mode:"literal"`；无效或未对齐的文档不要猜译文。
+
 明日方舟本地资料类型：
 
 - 原文：`story`；干员密录原文可用 `operator_record`。

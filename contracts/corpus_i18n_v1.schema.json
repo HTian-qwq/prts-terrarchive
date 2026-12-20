@@ -13,9 +13,10 @@
         "game": {
           "type": "string",
           "enum": [
-            "endfield"
+            "endfield",
+            "arknights"
           ],
-          "description": "当前支持终末地官方资料"
+          "description": "查询哪个游戏；单游戏会话可省略，默认 endfield"
         },
         "query": {
           "type": "string",

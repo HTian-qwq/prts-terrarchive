@@ -8,7 +8,7 @@
  * 工具集：
  *   corpus_search   grep 风格本地语料搜索/目录（literal/受限 regex）
  *   corpus_read     按关卡代号 + 行动前后或完整标题直读原文（不自动夹带伴随资料）
- *   corpus_i18n     官方本地化原文查询（目前覆盖终末地）
+ *   corpus_i18n     官方本地化原文查询（明日方舟剧情 / 终末地）
  *   timeline_search 活动时间线检索（别名裂变 / 年份交集 / 出处标记反查）
  *   cloud_search    云端组合语义检索（需 cloud.baseUrl 配置）
  *   cloud_inspect   云端检索状态复查（request_id 由运行时注入）
@@ -1352,7 +1352,7 @@ export async function apply(ctx, config = {}) {
       timeoutMs: 60_000,
       isConcurrencySafe: () => true,
       presentCall: (args) => ({ card: 'generic', kind: 'read',
-        title: `查询终末地官方多语言 · ${compactToolTitle(args?.query || args?.title || '原文')} · ${(Array.isArray(args?.languages) ? args.languages : []).join('/')}` }),
+        title: `查询官方多语言 · ${compactToolTitle(args?.query || args?.title || '原文')} · ${(Array.isArray(args?.languages) ? args.languages : []).join('/')}` }),
       execute: async (args, exec) => {
         await requireLocalCorpus(store)
         return executeI18n(store, args, { signal: exec?.signal,

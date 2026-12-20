@@ -5,7 +5,7 @@
 
 - [corpus_search — 本地检索](#corpus_search--本地检索)
 - [corpus_read — 原文阅读](#corpus_read--原文阅读)
-- [corpus_i18n — 终末地多语言](#corpus_i18n--终末地多语言)
+- [corpus_i18n — 官方多语言](#corpus_i18n--官方多语言)
 - [timeline_search — 活动时间线](#timeline_search--活动时间线)
 - [corpus_navigate — 终末地主线目录](#corpus_navigate--终末地主线目录)
 - [cloud_search / cloud_inspect — 云端检索](#cloud_search--cloud_inspect--云端检索)
@@ -103,13 +103,14 @@
 **重复读取**：已经读进当前上下文的行不会重复发送，结果里用 `coverage` 标明哪些行是复用的。
 长会话里上文被压缩后，若发现看不到原文，传 `reuse: false` 强制重发。是否读完以 `page.has_more` 为准。
 
-## corpus_i18n — 终末地多语言
+## corpus_i18n — 官方多语言
 
-需要带多语言附件的终末地资料包（插件 0.2.0 起）。
+需要带多语言附件的官方资料包（插件 0.2.0 起；明日方舟第一版覆盖官方剧情台词，支持中英日韩繁）。
 
 ```js
 corpus_i18n({ query: "管理员，你来了。", languages: ["EN", "JP", "KR"] })
 corpus_i18n({ title: "<搜索结果里的完整标题>", line: 1, languages: ["EN"] })
+corpus_i18n({ game: "arknights", title: "辞岁行 / 金错刀 / 行动后", line: 68, languages: ["EN", "JP"] })
 ```
 
 - 也可以用 `document_uid` 代替标题。名称 / 原句默认精确匹配，片段加 `match_mode: "literal"`；外语反查加 `source_language: "EN"`。

@@ -13,7 +13,7 @@ PRTS.chat 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness
 - **检索两款游戏的资料**：剧情原文、干员档案、语音、模组、密录、终末地任务与档案、自建 Wiki，一个工具同时查。
 - **按原文行号阅读**：按关卡代号（如 `15-17`）、密录名、角色名或活动名直接打开，可连续读完整个活动或任务。
 - **查活动时间线**：检索 PRTS Wiki《泰拉年表》，角色别名会自动展开。
-- **终末地多语言对照**：查官方中、英、日、韩等 14 种语言的原文与名称。
+- **官方多语言对照**：终末地查官方中、英、日、韩等 14 种语言的原文与名称；明日方舟目前支持官方剧情的中、英、日、韩、繁。
 - **云端检索（可选）**：用自然语言查 PRTS.chat 的图谱、档案、原文与 Wiki，结果可回到本地原文核对。
 - **皮肤**：Harness 默认、PRTS Agent、Endfield AIC（含终末地 3D 地图）、莱茵生命资料馆（3D 调查工作区）。
 
@@ -78,7 +78,7 @@ Windows 下需要能找到 `dsh.cmd`（也可用环境变量 `DSH` 指定其绝�
 | --- | --- |
 | `corpus_search` | 在本地资料里搜关键词或原句，可按游戏、资料类型、角色、活动、说话人等过滤 |
 | `corpus_read` | 按关卡、角色资料、活动、任务或搜索结果里的标题读取原文，带行号 |
-| `corpus_i18n` | 终末地官方多语言原文与名称对照 |
+| `corpus_i18n` | 官方多语言原文与名称对照（终末地；明日方舟第一版覆盖剧情） |
 | `timeline_search` | 检索活动时间线（《泰拉年表》），可反查出处 |
 | `corpus_navigate` | 终末地主线目录与「最新主线」定位 |
 | `investigation_open` / `investigation_update` / `investigation_stage` / `investigation_publish` / `investigation_get` | 调查板：建板、整理线索与关系、把资料放进证据盒、发布调查报告、查看已有的板 |

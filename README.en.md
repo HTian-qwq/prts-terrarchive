@@ -79,7 +79,7 @@ PRTS mode works before the corpus is installed; local tools will ask you to down
 | --- | --- |
 | `corpus_search` | Search local text by keyword or phrase, filtered by game, resource type, character, activity, speaker, etc. |
 | `corpus_read` | Read with line numbers by stage, character material, activity, mission or search-result title |
-| `corpus_i18n` | Official Endfield multilingual text and name lookup |
+| `corpus_i18n` | Official multilingual lookup (Endfield; Arknights story scripts in v1) |
 | `timeline_search` | Activity timeline search and source lookup |
 | `corpus_navigate` | Endfield main-story directory and “latest main story” lookup |
 | `investigation_open` / `investigation_update` / `investigation_stage` / `investigation_publish` / `investigation_get` | Investigation boards: open a board, organise clues and relations, put material in the evidence box, publish a report, list boards |

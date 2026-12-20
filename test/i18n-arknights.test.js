@@ -1,0 +1,76 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { CorpusStore, documentUid } from '../src/store.js'
+import { executeI18n, normalizeI18nRequest } from '../src/i18n.js'
+import { ensureCorpusRelease } from '../src/installer.js'
+import { arknightsLocalizationFixture, AK_DOC, AK_ID, AK_LINES } from './fixtures/arknights-localization.js'
+
+async function fixture(t, options) {
+  const root = await mkdtemp(join(tmpdir(), 'prts-ak-i18n-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const releasesDir = join(root, 'releases'), data = arknightsLocalizationFixture(options)
+  await data.write(releasesDir)
+  const store = new CorpusStore({ releasesDir })
+  await store.ready()
+  return { ...data, releasesDir, store }
+}
+
+test('方舟单游戏会话可省略 game，中文台词可查 EN 和 JP', async (t) => {
+  const { store } = await fixture(t)
+  const result = await executeI18n(store, { query: AK_LINES[0], languages: ['en', 'ja'] }, { enabledGames: ['arknights'] })
+  assert.equal(result.game, 'arknights')
+  assert.equal(result.status, 'ok')
+  assert.equal(result.matches.length, 1)
+  assert.equal(result.matches[0].translations.EN.text, 'Amiya: Good morning, Doctor.')
+  assert.equal(result.matches[0].translations.JP.text, 'アーミヤ: おはよう、ドクター。')
+  assert.equal(result.matches[0].references[0].document_uid, documentUid(AK_DOC))
+})
+
+test('方舟按标题和行号定位，缺失译文与未安装语言分别返回', async (t) => {
+  const { store } = await fixture(t)
+  const located = await executeI18n(store, {
+    game: 'arknights', title: '0-1 坍塌 · 行动前', line: 2, languages: ['EN', 'JP', 'KR'],
+  }, { enabledGames: ['arknights'] })
+  assert.equal(located.status, 'ok')
+  assert.equal(located.matches[0].translations.EN.text, 'Chernobog is in chaos.')
+  assert.equal(located.matches[0].translations.JP.status, 'missing_localization')
+  assert.equal(located.matches[0].translations.KR.status, 'unavailable')
+  assert.equal(located.matches[0].references[0].line_start, 2)
+})
+
+test('方舟外语片段可反查，并能显式返回稳定文本 ID', async (t) => {
+  const { store } = await fixture(t)
+  const found = await executeI18n(store, {
+    game: 'arknights', query: 'How could this', source_language: 'en', match_mode: 'literal',
+    languages: ['CN'], include_ids: true,
+  }, { enabledGames: ['arknights'] })
+  assert.equal(found.status, 'ok')
+  assert.equal(found.matches.length, 1)
+  assert.equal(found.matches[0].text_id, AK_ID(3))
+  assert.equal(found.matches[0].translations.CN.text, '杜宾: 可恶……')
+  assert.throws(() => normalizeI18nRequest({ game: 'arknights', text_ids: ['not-an-id'], languages: ['EN'] }), /方舟/)
+})
+
+test('范围限制对显式游戏生效，方舟附件可经真实安装器校验', async (t) => {
+  const data = await fixture(t)
+  await assert.rejects(executeI18n(data.store, { game: 'arknights', query: AK_LINES[0], languages: ['EN'] },
+    { enabledGames: ['endfield'] }), /未启用/)
+  const root = await mkdtemp(join(tmpdir(), 'prts-ak-i18n-install-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await ensureCorpusRelease({ releasesDir: root, order: ['site'], fetchImpl: data.fetchImpl })
+  const store = new CorpusStore({ releasesDir: root })
+  const result = await executeI18n(store, { title: '0-1 坍塌 · 行动前', line: 3, languages: ['EN'] }, { enabledGames: ['arknights'] })
+  assert.equal(result.status, 'ok')
+  assert.equal(result.matches[0].translations.EN.text, 'Dobermann: How could this be...')
+  assert.equal(AK_ID(3).startsWith('ak1:'), true)
+})
+
+test('老版本方舟包没有附件时仍可阅读，查询返回 unavailable', async (t) => {
+  const { store } = await fixture(t, { legacy: true })
+  const result = await executeI18n(store, { game: 'arknights', query: AK_LINES[0], languages: ['EN'] }, { enabledGames: ['arknights'] })
+  assert.equal(result.status, 'unavailable')
+  assert.ok(await store.getDocument(AK_DOC))
+})
