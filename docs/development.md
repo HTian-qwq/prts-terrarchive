@@ -36,6 +36,7 @@ npm run preview:rhine        # 打开 http://127.0.0.1:4177
 ```text
 src/
   index.js               插件入口：工具注册、配置装配、云端热重载
+  tool-facade.js         插件与通用 MCP 共用的工具参数、检索范围、原文定位与返回格式
   search.js              corpus_search（候选预筛、扫描、签名游标分页）
   search-projection.js   搜索结果的模型可见文本
   read.js                corpus_read（单篇 / 活动 / 终末地任务连续阅读）

@@ -101,6 +101,8 @@ function documentSourcePaths(document = {}) {
 
 function sourcePathCandidateIds(store, sourceFile, { basenameOnly = false } = {}) {
   const variants = sourcePathVariants(sourceFile).map(normalizedSourcePath).filter(Boolean)
+  // The public retrieval API omits file paths. Skip two full catalog scans per result.
+  if (!variants.length) return []
   const basenames = new Set(variants.map(normalizedBasename).filter(Boolean))
   const matches = []
   for (const [documentId, location] of store.documents) {

@@ -490,6 +490,7 @@ export class CorpusStore {
     this.releaseId = null
     this.dataVersion = null
     this.installationId = null
+    this.installedGames = []
     this.scopeFingerprint = null
     /** @type {Map<string, { packId: string, shardPath: string, index: number }>} */
     this.documents = new Map()
@@ -578,6 +579,7 @@ export class CorpusStore {
     this.releaseId = null
     this.dataVersion = null
     this.installationId = null
+    this.installedGames = []
     this.scopeFingerprint = null
     this.documents.clear()
     this.documentOrder = []
@@ -789,6 +791,7 @@ export class CorpusStore {
     this.releaseId = next.releaseId
     this.dataVersion = next.dataVersion
     this.installationId = current.installation_id ?? null
+    this.installedGames = validated.installedGames
     this.scopeFingerprint = sha256(JSON.stringify([next.dataVersion, [...installedPackIds].sort()]))
     this._looseTitleIndex = null
     this.documents = next.documents
